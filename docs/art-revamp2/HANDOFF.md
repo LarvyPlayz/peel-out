@@ -254,4 +254,11 @@ Owner limits: Claude only (no GPT / codex children any more), at most one child,
     25 bananas each + milestones, daily quest `golden_3`), **Rooftop Dash** mini-course (`Maps.RooftopDash`, in the Play menu).
   - **Level tools**: `src/tools/maps/LevelBuilder.luau`, `Shared/Reach.luau` (pure, live Config), offline check
     `lune run tools/level/check.luau src/tools/maps/lanternrooftops`; docs feature-library.md "Level tools", Memory/roblox-toolchain.md.
-- **Verified in Play (173 and earlier)**: all self-tests pass (MoveMath, RideMath, AirRideMath, FeatureMath, Reach,
+- **Verified in Play (173 and earlier)**: all self-tests pass (MoveMath, RideMath, AirRideMath, FeatureMath, Reach, GoldenService,
+  PeelPopService, ...); wave 1 / 2 / 3 stations and 7 of 10 Peel Pops behave; Lantern Rooftops starts, counts 13 / 13 and finishes
+  (scripted glide 17.3 s); golden pickup + pay + counter; Rooftop Dash start + 6 / 6.
+- **NOT verified**: a real input-driven lap of Lantern Rooftops with its rides (catches, release windows, the rhythm blocks on the
+  route) - the medal times are estimates; Glide Leaf, Banana Magnet, Rocket Pop; phone / gamepad input on the new features; the
+  dressing's look from the player view at golden hour (only edit-mode overview + 2 Play shots); performance cost of the yards.
+- **Open / next**: (1) one real playtest lap of Lantern Rooftops (owner or a probe with keyboard input) -> retune medals; (2) Fable
+  art direction per feature family (request in decisions.md); (3) Kite Run can adopt features via the same constructors.

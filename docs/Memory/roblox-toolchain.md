@@ -46,3 +46,12 @@ Researched 2026-12-11 after the owner said tool setup was thin.
 - Build: run the course shell in Studio Edit (it validates + builds each section), dress with `RooftopsDress.luau`, then ONE probe pass.
 
 **Lesson:** files written on Windows must be UTF-8. A cp1252 "§" in `Config.luau` broke Rojo and luau-lsp. See [[lessons-mistakes]], [[peel-out-project]].
+
+**Speed lessons (docs/research/vibe-coding-roblox.md, 2026-12-11):**
+- **Steering:** `docs/STEER.md` is the live steering file. Every run re-reads it at the start of each stage.
+- **Version control:** the project is a git repo since 2026-12-11 (baseline 563fc02); commit after each batch. Large binaries are ignored.
+- **Code in `src/`:** edit scripts only in `src/` and push them; never edit synced scripts in Studio.
+- **Separate VMs:** MCP `execute_luau` runs in a separate Luau VM, so its `require()` gives different module copies. Test game code in Play.
+- **Parallel builds:** they can use a second Studio opened on a local copy of the place, targeted by its `studio_id`. Cap it at 2 Studios.
+- **Builder briefs:** keep them slim (paths, Config numbers, test budget, what "done" means). Builders don't stop to ask; they list guesses under "Assumptions".
+- **Next-run candidates:** Studio Script Sync, and the community Roblox MCP (`eval_server_runtime`).

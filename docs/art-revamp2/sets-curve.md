@@ -27,12 +27,12 @@ Each rep is the best of 32 generated layouts for its target score T = 5 + 15 x L
 | 1-18 | Ladder-less | 0.54 | 22.4 | 39% | 0 | 3 | 1 | 15 | 5 | 311 | 20.1 | up kick up conveyor up kick gap gap pad gap up crumble |
 | 1-19 | Top Terrace | 0.57 | 22.5 | 39% | 0 | 3 | 1 | 15 | 4 | 413 | 25.0 | gap gap gap pad gap gap up zip gap crumble zip |
 | 1-20 | Picker's Gauntlet | 0.60 | 23.8 | 39% | 0 | 3 | 2 | 15 | 4 | 289 | 19.0 | crumble kick gap pad up crumble conveyor gap conveyor up |
-| 2-1 | Root Descent | 1.00 | 26.7 | 36% | 0 | 4 | 0 | 16 | 4 | 301 | 20.0 | gap ropebridge gap gap kick gap kick gap slide ropebridge conveyor |
-| 2-2 | Canopy Steps | 1.03 | 27.7 | 35% | 0 | 4 | 0 | 17 | 5 | 402 | 25.1 | conveyor mud conveyor zip up gap kick conveyor kick gap mud kick |
-| 2-3 | Hanging Trail | 1.06 | 28.8 | 36% | 0 | 4 | 0 | 20 | 5 | 453 | 28.6 | conveyor puffcap gap gap gap conveyor kick gap gap up gap zip puffcap up |
-| 2-4 | Green Hollow | 1.09 | 30.1 | 36% | 0 | 2 | 4 | 31 | 5 | 435 | 31.6 | up lily slide conveyor tilt slide conveyor slide up slide conveyor slide lily tilt |
-| 2-5 | Under the Leaves | 1.13 | 30.4 | 36% | 0 | 4 | 2 | 18 | 4 | 513 | 30.8 | zip drift up gap conveyor zip gap up zip drift kick |
-| 2-6 | Old Pickers' Way | 1.16 | 30.7 | 35% | 0 | 4 | 0 | 24 | 6 | 644 | 39.1 | zip current kick gap conveyor zip kick gap conveyor kick gap gap zip kick current gap |
+| 2-1 | Root Descent | 1.00 | 30.0 | 33% | 0 | 4 | 0 | 16 | 4 | 306 | 20.2 | gap ropebridge gap gap kick gap kick gap slide ropebridge conveyor |
+| 2-2 | Canopy Steps | 1.03 | 30.5 | 33% | 0 | 4 | 0 | 17 | 5 | 406 | 25.3 | conveyor mud conveyor zip up gap kick conveyor kick gap mud kick |
+| 2-3 | Hanging Trail | 1.06 | 31.6 | 33% | 0 | 4 | 0 | 20 | 5 | 460 | 28.9 | conveyor puffcap gap gap gap conveyor kick gap gap up gap zip puffcap up |
+| 2-4 | Green Hollow | 1.09 | 33.1 | 33% | 0 | 2 | 4 | 31 | 5 | 438 | 31.7 | up lily slide conveyor tilt slide conveyor slide up slide conveyor slide lily tilt |
+| 2-5 | Under the Leaves | 1.13 | 33.2 | 33% | 0 | 4 | 0 | 24 | 6 | 648 | 39.3 | zip current kick gap conveyor zip kick gap conveyor kick gap gap zip kick current gap |
+| 2-6 | Old Pickers' Way | 1.16 | 33.6 | 33% | 0 | 4 | 2 | 18 | 4 | 517 | 30.9 | zip drift up gap conveyor zip gap up zip drift kick |
 | 2-7 | Vine Line | 1.19 | 32.8 | 35% | 0 | 5 | 0 | 22 | 5 | 392 | 26.4 | puffcap kick ropebridge gap conveyor kick ropebridge up puffcap ropebridge current conveyor kick |
 | 2-8 | Buttress Run | 1.22 | 32.9 | 34% | 0 | 5 | 0 | 20 | 5 | 413 | 26.7 | puffcap mud up ropebridge kick mud gap ropebridge mud gap ropebridge mud puffcap mud |
 | 2-9 | Orchid Swing | 1.25 | 33.2 | 35% | 0 | 5 | 1 | 18 | 5 | 385 | 24.7 | gap gap ropebridge gap mud gap kick tilt mud gap conveyor puffcap up |
@@ -47,13 +47,13 @@ Each rep is the best of 32 generated layouts for its target score T = 5 + 15 x L
 | 2-18 | Deep Canopy | 1.54 | 38.1 | 33% | 0 | 7 | 1 | 27 | 6 | 550 | 35.6 | current ropebridge mud puffcap current gap drift mud kick puffcap ropebridge gap ropebridge puffcap mud ropebridge |
 | 2-19 | River Below | 1.57 | 38.9 | 33% | 0 | 7 | 2 | 27 | 5 | 587 | 37.4 | lily ropebridge zip ropebridge conveyor drift mud puffcap conveyor ropebridge mud gap zip kick |
 | 2-20 | Wild Banana Grove | 1.60 | 39.0 | 33% | 0 | 8 | 2 | 24 | 5 | 532 | 33.8 | ropebridge up zip ropebridge gap mud current puffcap kick conveyor puffcap drift gap drift |
-| 3-1 | Caravan Gate | 2.00 | 39.6 | 28% | 1 | 4 | 0 | 21 | 6 | 475 | 30.0 | up gust boost slide up boost slide boost up slide up kick gap kick boost gust boost |
-| 3-2 | Dry Shelf | 2.03 | 40.3 | 30% | 1 | 3 | 3 | 30 | 6 | 449 | 31.9 | boost sink slide kick up boost gap slide kick gap timed slide kick gap kick sink up |
-| 3-3 | Rose Sands | 2.06 | 40.5 | 30% | 1 | 3 | 3 | 26 | 5 | 380 | 27.2 | up sandstone gap kick gap kick gap slide timed up kick gap sandstone slide |
-| 3-4 | Shade to Shade | 2.09 | 40.6 | 29% | 1 | 4 | 1 | 24 | 6 | 484 | 31.5 | boost duneslide slide gap boost kick slide boost up boost up boost gap timed duneslide kick |
-| 3-5 | Pennant Line | 2.13 | 42.1 | 29% | 1 | 4 | 2 | 23 | 5 | 388 | 26.6 | boost vault boost slide kick up slide timed kick gap boost up vault timed |
-| 3-6 | Kite Tracks | 2.16 | 42.8 | 29% | 2 | 3 | 3 | 22 | 6 | 487 | 30.9 | gap caravan boost up gap boost gap gap timed gap kick boost gap kick caravan up |
-| 3-7 | Wellhead | 2.19 | 44.3 | 29% | 3 | 4 | 0 | 21 | 6 | 430 | 27.8 | slide cannon boost kick up gap gap slide up boost slide kick slide gap cannon gap |
+| 3-1 | Caravan Gate | 2.00 | 42.7 | 24% | 1 | 4 | 0 | 21 | 6 | 483 | 30.4 | up gust boost slide up boost slide boost up slide up kick gap kick boost gust boost |
+| 3-2 | Dry Shelf | 2.03 | 43.4 | 26% | 1 | 4 | 1 | 24 | 6 | 492 | 31.9 | boost duneslide slide gap boost kick slide boost up boost up boost gap timed duneslide kick |
+| 3-3 | Rose Sands | 2.06 | 43.5 | 27% | 1 | 3 | 3 | 26 | 5 | 385 | 27.4 | up sandstone gap kick gap kick gap slide timed up kick gap sandstone slide |
+| 3-4 | Shade to Shade | 2.09 | 43.8 | 26% | 1 | 3 | 3 | 30 | 6 | 455 | 32.2 | boost sink slide kick up boost gap slide kick gap timed slide kick gap kick sink up |
+| 3-5 | Pennant Line | 2.13 | 44.5 | 26% | 1 | 4 | 2 | 23 | 5 | 388 | 26.5 | kick cannon slide gap timed kick up kick boost timed kick up cannon slide |
+| 3-6 | Kite Tracks | 2.16 | 44.5 | 26% | 1 | 4 | 2 | 23 | 5 | 393 | 26.8 | boost vault boost slide kick up slide timed kick gap boost up vault timed |
+| 3-7 | Wellhead | 2.19 | 45.6 | 26% | 2 | 3 | 3 | 22 | 6 | 494 | 31.2 | gap caravan boost up gap boost gap gap timed gap kick boost gap kick caravan up |
 | 3-8 | Mesa Hop | 2.22 | 48.3 | 28% | 1 | 7 | 3 | 30 | 6 | 622 | 40.1 | vault up kick duneslide vault gust sandstone slide boost sink cannon duneslide timed vault boost cannon boost |
 | 3-9 | Clay Jars | 2.25 | 50.5 | 26% | 1 | 6 | 3 | 26 | 6 | 704 | 42.7 | duneslide gust duneslide cannon boost vault boost duneslide caravan cannon sandstone caravan vault cannon gap boost gap |
 | 3-10 | Dry Wells | 2.28 | 50.5 | 26% | 1 | 4 | 5 | 29 | 6 | 652 | 41.2 | sink cannon boost gust cannon gap sandstone gap gust caravan sandstone up sandstone cannon gust |
@@ -71,6 +71,6 @@ Each rep is the best of 32 generated layouts for its target score T = 5 + 15 x L
 ## Curve (score per rep; one row per set)
 ```
 Set 1:   7   7  10  11  11  11  15  17  19  21  21  21  21  21  22  22  22  22  23  24
-Set 2:  27  28  29  30  30  31  33  33  33  34  35  35  36  36  36  37  37  38  39  39
-Set 3:  40  40  41  41  42  43  44  48  51  51  51  52  52  52  53  54  54  54  55  55
+Set 2:  30  31  32  33  33  34  33  33  33  34  35  35  36  36  36  37  37  38  39  39
+Set 3:  43  43  44  44  45  45  46  48  51  51  51  52  52  52  53  54  54  54  55  55
 ```

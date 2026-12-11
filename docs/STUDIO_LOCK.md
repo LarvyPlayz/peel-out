@@ -9,4 +9,4 @@ Two big jobs now run at once: Fable's Kite Run 2.0 run (maps, art, rides) and th
 - Never overwrite another agent's files: the Ship Producer owns new system files; Fable owns maps, art, rides and Config.Rides / Config tables it created. Shared files (Config.luau, HUD.client.luau, Main.server.luau): append-only edits, re-read the file immediately before writing.
 
 **Current holder:**
-Gameplay Producer (Opus), claimed 2026-12-11 19:20 CST: build SETS 2 + 3 + one Play probe per set + save.
+Gameplay Producer (Opus), claimed 2026-12-11 19:40 CST: rebuild SETS 2 + 3 (tighter teach reps) + quick check + save.

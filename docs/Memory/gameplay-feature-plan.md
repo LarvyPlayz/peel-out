@@ -58,6 +58,8 @@ Technical rules:
 - **The biggest jumps in difficulty come between sets, never between reps.** The difficulty curve must rise steadily so people play for a long time.
 - **Each set is a themed district** that introduces 2–4 new features or power-ups and ends in a finale course. Kite Run 2.0 is the Set 1–2 finale.
 
+**Courses are explorable MAPS, not linear sky obbies (owner, 2026-12-11).** Each set is one big themed map, like the lobby, that you explore to collect bananas. It is built like Minecraft "Housing parkour": about 4–5 LAYERS, each with a hub and about 4–5 ROOMS. Each room is one rep with its own unique creation, ending in a golden banana. Rooms on a layer can be done in any order, and N bananas open the next, harder layer. Add secrets and shortcuts. Never a straight line in the sky.
+
 **Each set is its own biome or theme in the same art style (owner):** fantasy sky-village, jungle, castle, ice kingdom, desert, an original digital/glitch realm, and more. Each biome has its own palette, lighting, sky, props, story link and fitting features, and the look escalates with difficulty. It is one hand throughout: same shapes, bevels, UI and character. Fable keeps the biome bible in `docs/art-revamp2/biomes.md`.
 
 **Why:** "It seems made for a five-year-old." Older players love parkour games because they're hard and take time, and there are many Roblox obbies, so this game has to stand apart.

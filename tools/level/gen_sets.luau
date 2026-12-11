@@ -99,7 +99,10 @@ type St = { [string]: any }
 local function newRep(s: number, r: number, c: number): St
 	local L = (s - 1) + 0.6 * (r - 1) / 19
 	local d = L / 5.6
-	local st: St = { s = s, r = r, L = L, d = d, m = lerp(0.40, 0.07, d), x = 0, y = 30, z = -14, entries = {}, hops = {}, n = 0,
+	-- teach reps (a set's first reps, one new mechanic each) use the margin of the set's hardest level: a new set starts tight, so the
+	-- big difficulty steps land BETWEEN sets (the new mechanic itself stays alone and simple)
+	local mL = if s > 1 and r <= #INTRO[s] then (s - 1) + 0.6 else L
+	local st: St = { s = s, r = r, L = L, d = d, m = lerp(0.40, 0.07, mL / 5.6), x = 0, y = 30, z = -14, entries = {}, hops = {}, n = 0,
 		last = "D0", path = 14, rnd = rng(s * 7919 + r * 104729 + c * 1299709), techs = {}, timed = 0, rests = {}, bananas = 0, dist = DISTRICTS[s] }
 	local w = lerp(14, 8, d)
 	table.insert(st.entries, { kind = "deck", name = "D0", box = { -w / 2, w / 2, -14, 0 }, top = 30, color = st.dist.deck })
