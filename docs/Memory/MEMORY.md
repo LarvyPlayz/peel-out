@@ -1,0 +1,12 @@
+- **START HERE in a new session:** read docs/art-revamp2/HANDOFF.md (latest hand-off) before doing anything.
+- [Visual workflow](visual-workflow.md) — THE owner-approved process for any visual work: Fable directs, review-before-dispatch, image rounds, greybox layout, pilot, integrate
+- [Lessons / mistakes](lessons-mistakes.md) — READ before movement/art/Studio work; ★ = repeated mistakes; add new ones as they happen
+- [Gameplay feature plan](gameplay-feature-plan.md) — owner-approved: AAA 40+ feature library, everything fits the world, Mario-style power-ups, data-driven courses + jump checker
+- [Design notes](design-notes.md) — owner taste: feel benchmarks, look principles, loved/hated list
+- [Subagent model roles](subagent-model-roles.md) — Opus builds, Fable reviews BEFORE every dispatch + after, NO GPT (owner, 2026-12-11), never max effort
+- [Owner working style](owner-working-style.md) — big intentional updates, measure don't guess, never remove abilities to fix feel
+- [PEEL OUT project](peel-out-project.md) — Roblox parkour game; original, no decompiled code; movement + art history
+- [Art revision process](art-revision-process.md) — ≥2 image revision rounds, one material system, lock before build, lineup passes
+- [Layout gameplay-first](layout-gameplay-first.md) — images = look only; routes designed from movement numbers, play-tested, Oracle signs layout separately
+- [Roblox built-in sounds](roblox-builtin-sounds.md) — only 11 rbxasset sounds ship; swoosh/electronicping don't
+- [Roblox toolchain](roblox-toolchain.md) — installed tools (luau-lsp type checker, rojo sourcemap), how to run them, unused Studio MCP test tools

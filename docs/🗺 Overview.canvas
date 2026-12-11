@@ -1,0 +1,18 @@
+{
+	"nodes":[
+		{"id":"title","type":"text","x":0,"y":-150,"width":1610,"height":120,"text":"# 🗺 PEEL OUT — the important stuff\nRow 1: how we work · Row 2: the new lobby · Row 3: movement & game. Click a title to open the full note."},
+		{"id":"c0","type":"text","x":0,"y":0,"width":380,"height":250,"color":"3","text":"## [[Memory/visual-workflow|🎨 Visual workflow]]\n- Fable directs and reviews **before** every job\n- Images → ≥2 revision rounds\n- Turnarounds + asset card per hero\n- Greybox layout → pilot → integrate"},
+		{"id":"c1","type":"text","x":410,"y":0,"width":380,"height":250,"color":"1","text":"## [[Memory/lessons-mistakes|⚠️ Mistakes to avoid]]\n- ★ Done without checking in-game\n- ★ Guessing instead of measuring\n- ★ Modelling from one angle\n- ★ Fixing feel by removing abilities"},
+		{"id":"c2","type":"text","x":820,"y":0,"width":380,"height":250,"color":"6","text":"## [[Memory/design-notes|💛 Owner's taste]]\n- Rings = feel benchmark\n- Soft world, loud gameplay\n- Gold = collectible\n- Effects: few and intentional"},
+		{"id":"c3","type":"text","x":1230,"y":0,"width":380,"height":250,"color":"4","text":"## [[Memory/layout-gameplay-first|🧭 Layout first]]\n- Images = look, never layout\n- Every pad/ring has a landing\n- Gaps from real movement numbers\n- Play-test every route"},
+		{"id":"c4","type":"text","x":0,"y":320,"width":380,"height":250,"color":"5","text":"## [[art-revamp2/style|🌳 New lobby: style]]\n- One material system\n- Golden-hour, magical, cosy\n- Real objects, no random orbs"},
+		{"id":"c5","type":"text","x":410,"y":320,"width":380,"height":250,"color":"5","text":"## [[art-revamp2/decisions|📒 Decision log]]\n- Why every job ran\n- Oracle approvals\n- What was skipped and why"},
+		{"id":"c6","type":"text","x":820,"y":320,"width":380,"height":250,"color":"5","text":"## [[art-revamp2/assets/Heartroot|🌲 Heartroot (hero tree)]]\n- Turnaround sheet + asset card\n- Every tier, layer and size"},
+		{"id":"c7","type":"text","x":1230,"y":320,"width":380,"height":250,"color":"5","text":"## [[Gallery|🖼 Gallery]]\n- Every reference image\n- All revision rounds\n- Screenshots"},
+		{"id":"c8","type":"text","x":0,"y":640,"width":380,"height":250,"color":"4","text":"## [[burg-movement-spec|🏃 Movement rules]]\n- Reference spec (prose)\n- Sprint 30, walk 20 studs/s\n- Wall kick, slide, air control"},
+		{"id":"c9","type":"text","x":410,"y":640,"width":380,"height":250,"color":"4","text":"## [[movement-v6-port|⚙️ Our movement port]]\n- How ours matches the reference\n- Config numbers"},
+		{"id":"c10","type":"text","x":820,"y":640,"width":380,"height":250,"color":"2","text":"## [[game-bible|🎮 The game]]\n- Parkour first, tag second\n- Banana speedruns\n- Fair: nothing paid affects movement"},
+		{"id":"c11","type":"text","x":1230,"y":640,"width":380,"height":250,"color":"2","text":"## [[Memory/subagent-model-roles|🤖 Who does what]]\n- Opus builds\n- Fable reviews and signs off\n- GPT makes images\n- Never max effort"}
+	],
+	"edges":[]
+}

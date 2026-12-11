@@ -1,0 +1,1106 @@
+--!strict
+-- HUD + client side of speedruns: pad arming, swept banana pickup + magnet, live splits, PB ghost, finish sequence,
+-- live wallet, tag feedback (TagEvent, kill feed, countdown, bomb fuse, proximity heartbeat), rim callouts, HUB button.
+-- Speed is sacred: during a run nothing covers the centre of the screen; feedback lives on the rims and in audio.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript)
+local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
+local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Ghost = require(script.Parent:WaitForChild("Ghost") :: ModuleScript)
+
+local YELLOW = Color3.fromRGB(255, 225, 40)
+local PINK = Color3.fromRGB(255, 60, 170)
+local CYAN = Color3.fromRGB(0, 230, 255)
+local GREEN = Color3.fromRGB(110, 255, 130)
+local RED = Color3.fromRGB(255, 70, 60)
+local GOLD = Color3.fromRGB(255, 200, 40)
+local WHITE = Color3.new(1, 1, 1)
+local FONT = Enum.Font.FredokaOne
+
+local COLLECT_R = 4 -- swept pickup radius: you have to actually reach the banana (server re-checks with 9). Was 6 + a magnet
+local FLY_TIME = 0.01 -- no fly-to-player: bananas stay put, then vanish on pickup
+
+local function remote(name: string): RemoteEvent?
+	local r = remotes:FindFirstChild(name)
+	return if r and r:IsA("RemoteEvent") then r else nil
+end
+
+-- new remotes (TagEvent, ReturnToHub) may land after this script: hook whenever they appear
+local function onRemote(name: string, fn: (any) -> ())
+	local r = remote(name)
+	if r then
+		r.OnClientEvent:Connect(fn)
+		return
+	end
+	local conn: RBXScriptConnection? = nil
+	conn = remotes.ChildAdded:Connect(function(c)
+		if c.Name == name and c:IsA("RemoteEvent") then
+			if conn then
+				conn:Disconnect()
+			end
+			c.OnClientEvent:Connect(fn)
+		end
+	end)
+end
+
+-- ── UI helpers ───────────────────────────────────────────────
+local gui = Instance.new("ScreenGui")
+gui.Name = "HUD"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function label(name: string, pos: UDim2, size: UDim2, color: Color3): TextLabel
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Position = pos
+	l.Size = size
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextScaled = true
+	l.TextColor3 = color
+	l.Text = ""
+	local s = Instance.new("UIStroke")
+	s.Thickness = 3
+	s.Color = Color3.fromRGB(40, 0, 60)
+	s.Parent = l
+	l.Parent = gui
+	return l
+end
+
+local function pop(obj: GuiObject, scale: number?)
+	local s = obj:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	s.Parent = obj
+	s.Scale = scale or 1.5
+	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+local function fadeOut(l: TextLabel, t: number)
+	local stroke = l:FindFirstChildOfClass("UIStroke")
+	TweenService:Create(l, TweenInfo.new(t), { TextTransparency = 1 }):Play()
+	if stroke then
+		TweenService:Create(stroke, TweenInfo.new(t), { Transparency = 1 }):Play()
+	end
+end
+
+local function showLabel(l: TextLabel)
+	l.TextTransparency = 0
+	local stroke = l:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
+end
+
+-- top: round info / IT / speedrun timer, split popup, bananas, attempt counter (centre of the screen stays clear)
+local roundLabel = label("Round", UDim2.fromScale(0.5, 0.06), UDim2.fromScale(0.5, 0.05), CYAN)
+-- small pill under the round banner: which Tag arena the live round is in
+local arenaChip = label("Arena", UDim2.fromScale(0.5, 0.093), UDim2.fromScale(0.18, 0.024), WHITE)
+arenaChip.BackgroundColor3 = Color3.fromRGB(40, 0, 60)
+arenaChip.BackgroundTransparency = 0.4
+arenaChip.Visible = false
+Instance.new("UICorner", arenaChip).CornerRadius = UDim.new(1, 0);
+(arenaChip:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 1.5
+local chipPad = Instance.new("UIPadding")
+chipPad.PaddingLeft, chipPad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+chipPad.Parent = arenaChip
+local itLabel = label("It", UDim2.fromScale(0.5, 0.13), UDim2.fromScale(0.5, 0.07), Color3.fromRGB(255, 80, 40))
+local fuseLabel = label("Fuse", UDim2.fromScale(0.5, 0.19), UDim2.fromScale(0.2, 0.045), Color3.fromRGB(255, 150, 60))
+local timerLabel = label("Timer", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.35, 0.08), WHITE)
+local splitLabel = label("Split", UDim2.fromScale(0.5, 0.255), UDim2.fromScale(0.22, 0.035), GREEN)
+local bananaLabel = label("Bananas", UDim2.fromScale(0.5, 0.295), UDim2.fromScale(0.25, 0.045), YELLOW)
+local tryLabel = label("Try", UDim2.fromScale(0.5, 0.333), UDim2.fromScale(0.1, 0.024), WHITE)
+tryLabel.TextTransparency = 0.35
+local comboLabel = label("Combo", UDim2.fromScale(0.85, 0.45), UDim2.fromScale(0.2, 0.08), PINK)
+local powerLabel = label("Power", UDim2.fromScale(0.15, 0.45), UDim2.fromScale(0.25, 0.05), CYAN)
+-- centre: only between runs (finish banner, level up, round countdown)
+local countdownLabel = label("Countdown", UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.3, 0.14), YELLOW)
+local bigLabel = label("Big", UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.7, 0.12), YELLOW)
+local subLabel = label("Sub", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.6, 0.045), WHITE)
+local medalLabel = label("Medal", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.5, 0.05), GOLD)
+local rewardLabel = label("Reward", UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.5, 0.04), WHITE)
+-- bottom rim: personal toast + two callout slots
+local toast = label("Toast", UDim2.fromScale(0.5, 0.72), UDim2.fromScale(0.6, 0.045), WHITE)
+local calloutSlots = {
+	label("CalloutA", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.36, 0.05), YELLOW),
+	label("CalloutB", UDim2.fromScale(0.5, 0.865), UDim2.fromScale(0.36, 0.05), YELLOW),
+}
+
+-- XP bar: a cream chip (menu design system, UIStyle) with the XP bar riding its bottom edge
+local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
+local levelLabel = label("Level", UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(0, 30), UI.PLUM)
+levelLabel.AnchorPoint = Vector2.new(0.5, 1)
+levelLabel.AutomaticSize = Enum.AutomaticSize.X
+levelLabel.TextScaled = false
+levelLabel.TextSize = 16
+levelLabel.BackgroundColor3 = UI.CREAM
+levelLabel.BackgroundTransparency = 0
+Instance.new("UICorner", levelLabel).CornerRadius = UDim.new(1, 0)
+do
+	local st = levelLabel:FindFirstChildOfClass("UIStroke") :: UIStroke
+	st.ApplyStrokeMode, st.Color, st.Thickness = Enum.ApplyStrokeMode.Border, UI.LAVENDER, 2.5
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight, p.PaddingBottom = UDim.new(0, 16), UDim.new(0, 16), UDim.new(0, 3)
+	p.Parent = levelLabel
+end
+local xpBack = Instance.new("Frame")
+xpBack.AnchorPoint = Vector2.new(0.5, 0.5)
+xpBack.Position = UDim2.new(0.5, 0, 1, 3)
+xpBack.Size = UDim2.new(1, 0, 0, 7)
+xpBack.BackgroundColor3 = UI.LAVENDER_SOFT
+Instance.new("UICorner", xpBack).CornerRadius = UDim.new(1, 0)
+do
+	local st = Instance.new("UIStroke")
+	st.Color, st.Thickness = UI.LAVENDER, 1.5
+	st.Parent = xpBack
+end
+local xpFill = Instance.new("Frame")
+xpFill.Size = UDim2.fromScale(0, 1)
+xpFill.BackgroundColor3 = UI.WHITE
+Instance.new("UICorner", xpFill).CornerRadius = UDim.new(1, 0)
+do
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(Color3.fromHex("B98FE0"), UI.PLUM_SOFT)
+	g.Parent = xpFill
+end
+xpFill.Parent = xpBack
+xpBack.Parent = levelLabel
+
+-- screen-edge flash (tag hit, heartbeat): four gradient frames, alpha decays every frame
+local edges: { Frame } = {}
+for _, e in
+	{
+		{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.16), 90 },
+		{ UDim2.fromScale(0, 0.84), UDim2.fromScale(1, 0.16), 270 },
+		{ UDim2.fromScale(0, 0), UDim2.fromScale(0.1, 1), 0 },
+		{ UDim2.fromScale(0.9, 0), UDim2.fromScale(0.1, 1), 180 },
+	}
+do
+	local f = Instance.new("Frame")
+	f.Position, f.Size = e[1], e[2]
+	f.BorderSizePixel = 0
+	f.BackgroundTransparency = 1
+	f.ZIndex = 0
+	local g = Instance.new("UIGradient")
+	g.Rotation = e[3]
+	g.Transparency = NumberSequence.new(0, 1)
+	g.Parent = f
+	f.Parent = gui
+	table.insert(edges, f)
+end
+local edgeAlpha, edgeColor = 0, RED
+local function flashEdge(color: Color3, alpha: number)
+	edgeColor = color
+	edgeAlpha = math.max(edgeAlpha, alpha)
+end
+
+-- top-right kill feed: 4 lines, each fades after 4.5 s
+local feed = Instance.new("Frame")
+feed.Name = "KillFeed"
+feed.AnchorPoint = Vector2.new(1, 0)
+feed.Size = UDim2.fromOffset(340, 4 * 24)
+feed.BackgroundTransparency = 1
+feed.Parent = gui
+local feedLayout = Instance.new("UIListLayout")
+feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
+feedLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+feedLayout.Padding = UDim.new(0, 2)
+feedLayout.Parent = feed
+local function placeFeed() -- touch has RESET/CAM buttons on the top-right
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	feed.Position = UDim2.new(1, if touch then -84 else -16, 0, 16)
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placeFeed)
+placeFeed()
+local feedOrder = 0
+local function addFeed(text: string, color: Color3?)
+	feedOrder += 1
+	local lines = {}
+	for _, c in feed:GetChildren() do
+		if c:IsA("TextLabel") then
+			table.insert(lines, c)
+		end
+	end
+	table.sort(lines, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 1, #lines - 3 do
+		lines[i]:Destroy()
+	end
+	local l = Instance.new("TextLabel")
+	l.LayoutOrder = feedOrder
+	l.Size = UDim2.new(1, 0, 0, 22)
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextSize = 18
+	l.TextXAlignment = Enum.TextXAlignment.Right
+	l.TextColor3 = color or WHITE
+	l.Text = text
+	local s = Instance.new("UIStroke")
+	s.Thickness = 2
+	s.Color = Color3.fromRGB(40, 0, 60)
+	s.Parent = l
+	l.Parent = feed
+	task.delay(4.5, function()
+		if l.Parent then
+			fadeOut(l, 0.4)
+			task.delay(0.45, function()
+				l:Destroy()
+			end)
+		end
+	end)
+end
+
+local function fmt(ms: number): string
+	return string.format("%d:%02d.%03d", ms // 60000, (ms // 1000) % 60, ms % 1000)
+end
+
+local function fmtDelta(ms: number): string
+	return string.format("%s%.2fs", if ms <= 0 then "-" else "+", math.abs(ms) / 1000)
+end
+
+local toastToken = 0
+local function showToast(text: string, color: Color3?)
+	toastToken += 1
+	local my = toastToken
+	toast.Text = text
+	toast.TextColor3 = color or WHITE
+	pop(toast, 1.3)
+	task.delay(3, function()
+		if toastToken == my then
+			toast.Text = ""
+		end
+	end)
+end
+
+local calloutTokens = { 0, 0 }
+local nextSlot = 1
+local function showCallout(text: string, color: Color3)
+	local i = nextSlot
+	nextSlot = 3 - nextSlot
+	local l = calloutSlots[i]
+	calloutTokens[i] += 1
+	local my = calloutTokens[i]
+	showLabel(l)
+	l.Text, l.TextColor3 = text, color
+	pop(l, 1.7)
+	task.delay(1.1, function()
+		if calloutTokens[i] == my then
+			fadeOut(l, 0.3)
+		end
+	end)
+end
+
+-- one token for everything in the centre banner, so a late LEVEL UP never gets wiped by an older finish timer
+local bannerToken = 0
+local function clearBanner()
+	bannerToken += 1
+	bigLabel.Text, subLabel.Text, medalLabel.Text, rewardLabel.Text = "", "", "", ""
+end
+
+local function showBig(text: string, sub: string, color: Color3)
+	clearBanner()
+	local my = bannerToken
+	bigLabel.Text, bigLabel.TextColor3, subLabel.Text, subLabel.TextColor3 = text, color, sub, WHITE
+	pop(bigLabel, 2)
+	task.delay(4, function()
+		if bannerToken == my then
+			clearBanner()
+		end
+	end)
+end
+
+local function confetti()
+	for _ = 1, 40 do
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromOffset(math.random(8, 16), math.random(8, 16))
+		f.Position = UDim2.fromScale(0.5, 0.45)
+		f.BackgroundColor3 = ({ YELLOW, PINK, CYAN, Color3.fromRGB(150, 255, 60), Color3.fromRGB(170, 90, 255) })[math.random(5)]
+		f.Rotation = math.random(0, 360)
+		f.BorderSizePixel = 0
+		f.Parent = gui
+		local t = TweenService:Create(f, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(0.5 + (math.random() - 0.5) * 0.9, 0.45 + (math.random() - 0.3) * 0.7),
+			Rotation = math.random(-720, 720),
+			BackgroundTransparency = 1,
+		})
+		t:Play()
+		t.Completed:Once(function()
+			f:Destroy()
+		end)
+	end
+end
+
+-- ── Profile / XP / wallet ────────────────────────────────────
+local function xpForLevel(n: number): number
+	return 100 + (n - 1) * 50 -- keep in sync with DataService
+end
+
+local level, streak, wallet, shownWallet, shownInt = 0, 0, 0, 0, -1
+local function setWallet(n: any)
+	if typeof(n) ~= "number" then
+		return
+	end
+	if level == 0 then
+		shownWallet = n -- first sync: no count-up from 0
+	end
+	wallet = n
+end
+
+local function flyPlusOne()
+	local l = label("PlusOne", UDim2.fromScale(0.56, 0.33), UDim2.fromScale(0.1, 0.035), YELLOW)
+	l.Text = "+1 🍌"
+	pop(l, 1.4)
+	TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = levelLabel.Position }):Play()
+	task.delay(0.3, function()
+		fadeOut(l, 0.3)
+	end)
+	task.delay(0.65, function()
+		l:Destroy()
+	end)
+end
+
+remotes:WaitForChild("Profile").OnClientEvent:Connect(function(p)
+	local was = level
+	setWallet(p.bananas)
+	level, streak = p.level, p.streakDays or 0
+	shownInt = -1
+	TweenService:Create(xpFill, TweenInfo.new(0.6, Enum.EasingStyle.Quint), { Size = UDim2.fromScale(math.clamp(p.xp / xpForLevel(p.level), 0, 1), 1) }):Play()
+	if was > 0 and p.level > was then
+		task.delay(2.6, function() -- after the ≤2.5 s finish banner
+			showBig("LEVEL UP!", "Level " .. p.level, Color3.fromRGB(180, 90, 255))
+			confetti()
+		end)
+	end
+end)
+
+onRemote("EconomyState", function(e)
+	setWallet(e.bananas) -- live wallet (P1-12)
+end)
+
+onRemote("Notify", function(n)
+	if n.feed then
+		addFeed(n.text, n.color)
+	else
+		showToast(n.text, n.color)
+	end
+end)
+
+-- ── Combo / callouts ─────────────────────────────────────────
+Juice.ComboChanged.Event:Connect(function(n: number)
+	if n >= 2 then
+		comboLabel.Text = "x" .. n .. " COMBO"
+		comboLabel.TextColor3 = Color3.fromHSV((n * 0.08) % 1, 0.8, 1)
+		pop(comboLabel, 1.4 + math.min(n, 10) * 0.05)
+	else
+		comboLabel.Text = ""
+	end
+end)
+Juice.ComboEnded.Event:Connect(function(peak: number)
+	local r = remote("ComboReport")
+	if r then
+		r:FireServer(peak) -- once per combo, the peak (advances combo quests only)
+	end
+end)
+Juice.CalloutFired.Event:Connect(showCallout)
+
+-- ── Power-ups ────────────────────────────────────────────────
+local POWER_NAMES: { [string]: string } = { Speed = "⚡ SPEED", SuperJump = "🚀 SUPER JUMP" }
+remotes:WaitForChild("Powerup").OnClientEvent:Connect(function(p)
+	showToast((POWER_NAMES[p.kind] or p.kind) .. "!", CYAN)
+	Sfx.cue("powerup")
+end)
+
+-- ── Round state / tag feedback ───────────────────────────────
+type Round = {
+	phase: string,
+	mode: string,
+	map: string?,
+	endsAt: number,
+	taggers: { number },
+	startsAt: number?,
+	bombEndsAt: number?,
+	participants: { number }?,
+	eliminated: { number }?,
+}
+local round: Round = { phase = "intermission", mode = "", endsAt = 0, taggers = {} }
+local IT_TEXT: { [string]: string } = { BananaBomb = "💣 YOU HAVE THE BOMB", Infection = "🧟 YOU'RE INFECTED" }
+local VERBS: { [string]: string } = { BananaBomb = "passed the bomb to", Infection = "infected" }
+local wasIt = false
+
+local function amParticipant(): boolean
+	local ps = round.participants
+	if ps then
+		return table.find(ps, player.UserId) ~= nil
+	end
+	return player:GetAttribute("InCourse") == nil
+end
+
+remotes:WaitForChild("RoundState").OnClientEvent:Connect(function(s)
+	s.taggers = s.taggers or {}
+	round = s
+	local map = round.map
+	arenaChip.Visible = round.phase == "playing" and map ~= nil
+	if map then
+		local maps = workspace:FindFirstChild("Maps")
+		local m = maps and maps:FindFirstChild(map)
+		local name = m and m:GetAttribute("DisplayName")
+		arenaChip.Text = "📍 " .. (if typeof(name) == "string" then name else map)
+	end
+	local amIt = table.find(round.taggers, player.UserId) ~= nil and round.phase == "playing"
+	itLabel.Text = if amIt then (IT_TEXT[round.mode] or "🔥 YOU'RE IT 🔥") else ""
+	if amIt and not wasIt then
+		pop(itLabel, 1.8)
+	end
+	wasIt = amIt
+end)
+
+local function nameOf(id: any): string
+	local p = if typeof(id) == "number" then Players:GetPlayerByUserId(id) else nil
+	return if p then p.DisplayName else "Someone"
+end
+
+onRemote("TagEvent", function(e)
+	local me = player.UserId
+	local pos: Vector3? = if typeof(e.pos) == "Vector3" then e.pos else nil
+	if pos then
+		Juice.burst("tag", pos)
+	end
+	if e.tagger == me then
+		Juice.onTag("tagger")
+		flashEdge(YELLOW, 0.25)
+		showToast(if e.mode == "BananaBomb" then "BOMB PASSED!" else "TAGGED! +5 🍌", YELLOW)
+	elseif e.target == me then
+		Juice.onTag("target")
+		flashEdge(RED, 0.65)
+		itLabel.Text = IT_TEXT[e.mode] or "🔥 YOU'RE IT 🔥"
+		pop(itLabel, 2.4)
+		wasIt = true
+	elseif pos then
+		Sfx.cueAt("tagSlap", pos, 0.8)
+	end
+	addFeed(string.format("%s %s %s", nameOf(e.tagger), VERBS[e.mode] or "tagged", nameOf(e.target)), if e.target == me then RED else WHITE)
+end)
+
+-- ── Speedrun client ──────────────────────────────────────────
+type RunState = {
+	mapId: string,
+	runId: any,
+	startClock: number,
+	count: number, -- local count: drives the HUD, pentatonic ladder and splits with zero lag
+	total: number,
+	got: { [string]: boolean },
+	pbSplits: { number }?,
+	splits: { number },
+	delta: number?,
+}
+local run: RunState? = nil
+local armedMap: string? = nil
+local pendingMap: string? = nil -- SpeedrunStart fired, waiting for `started`
+local pendingAt = 0
+local attempts: { [string]: number } = {}
+local bestSeg: { [string]: { [number]: number } } = {} -- session-best segment per banana index → gold splits
+local flying: { [BasePart]: number } = {} -- collected bananas flying into the player
+local lastRootPos: Vector3? = nil
+local pull = Juice.BananaPull
+
+local function mapsFolder(): Instance?
+	return workspace:FindFirstChild("Maps")
+end
+
+local function startOf(mapId: string): BasePart?
+	local maps = mapsFolder()
+	local m = maps and maps:FindFirstChild(mapId)
+	local s = m and m:FindFirstChild("Start")
+	return if s and s:IsA("BasePart") then s else nil
+end
+
+local function bananasOf(mapId: string): Instance?
+	local maps = mapsFolder()
+	local m = maps and maps:FindFirstChild(mapId)
+	return m and m:FindFirstChild("Bananas")
+end
+
+-- A banana is an invisible hitbox (B#) with its mesh/glow inside; hide the whole thing locally.
+local function setBananaHidden(b: Instance, hidden: boolean)
+	local m = if hidden then 1 else 0
+	if b:IsA("BasePart") then
+		b.LocalTransparencyModifier = m
+	end
+	for _, d in b:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = m
+		elseif d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("BillboardGui") or d:IsA("Highlight") then
+			d.Enabled = not hidden
+		end
+	end
+end
+
+local function setBananasVisible(mapId: string, visible: boolean)
+	local folder = bananasOf(mapId)
+	if folder then
+		for _, b in folder:GetChildren() do
+			setBananaHidden(b, not visible)
+		end
+	end
+end
+
+local function elapsedMs(r: RunState): number
+	return math.floor((os.clock() - r.startClock) * 1000)
+end
+
+-- distance from p to the segment a→b (swept pickup: never misses at 95 studs/s)
+local function segDist(a: Vector3, b: Vector3, p: Vector3): number
+	local ab = b - a
+	local len2 = ab:Dot(ab)
+	local t = if len2 > 1e-6 then math.clamp((p - a):Dot(ab) / len2, 0, 1) else 0
+	return (a + ab * t - p).Magnitude
+end
+assert(math.abs(segDist(Vector3.zero, Vector3.new(10, 0, 0), Vector3.new(5, 3, 0)) - 3) < 1e-6, "segDist mid")
+assert(math.abs(segDist(Vector3.zero, Vector3.new(10, 0, 0), Vector3.new(13, 4, 0)) - 5) < 1e-6, "segDist end")
+
+local function clearRun()
+	local r = run
+	if r then
+		setBananasVisible(r.mapId, true)
+	end
+	run, pendingMap = nil, nil
+	table.clear(pull)
+	table.clear(flying)
+	Ghost.stop()
+	timerLabel.Text, bananaLabel.Text, splitLabel.Text, tryLabel.Text = "", "", "", ""
+	timerLabel.TextColor3 = WHITE
+end
+
+local function arm(mapId: string)
+	armedMap = mapId
+	setBananasVisible(mapId, true)
+	timerLabel.Text = "0:00.000"
+	timerLabel.TextColor3 = WHITE
+	bananaLabel.Text = "GO WHEN READY!"
+	tryLabel.Text = string.format("TRY #%d", (attempts[mapId] or 0) + 1)
+end
+
+local splitToken = 0
+local function showSplit(r: RunState, n: number)
+	local nowMs = elapsedMs(r)
+	r.splits[n] = nowMs
+	local seg = nowMs - (r.splits[n - 1] or 0)
+	local best = bestSeg[r.mapId]
+	if not best then
+		best = {}
+		bestSeg[r.mapId] = best
+	end
+	local gold = best[n] ~= nil and seg < best[n]
+	if best[n] == nil or seg < best[n] then
+		best[n] = seg
+	end
+	local pbs = r.pbSplits
+	local pb = pbs and pbs[n]
+	if typeof(pb) ~= "number" then
+		return
+	end
+	local delta = nowMs - pb
+	r.delta = delta
+	splitToken += 1
+	local my = splitToken
+	showLabel(splitLabel)
+	splitLabel.Text = if gold then fmtDelta(delta) .. "  NEW BEST!" else fmtDelta(delta)
+	splitLabel.TextColor3 = if gold then GOLD elseif delta <= 0 then GREEN else RED
+	pop(splitLabel, 1.35)
+	Sfx.cue(if gold then "splitGold" elseif delta <= 0 then "splitAhead" else "splitBehind")
+	timerLabel.TextColor3 = WHITE:Lerp(if delta <= 0 then GREEN else RED, 0.45)
+	task.delay(1.2, function()
+		if splitToken == my then
+			fadeOut(splitLabel, 0.25)
+		end
+	end)
+end
+
+local function pickup(r: RunState, b: BasePart)
+	r.got[b.Name] = true
+	r.count += 1
+	local n = r.count
+	flying[b] = os.clock()
+	Sfx.playBanana(n, r.total)
+	Juice.onGrab()
+	Juice.burst("banana", b.Position)
+	flyPlusOne()
+	bananaLabel.Text = string.format("🍌 %d/%d", n, r.total)
+	pop(bananaLabel)
+	showSplit(r, n)
+	local ev = remote("BananaTouched")
+	if ev then
+		ev:FireServer(r.mapId, b.Name)
+	end
+end
+
+-- swept pickup over the active map's bananas + magnet pull (replaces 70 fragile .Touched hooks, P1-17)
+local function sweep(r: RunState, from: Vector3, to: Vector3)
+	local folder = bananasOf(r.mapId)
+	if not folder then
+		return
+	end
+	for _, b in folder:GetChildren() do
+		if b:IsA("BasePart") and not r.got[b.Name] then
+			local d = segDist(from, to, b.Position)
+			if d <= COLLECT_R then
+				pickup(r, b)
+			end
+		end
+	end
+end
+
+local function updateFlying(pos: Vector3)
+	local now = os.clock()
+	for b, t0 in flying do
+		local a = (now - t0) / FLY_TIME
+		if a >= 1 then
+			flying[b], pull[b] = nil, nil
+			setBananaHidden(b, true)
+		end
+	end
+end
+
+local MEDAL_EMOJI: { [string]: string } = { Rainbow = "🌈", Gold = "🥇", Silver = "🥈", Bronze = "🥉" }
+
+-- ≤ 2.5 s, R skips it: time slam → delta vs PB → medal stamp + gap to next → bananas count up → [R] Retry
+local function showFinish(e: any)
+	clearBanner()
+	local my = bannerToken
+	local isPB = e.isPB == true
+	bigLabel.Text, bigLabel.TextColor3 = fmt(e.timeMs), if isPB then YELLOW else WHITE
+	pop(bigLabel, 2.3)
+	Sfx.cue(if isPB then "pb" else "finish")
+	if isPB then
+		confetti()
+	end
+	local prev = e.prevPbMs
+	if typeof(prev) == "number" then
+		local d = e.timeMs - prev
+		subLabel.Text = (if isPB then "NEW RECORD!  " else "") .. fmtDelta(d) .. " vs PB"
+		subLabel.TextColor3 = if d <= 0 then GREEN else RED
+	else
+		subLabel.Text = if isPB then "NEW RECORD!" else ""
+		subLabel.TextColor3 = YELLOW
+	end
+	task.delay(0.45, function()
+		if bannerToken ~= my then
+			return
+		end
+		local parts = {}
+		if typeof(e.medal) == "string" then
+			table.insert(parts, (MEDAL_EMOJI[e.medal] or "") .. " " .. string.upper(e.medal) .. (if e.newMedal then " NEW!" else ""))
+		end
+		local nm = e.nextMedal
+		if typeof(nm) == "table" and typeof(nm.ms) == "number" then
+			table.insert(parts, string.format("%s in %.2fs", tostring(nm.name), math.max(0, e.timeMs - nm.ms) / 1000))
+		end
+		if #parts > 0 then
+			medalLabel.Text = table.concat(parts, "   •   ")
+			pop(medalLabel, 1.9)
+			Sfx.cue("medal")
+		end
+	end)
+	task.delay(0.9, function()
+		local earned = if typeof(e.bananas) == "number" then e.bananas else 0
+		for i = 1, 8 do
+			if bannerToken ~= my then
+				return
+			end
+			rewardLabel.Text = string.format("+%d 🍌   +%d XP   •   [R] Retry", math.floor(earned * i / 8 + 0.5), e.xp or 0)
+			task.wait(0.04)
+		end
+	end)
+	task.delay(2.5, function()
+		if bannerToken == my then
+			clearBanner()
+		end
+	end)
+end
+
+local CANCEL_TEXT: { [string]: string } = {
+	in_round = "Can't start a run during a tag round!",
+	too_fast = "Run voided: too fast to verify",
+	sync = "Run voided: out of sync",
+	speed = "Too fast on the pad! Start from a standstill",
+}
+
+remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)
+	local r = run
+	if e.kind == "started" then
+		if pendingMap ~= e.mapId then
+			return -- stale: we reset after firing start
+		end
+		pendingMap, armedMap = nil, nil
+		attempts[e.mapId] = (attempts[e.mapId] or 0) + 1
+		-- align to server clock so the live timer matches the official time
+		local now = workspace:GetServerTimeNow()
+		local startClock = os.clock() - math.max(0, now - (e.startAt or now))
+		run = {
+			mapId = e.mapId,
+			runId = e.runId,
+			startClock = startClock,
+			count = 0,
+			total = e.total,
+			got = {},
+			pbSplits = if typeof(e.pbSplits) == "table" then e.pbSplits else nil,
+			splits = {},
+			delta = nil,
+		}
+		bananaLabel.Text = string.format("🍌 0/%d", e.total)
+		tryLabel.Text = string.format("TRY #%d", attempts[e.mapId])
+		Sfx.cue("start")
+		Ghost.startRecording(e.mapId, startClock)
+		if Ghost.has(e.mapId) then
+			Ghost.startPlayback(e.mapId, startClock)
+		end
+	elseif e.kind == "rejected" then
+		if not r or e.runId ~= r.runId or not r.got[e.name] then
+			return
+		end
+		r.got[e.name] = nil -- server said too far: let the player grab it again
+		r.count -= 1
+		bananaLabel.Text = string.format("🍌 %d/%d", r.count, r.total)
+		local folder = bananasOf(r.mapId)
+		local b = folder and folder:FindFirstChild(e.name)
+		if b and b:IsA("BasePart") then
+			flying[b], pull[b] = nil, nil
+			setBananaHidden(b, false)
+		end
+	elseif e.kind == "finished" then
+		if not r or e.runId ~= r.runId then
+			return
+		end
+		local mapId = r.mapId
+		run = nil
+		Ghost.commitPB(mapId, e.timeMs, e.isPB == true)
+		table.clear(pull)
+		splitLabel.Text = ""
+		timerLabel.TextColor3 = WHITE
+		timerLabel.Text = fmt(e.timeMs)
+		pop(timerLabel, 1.8)
+		showFinish(e)
+		task.delay(2, function()
+			if not (run and run.mapId == mapId) then
+				setBananasVisible(mapId, true)
+			end
+		end)
+	elseif e.kind == "cancelled" then
+		-- with a runId it must be ours; without one it's a rejected start (or a legacy server)
+		local stale = if e.runId ~= nil then not (r and r.runId == e.runId) else not (pendingMap or r)
+		if stale then
+			return -- e.g. the server confirming a reset we already did locally
+		end
+		clearRun()
+		armedMap = nil
+		local text = CANCEL_TEXT[e.reason]
+		if text then
+			showToast(text, RED)
+		end
+	end
+end)
+
+-- Instant local reset (Movement already put us upright on the pad): wipe the run and re-arm this frame
+Juice.ResetFired.Event:Connect(function(mapId: string)
+	clearBanner()
+	clearRun()
+	lastRootPos = nil
+	arm(mapId)
+end)
+
+player.CharacterAdded:Connect(function()
+	clearRun()
+	armedMap, lastRootPos = nil, nil
+end)
+
+-- HUB button: shown while the server says we're in a course
+local hubBtn = Instance.new("TextButton")
+hubBtn.Name = "Hub"
+hubBtn.Text = "🏠 HUB"
+hubBtn.Font = FONT
+hubBtn.TextScaled = true
+hubBtn.TextColor3 = UI.PLUM
+hubBtn.BackgroundColor3 = UI.CREAM
+hubBtn.Position = UDim2.fromOffset(16, 64)
+hubBtn.Size = UDim2.fromOffset(104, 36)
+Instance.new("UICorner", hubBtn).CornerRadius = UDim.new(0.3, 0)
+do
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.15, 0), UDim.new(0.15, 0)
+	pad.Parent = hubBtn
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = UI.LAVENDER -- gold is for bananas only
+	stroke.Thickness = 2.5
+	stroke.Parent = hubBtn
+end
+hubBtn.Parent = gui
+hubBtn.Activated:Connect(function()
+	Sfx.cue("click")
+	clearRun()
+	armedMap = nil
+	local r = remote("ReturnToHub")
+	if r then
+		r:FireServer()
+	end
+end)
+local function refreshHub()
+	hubBtn.Visible = player:GetAttribute("InCourse") ~= nil
+end
+player:GetAttributeChangedSignal("InCourse"):Connect(refreshHub)
+refreshHub()
+
+-- Pad arming: arm on the Start pad, start the run the moment you step off it.
+local lastFallReset = 0
+local function updatePad(hrp: BasePart)
+	local now = os.clock()
+	local inCourse = player:GetAttribute("InCourse")
+	local inRound = player:GetAttribute("InRound") == true
+	local r = run
+	local mapId: string? = if typeof(inCourse) == "string" then inCourse else nil
+
+	-- fell off the course (or the hunt): instant local retry instead of dying
+	local refMap = if r then r.mapId else mapId
+	local refStart = refMap and startOf(refMap)
+	if refStart and hrp.Position.Y < refStart.Position.Y - 70 and now - lastFallReset > 1 then
+		lastFallReset = now
+		Juice.requestReset()
+		return
+	end
+	if r or pendingMap then
+		return
+	end
+	if not mapId and not inRound then
+		-- not in a course: arm on any nearby Start pad (Banana Hunt pads live on tag maps)
+		local maps = mapsFolder()
+		if maps then
+			for _, m in maps:GetChildren() do
+				local s = m:FindFirstChild("Start")
+				if s and s:IsA("BasePart") and m:FindFirstChild("Bananas") and (s.Position - hrp.Position).Magnitude < 12 then
+					mapId = m.Name
+					break
+				end
+			end
+		end
+	end
+	local start = if mapId and not inRound then startOf(mapId) else nil
+	if not (mapId and start) then
+		if armedMap then -- walked away, or a round started (P0-1: never armed while InRound)
+			armedMap = nil
+			timerLabel.Text, bananaLabel.Text, tryLabel.Text = "", "", ""
+		end
+		return
+	end
+	-- world-space check: start pads are often rotated cylinders, so the part's own axes aren't "up"
+	local d = hrp.Position - start.Position
+	local radius = math.max(start.Size.X, start.Size.Y, start.Size.Z) / 2 + 1
+	local onPad = Vector3.new(d.X, 0, d.Z).Magnitude <= radius and d.Y > -1 and d.Y < 8
+	if onPad then
+		if armedMap ~= mapId then
+			arm(mapId)
+		end
+	elseif armedMap == mapId then
+		armedMap, pendingMap, pendingAt = nil, mapId, now
+		Juice.markRunStart()
+		local ev = remote("SpeedrunStart")
+		if ev then
+			ev:FireServer(mapId)
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(function()
+	local r = run
+	if r then
+		timerLabel.Text = fmt(elapsedMs(r))
+	elseif pendingMap then
+		if os.clock() - pendingAt > 4 then -- start never confirmed (lost / rejected silently): let them re-arm
+			clearRun()
+		else
+			timerLabel.Text = fmt(math.floor((os.clock() - pendingAt) * 1000)) -- zero-lag clock until `started`
+		end
+	end
+	-- Movement reads RunMap for instant R resets
+	local runMap = if r then r.mapId else armedMap or pendingMap
+	if player:GetAttribute("RunMap") ~= runMap then
+		player:SetAttribute("RunMap", runMap)
+	end
+
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not (hrp and hrp:IsA("BasePart")) then
+		lastRootPos = nil
+		return
+	end
+	local pos = hrp.Position
+	if r then
+		local prev = lastRootPos
+		sweep(r, if prev and (pos - prev).Magnitude < 60 then prev else pos, pos)
+	end
+	updateFlying(pos)
+	lastRootPos = pos
+	updatePad(hrp)
+end)
+
+-- Live speedometer just under screen centre: players learn which moves gain speed by watching it (flow-study #5)
+local dot = Instance.new("Frame")
+dot.Name = "Crosshair"
+dot.AnchorPoint = Vector2.new(0.5, 0.5)
+dot.Position = UDim2.fromScale(0.5, 0.5)
+dot.Size = UDim2.fromOffset(4, 4)
+dot.BorderSizePixel = 0
+dot.BackgroundColor3 = WHITE
+Instance.new("UICorner", dot).CornerRadius = UDim.new(0.5, 0)
+local outline = Instance.new("UIStroke")
+outline.Thickness = 1.5
+outline.Color = Color3.fromRGB(40, 0, 60)
+outline.Parent = dot
+dot.Parent = gui
+
+local speedo = label("Speed", UDim2.fromScale(0.5, 0.555), UDim2.fromScale(0.08, 0.03), Color3.fromRGB(255, 225, 90))
+speedo.TextTransparency = 0.15
+
+local hint = label("ControlHint", UDim2.new(0, 14, 1, -14), UDim2.fromOffset(148, 18), WHITE)
+hint.AnchorPoint = Vector2.new(0, 1)
+hint.TextXAlignment = Enum.TextXAlignment.Left
+hint.TextScaled = false
+hint.TextSize = 13
+hint.TextTransparency = 0.25
+local hintStroke = hint:FindFirstChildOfClass("UIStroke")
+if hintStroke then
+	hintStroke.Thickness = 1
+	hintStroke.Transparency = 0.45
+end
+-- keyboard keys only: on touch / gamepad these keys are meaningless and read as debug text (Play cards show restart)
+local function updateHint()
+	local mode = if player:GetAttribute("FirstPerson") == false then "3P" else "1P"
+	hint.Text = "V: " .. mode .. "  •  R: Reset"
+	hint.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+end
+player:GetAttributeChangedSignal("FirstPerson"):Connect(updateHint)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateHint)
+updateHint()
+
+-- Per-frame: round timer, countdown, bomb fuse, proximity heartbeat, screen edges, wallet count-up, speedo
+local MODE_NAMES: { [string]: string } = { Classic = "🏃 CLASSIC TAG", Infection = "🧟 INFECTION", BananaBomb = "💣 BANANA BOMB" }
+local lastCount = 0
+local goUntil = 0
+local nextTick = 0
+local nextBeat = 0
+RunService.RenderStepped:Connect(function(dt: number)
+	local clock = os.clock()
+	local now = workspace:GetServerTimeNow()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local root: BasePart? = if hrp and hrp:IsA("BasePart") then hrp else nil
+	if root then
+		local v = root.AssemblyLinearVelocity
+		local sp = math.floor(Vector3.new(v.X, 0, v.Z).Magnitude + 0.5)
+		speedo.Text = tostring(sp)
+		speedo.TextColor3 = if sp > 32 then Color3.fromHSV(math.clamp(0.15 - (sp - 32) / 300, 0, 0.15), 0.7, 1) else WHITE
+	end
+	local left = math.max(0, round.endsAt - now)
+	local mode = MODE_NAMES[round.mode] or ""
+	if not Config.TagEnabled then
+		roundLabel.Text = ""
+	elseif round.phase == "playing" then
+		roundLabel.Text = string.format("%s  •  %d:%02d", mode, left // 60, left % 60)
+	elseif round.phase == "results" then
+		roundLabel.Text = "ROUND OVER"
+	elseif #Players:GetPlayers() < 2 then
+		roundLabel.Text = "Tag needs 2+ players  •  hop in a portal to speedrun 🍌"
+	elseif left <= 0 then -- the server is picking the arena; never show "Next round in 0"
+		roundLabel.Text = "Round starting…  •  hop in a portal to speedrun 🍌"
+	else
+		roundLabel.Text = string.format("Next round in %d  •  hop in a portal to speedrun 🍌", math.ceil(left))
+	end
+	local pu = player:GetAttribute("Powerup")
+	local puEnd = player:GetAttribute("PowerupEndsAt")
+	powerLabel.Text = if typeof(pu) == "string" and typeof(puEnd) == "number"
+		then string.format("%s %.1fs", POWER_NAMES[pu] or "", math.max(0, puEnd - now))
+		else ""
+
+	local joined = amParticipant()
+	local amIt = table.find(round.taggers, player.UserId) ~= nil
+	local elim = round.eliminated
+	local out = elim ~= nil and table.find(elim, player.UserId) ~= nil
+
+	-- 3-2-1 before tags count
+	local startsAt = round.startsAt
+	if joined and startsAt and startsAt > now then
+		local n = math.ceil(startsAt - now)
+		if n ~= lastCount then
+			lastCount = n
+			countdownLabel.Text = tostring(n)
+			countdownLabel.TextColor3 = YELLOW
+			pop(countdownLabel, 2)
+			Sfx.cue("countdown")
+		end
+	elseif lastCount > 0 then
+		lastCount = 0
+		countdownLabel.Text, countdownLabel.TextColor3 = "GO!", GREEN
+		pop(countdownLabel, 2.4)
+		Sfx.cue("go")
+		goUntil = clock + 0.7
+	elseif countdownLabel.Text ~= "" and clock > goUntil then
+		countdownLabel.Text = ""
+	end
+
+	-- Banana Bomb fuse
+	local bombEnds = round.bombEndsAt
+	local fuse = if round.phase == "playing" and round.mode == "BananaBomb" and bombEnds then bombEnds - now else 0
+	if fuse > 0 then
+		fuseLabel.Text = string.format("💣 %.1f", fuse)
+		fuseLabel.TextColor3 = Color3.fromRGB(255, 220, 80):Lerp(RED, math.clamp(1 - fuse / 10, 0, 1))
+		if joined and not out and clock >= nextTick then
+			nextTick = clock + (if fuse < 2 then 0.25 elseif fuse < 5 then 0.5 else 1)
+			Sfx.cue("bombTick", if fuse < 5 then 1.15 else 1, if amIt then 1.4 else 0.7)
+		end
+	else
+		fuseLabel.Text = ""
+	end
+
+	-- proximity heartbeat: a runner within 60 studs of IT
+	if round.phase == "playing" and joined and not amIt and not out and root and not (startsAt and startsAt > now) then
+		local nearest = math.huge
+		for _, id in round.taggers do
+			local p = Players:GetPlayerByUserId(id)
+			local c = p and p.Character
+			local tr = c and c:FindFirstChild("HumanoidRootPart")
+			if tr and tr:IsA("BasePart") then
+				nearest = math.min(nearest, (tr.Position - root.Position).Magnitude)
+			end
+		end
+		if nearest < 60 and clock >= nextBeat then
+			local k = 1 - nearest / 60
+			nextBeat = clock + 0.85 - 0.5 * k
+			Sfx.cue("heartbeat", 1, 0.5 + 0.8 * k)
+			flashEdge(RED, 0.1 + 0.3 * k)
+		end
+	end
+
+	-- screen edges
+	edgeAlpha *= math.exp(-5 * dt)
+	for _, f in edges do
+		f.BackgroundColor3 = edgeColor
+		f.BackgroundTransparency = 1 - edgeAlpha
+	end
+
+	-- wallet count-up
+	shownWallet += (wallet - shownWallet) * (1 - math.exp(-8 * dt))
+	if math.abs(wallet - shownWallet) < 0.5 then
+		shownWallet = wallet
+	end
+	local w = math.floor(shownWallet + 0.5)
+	if w ~= shownInt and level > 0 then
+		shownInt = w
+		levelLabel.Text = string.format("LVL %d   🍌 %d   🔥 %d day streak", level, w, streak)
+	end
+end)

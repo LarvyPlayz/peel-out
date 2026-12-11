@@ -1,0 +1,336 @@
+{
+ "about": "pass6 H3 secondary root hoops/drapes (dress, L2_HR_RootHall_A/_B, Bark). Lobby-local studs (x east, y up, z south). collision_boxes: axis-aligned boxes (x, z ranges, y range) the builder should add as invisible collision where a player could otherwise walk through a leg (underside < 8 above the plaza); spans with min_underside_over_clear_span >= 8 need none. Written by l2_hra_roothall.py.",
+ "hoops": [
+  {
+   "name": "HoopW_Outer",
+   "tube_radius": 3.0,
+   "centre_line": [
+    [
+     -42.0,
+     -1.0,
+     20.0
+    ],
+    [
+     -41.98,
+     3.8,
+     19.93
+    ],
+    [
+     -41.81,
+     8.58,
+     19.55
+    ],
+    [
+     -39.63,
+     7.67,
+     18.04
+    ],
+    [
+     -37.39,
+     3.46,
+     17.43
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      -45.0,
+      -34.39
+     ],
+     "z": [
+      14.43,
+      23.0
+     ],
+     "y": [
+      0.0,
+      12.25
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": null
+  },
+  {
+   "name": "HoopW_Inner",
+   "tube_radius": 2.75,
+   "centre_line": [
+    [
+     -12.5,
+     -1.0,
+     14.0
+    ],
+    [
+     -12.9,
+     3.73,
+     13.4
+    ],
+    [
+     -14.24,
+     7.8,
+     11.34
+    ],
+    [
+     -16.5,
+     10.17,
+     7.91
+    ],
+    [
+     -19.1,
+     10.13,
+     3.94
+    ],
+    [
+     -21.32,
+     7.67,
+     0.55
+    ],
+    [
+     -22.64,
+     3.55,
+     -1.44
+    ],
+    [
+     -23.0,
+     -1.0,
+     -2.0
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      -17.82,
+      -9.75
+     ],
+     "z": [
+      7.02,
+      16.75
+     ],
+     "y": [
+      0.0,
+      11.78
+     ]
+    },
+    {
+     "x": [
+      -25.75,
+      -17.77
+     ],
+     "z": [
+      -4.75,
+      4.85
+     ],
+     "y": [
+      0.0,
+      11.7
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": 8.01
+  },
+  {
+   "name": "HoopE_Inner",
+   "tube_radius": 2.75,
+   "centre_line": [
+    [
+     13.0,
+     -1.0,
+     15.0
+    ],
+    [
+     13.46,
+     3.75,
+     14.58
+    ],
+    [
+     15.09,
+     7.96,
+     13.08
+    ],
+    [
+     18.09,
+     10.35,
+     10.34
+    ],
+    [
+     21.5,
+     9.54,
+     7.21
+    ],
+    [
+     23.87,
+     6.06,
+     5.04
+    ],
+    [
+     24.88,
+     1.49,
+     4.11
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      10.25,
+      19.1
+     ],
+     "z": [
+      9.23,
+      17.75
+     ],
+     "y": [
+      0.0,
+      12.0
+     ]
+    },
+    {
+     "x": [
+      19.34,
+      27.75
+     ],
+     "z": [
+      1.25,
+      9.36
+     ],
+     "y": [
+      0.0,
+      11.69
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": 8.07
+  },
+  {
+   "name": "HoopN_Inner",
+   "tube_radius": 2.88,
+   "centre_line": [
+    [
+     14.0,
+     -1.0,
+     -27.0
+    ],
+    [
+     14.26,
+     3.77,
+     -26.62
+    ],
+    [
+     15.22,
+     8.27,
+     -25.31
+    ],
+    [
+     17.1,
+     11.92,
+     -22.89
+    ],
+    [
+     19.9,
+     14.09,
+     -19.7
+    ],
+    [
+     23.46,
+     14.53,
+     -16.57
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      11.12,
+      18.05
+     ],
+     "z": [
+      -29.88,
+      -22.31
+     ],
+     "y": [
+      0.0,
+      11.92
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": 8.59
+  },
+  {
+   "name": "DrapeNW",
+   "tube_radius": 2.75,
+   "centre_line": [
+    [
+     -45.87,
+     2.62,
+     -6.93
+    ],
+    [
+     -50.44,
+     2.34,
+     -8.29
+    ],
+    [
+     -53.95,
+     -0.43,
+     -9.33
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      -56.77,
+      -43.67
+     ],
+     "z": [
+      -12.1,
+      -4.73
+     ],
+     "y": [
+      0.0,
+      4.96
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": null
+  },
+  {
+   "name": "DrapeNE",
+   "tube_radius": 2.75,
+   "centre_line": [
+    [
+     30.31,
+     8.98,
+     -24.89
+    ],
+    [
+     34.44,
+     7.53,
+     -26.02
+    ],
+    [
+     35.14,
+     2.83,
+     -26.21
+    ],
+    [
+     35.14,
+     -1.0,
+     -26.21
+    ]
+   ],
+   "collision_boxes": [
+    {
+     "x": [
+      28.11,
+      37.89
+     ],
+     "z": [
+      -28.96,
+      -22.69
+     ],
+     "y": [
+      0.0,
+      11.27
+     ]
+    }
+   ],
+   "min_underside_over_clear_span": null
+  }
+ ]
+}

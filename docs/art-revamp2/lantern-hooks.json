@@ -1,0 +1,138 @@
+{
+  "L2_LanternPost": [
+    {
+      "name": "arm",
+      "pos": [
+        1.775,
+        10.285,
+        -0.0
+      ],
+      "scale": 0.85
+    }
+  ],
+  "L2_GrandGate": [
+    {
+      "name": "keystone",
+      "pos": [
+        0.0,
+        20.847,
+        -0.0
+      ],
+      "scale": 1.2
+    }
+  ],
+  "L2_SmallGate": [
+    {
+      "name": "keystone",
+      "pos": [
+        0.0,
+        12.732,
+        -0.0
+      ],
+      "scale": 0.8
+    }
+  ],
+  "L2_House_A": [
+    {
+      "name": "door",
+      "pos": [
+        1.1,
+        6.1,
+        11.25
+      ],
+      "scale": 0.45
+    },
+    {
+      "name": "lamp_F_-8.7",
+      "pos": [
+        -8.7,
+        7.7,
+        11.55
+      ],
+      "scale": 0.45
+    }
+  ],
+  "L2_House_B": [
+    {
+      "name": "door",
+      "pos": [
+        5.0,
+        6.9,
+        10.95
+      ],
+      "scale": 0.6
+    },
+    {
+      "name": "lamp_B_-8",
+      "pos": [
+        8.0,
+        8.6,
+        -10.95
+      ],
+      "scale": 0.6
+    },
+    {
+      "name": "lamp_L_-6",
+      "pos": [
+        -12.95,
+        8.6,
+        -6.0
+      ],
+      "scale": 0.6
+    }
+  ],
+  "L2_House_C": [
+    {
+      "name": "lamp_F_-7.2",
+      "pos": [
+        -7.2,
+        7.7,
+        10.95
+      ],
+      "scale": 0.6
+    },
+    {
+      "name": "lamp_F_7.2",
+      "pos": [
+        7.2,
+        7.7,
+        10.95
+      ],
+      "scale": 0.6
+    },
+    {
+      "name": "lamp_B_-8",
+      "pos": [
+        8.0,
+        7.5,
+        -10.95
+      ],
+      "scale": 0.6
+    }
+  ],
+  "L2_YardTower": [
+    {
+      "name": "door",
+      "pos": [
+        2.4,
+        6.7,
+        10.95
+      ],
+      "scale": 0.6
+    },
+    {
+      "name": "belfry",
+      "pos": [
+        6.25,
+        28.1,
+        6.25
+      ],
+      "scale": 0.75
+    }
+  ],
+  "fixed_glow": [
+    "L2_Balustrade",
+    "L2_Bollard",
+    "L2_MarketStall"
+  ]
+}

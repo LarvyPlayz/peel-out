@@ -1,0 +1,541 @@
+--!strict
+-- PEEL OUT shared tunables. Speeds are studs/s, times are seconds unless named *Ms.
+
+local Config = {
+	-- Numbers below implement docs/movement-v4-plan.md; change the spec first, then these.
+	-- v6 port (docs/movement-v6-port.md): reference build 26778557 values × 3.0535 studs/u (k = 30 / 9.8248, so the
+	-- sprint readout stays 30). Times: ticks / 60. Resistances are per second and unscaled.
+	Ground = {
+		Tick = 1 / 60, -- fixed integrator step; every movement tick runs at this rate whatever the frame rate
+		MaxTicksPerFrame = 6, -- after a hitch, drop the rest instead of spiralling
+		WalkCap = 24.43, -- WalkingMaxSpeed 8 (no Shift on keyboard): reads 20.0
+		SprintCap = 36.64, -- SprintMaxSpeed 12: reads 30.0 (= cap x e^(-Resistance x Tick))
+		RunSpeed = 30, -- the sprint readout; used where code needs "run speed"
+		Accel = 610.7, -- Acceleration 200
+		SprintAccelMult = 1.5, -- sprint scales acceleration as well as the cap (needed for the 7.45 -> 9.82 rest ramp)
+		Resistance = 12, -- 1/s exponential drag on the ground (also what snaps landing overspeed back to run speed)
+		HeadingTau = 0.15, -- s: low-passed travel direction; input can't raise speed along it past the cap (no wiggle gain)
+	},
+
+	Momentum = {
+		MaxSpeed = 95, -- hard cap on horizontal speed from any source
+	},
+
+	Air = {
+		WishCap = 9.16, -- AirMaxSpeed 3: minimum air speed cap; otherwise the cap is your entry speed
+		Accel = 122.1, -- AirAcceleration 40 (holding back brakes at this rate)
+		CruiseFloor = 30.54, -- AirResistanceSpeedThreshold 10: no drag at/below
+		OverspeedDecay = 0.30, -- AirResistance: above CruiseFloor speed *= e^(-0.3 dt); the tick that crosses it can end just under, then holds
+	},
+
+	Jump = {
+		Height = 4.886, -- JumpForce 8 (24.43 studs/s) under Gravity: apex 4.89, flat air time 0.727 s
+		Gravity = 61.07, -- Gravity -20 (studs/s^2 while rising)
+		FallGravity = 91.61, -- x DownwardGravityMultiplier 1.5 while falling
+		MaxFall = 80, -- terminal fall speed (ours; the reference has none)
+		CoyoteTime = 0.10, -- CoyoteTicks 6
+		BufferTime = 0.10, -- JumpBufferTicks 6
+		PressGap = 0.1, -- touch only (keyboard/gamepad use the Jump InputAction): JumpRequest repeats while held; a gap this long counts as a new press
+	},
+
+	-- Air rules from before the v6 port, kept for authored launches with no reference counterpart: the swing-ring (grapple)
+	-- release the owner wants unchanged and launch hoops. Ends on landing or a wall kick.
+	LegacyArc = {
+		StrafeSpeed = 30,
+		Accel = 60,
+		TurnRate = 1.5,
+		RiseGravityMult = 0.77, -- x workspace.Gravity (WorldFX pads scale Power by sqrt(0.77) for this)
+		FallGravityMult = 0.7,
+		ApexBand = 10,
+		ApexGravityMult = 0.7,
+	},
+
+	Slide = { -- hold to slide; ends when released, blocked, airborne too long or below StopSpeed
+		StartSpeed = 9.16, -- SlideStartSpeed 3
+		LandingMinSpeed = 3.05, -- LandingSlideMinSpeed 1: slide held/buffered on landing
+		StopSpeed = 3.05, -- SlideStopSpeed 1
+		Impulse = 13.74, -- StartSlideImpulse 4.5, added at slide start...
+		ImpulseMaxSpeed = 30.54, -- ...only if speed <= this (SlideImpulseMaxSpeed 10)...
+		ImpulseCooldown = 0.5, -- ...and not within this of the last impulse
+		Resistance = 1, -- 1/s exponential (a flat slide drops below run speed after ~0.38 s)
+		SteerAccel = 61.07, -- SlideSteerAcceleration 20: sideways input bends the slide at this rate, speed kept
+		DownhillAccel = 244.3, -- DownhillSlideAcceleration 80, x sin(slope) along the slope (inferred law)
+		-- (uphill uses the same DownhillAccel x sin(slope), so an uphill slide decelerates at 244 x sin)
+		DownhillLandMult = 1.2, -- DownhillVelocityMultiplier: a landing slide on any slope projects the full incoming velocity (fall included) onto the floor, x this
+		DownhillMinNormalDrop = 0.001, -- slope counts when ground normal.Y < 0.999
+		AirGrace = 0.35, -- ours (Roblox body): a slide survives being airborne this long (ramp crests, bumps)
+		BufferTime = 0.25, -- Slide pressed in the air this long before landing slides on landing
+		NormalSmooth = 22, -- 1/s: ground-normal low-pass while sliding (~45 ms)
+		BreakDot = 0.7, -- SlideBreakThreshold: forward-only input pointing < this (dot) along the slide's entry direction ends it
+		BlockFrac = 0.6, -- ours: a wall that leaves less than this fraction of slide speed ends the slide before impact
+		-- Slide capsule (1 u) + HeadArea: Movement's low profile turns off collision on body parts above the root top
+		-- (HipHeight is untouched: lowering it knocks the Humanoid into Freefall). Collides from feet to root top, 3.47
+		-- studs on the Zippit rig (reference 3.05); standing waits for headroom. Gaps need >= 3.6 studs of clearance.
+	},
+
+	Ice = { -- CollectionService tag "IceSurface" or Material == Ice ("slippy")
+		AccelMult = 0.1,
+		ResistanceMult = 0.1, -- ground and slide drag
+		TopSpeedMult = 1.2, -- ground cap: sprint on ice reads ~43
+	},
+
+	MonkeyBar = { -- tag "MonkeyBar" (a no-collide trigger): entering it while airborne = instant reference hop, no hang
+		FlatVelMult = 0.9, -- MonkeyBarFlatVelMultiplier: flat velocity x this...
+		Up = 24.43, -- ...vy set to MonkeyBarVerticalImpulse 8 (set, like a jump; inferred)...
+		CameraImpulse = 4.58, -- ...plus camera look x MonkeyBarCameraImpulse 1.5
+		MaxApproachDot = 0.25, -- MaxMonkeyBarApproachDeviation: |flat travel . crossing axis (trigger LookVector)| must be > this
+		BodyRadius = 1.0, -- body (root column, feet+0.5 ... head) counts as inside the trigger within this
+	},
+
+	Pad = { -- tag "BouncePad": reference bounce = set the velocity along the pad normal, keep the rest, fly on v6 air
+		-- reference pads are 20 u (61.07 studs/s), 17.5 and 40. Ours keep their authored Power heights: the old pad rose
+		-- Power^2 / 392.4 on LegacyArc, so on v6 gravity the same rise needs sqrt(2 x 61.07 / 392.4) = 0.558 x Power.
+		SpeedPerPower = 0.558, -- Power 109.5 = the reference default 20 u
+	},
+
+	LaunchHoop = { -- tag "LaunchHoop" or attribute LaunchHoop = true; axis = part LookVector. Fly through along it → launch
+		Radius = 5, -- crossing point must be this close to the ring centre
+		Boost = 8, -- added to entry speed
+		MinSpeed = 50, -- minimum launch speed along the axis
+		Bullseye = 1.5, -- crossing this close to the centre…
+		BullseyeBonus = 6, -- …adds this much speed
+		Cooldown = 0.4, -- per hoop
+		AimDist = 34, -- launches converge on the centre line this far ahead (about one hoop spacing)
+	},
+
+	Anims = {
+		Slide = "rbxassetid://132836278440002", -- generated: low baseball-slide pose
+	},
+
+	WallJump = { -- reference kick: v projected onto the wall plane, + N x KickOut, + camBack x CameraImpulse when camBack . N > 0.5, then vy = KickUp
+		ContactReach = 1.9, -- wall contact: yaw-free 0.8 square body box Blockcast this far (detects to 2.3 from the root). Owner corner log: real presses against a wall sat 1.0-2.13 from the root and 70 presses at 1.9-2.1 were refused as "no wall" at 1.5
+		MaxNormalY = 0.707, -- floor_max_angle 45 deg: steeper surfaces are walls
+		SameFaceDot = 0.66, -- wall_kick_previous_kick_dot_strictly_below: kick only if N . lastKickN < 0.66
+		CameraDot = 0.5, -- wall_kick_camera_bonus_dot_strictly_above: camera backward axis (3D ZVector) . N, i.e. looking at the wall
+		CameraImpulse = 18.32, -- WallKickCameraImpulse 6, along the camera's backward axis (flattened by the vy set)
+		CoyoteTicks = 6, -- WallCoyoteTicks: kick within 6 ticks of the last wall contact
+		KickOut = 25.06, -- WallKickNormalImpulse 8 (24.43) +8% then -5% (owner, 2026-12-10; net +2.6%)
+		KickUp = 27.48, -- WallKickVerticalImpulse 9: vy is set after the impulses (apex 6.2 studs)
+		SlideSpeed = 0, -- WallSlideSpeed: falling is held at -this (0 = a hang) ...
+		SlideTicks = 10, -- ... for WallSlideDurationTicks, once per wall face per airtime (re-arm inferred)
+		SlidePrevDot = 0.9, -- wall_slide_previous_kick_dot_strictly_below: no slide on the face you just kicked (also: a hang needs a contact this close to its face)
+		SlideEscapeDot = 0.4, -- wall_slide_escape_dot_strictly_above: input . N above this ends the slide (operands inferred)
+		BufferTime = 0.10, -- JumpBufferTicks 6: an air press kicks the moment contact arrives
+	},
+
+	Grapple = {
+		Range = 60,
+		ViewAngle = 50, -- degrees from camera center a point must be within (38 missed rings placed above ledges)
+		MinDistance = 4,
+		AttachBoost = 14, -- speed added toward the point on attach
+		ReelTo = 0.75, -- rope shortens to this fraction of the start distance...
+		MinLength = 8, -- ...but never below this
+		ReelSpeed = 20, -- studs/s the rope shortens
+		PumpAccel = 40, -- input acceleration perpendicular to the rope
+		MaxTime = 5, -- auto release
+		ReleaseBoost = 1.1, -- velocity multiplier on release
+		ReleaseUp = 12, -- extra upward speed on release
+		RopeThickness = 0.15,
+		RopeColor = BrickColor.new("New Yeller"),
+	},
+
+	Powerups = {
+		SpeedMult = 1.35, -- Powerup == "Speed": ground/air caps, slide impulse gate
+		SuperJumpMult = 1.6, -- Powerup == "SuperJump": jump height multiplier
+	},
+
+	Camera = {
+		BaseFOV = 100, -- wide FOV sells speed in first person
+		MaxFOVBoost = 3, -- owner: sprint FOV bump should be barely noticeable
+		FOVSpeedMin = 20, -- no FOV boost below this horizontal speed
+		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30–46 band)
+		FOVLerp = 8, -- higher = snappier FOV follow
+		MoveKickFOV = 0, -- brief FOV punch on each combo move
+		SpeedLinesMin = 30, -- speed lines start here
+		SpeedLinesFull = 60, -- fully visible here
+		SpeedLineCount = 24,
+		SlideCameraDrop = 3.05, -- StandingHeadHeight 1.75 - SlidingHeadHeight 0.75 = 1 u
+		LandDipMinFall = 35, -- fall speed below this = no landing dip
+		LandDipMaxFall = 120,
+		LandDipMax = 1.1, -- studs of camera dip at LandDipMaxFall
+		DipRecover = 9, -- higher = faster recovery
+		WallRollDeg = 5, -- camera roll away from the wall on each wall kick
+		WallRollDecay = 6, -- roll target *= e^(-WallRollDecay*dt)
+		RollFollow = 28, -- 1/s: roll chases its target
+		DipFollow = 35, -- 1/s: landing dip chases its target
+		EyeFollowGround = 18, -- 1/s: vertical eye smoothing on the ground
+		EyeFollowAir = 25, -- 1/s: in the air any leftover eye lag fades out at this rate (no smoothing in the air)
+		EyeLagDown = 0.6, -- eye may trail the head by at most this (studs)
+		EyeLagUp = 0.4,
+		EyeSnap = 12, -- a vertical jump larger than this snaps (teleport, respawn)
+		ViewmodelScale = 0.4, -- hands are drawn this fraction of their size, this fraction of the distance
+		DefaultFirstPerson = true, -- V toggles 1P / 3P
+		ThirdPersonDist = 12, -- 3P zoom is clamped around this
+	},
+
+	Combo = {
+		GroundGrace = 0.6, -- combo resets after this long on the ground (sliding doesn't count as ground)
+		StopSpeed = 4, -- below this horizontal speed counts as stopped
+		StopGrace = 0.25, -- combo resets after being stopped this long
+	},
+
+	-- shortcut: guessed before playtesting; retune from real runs (Rainbow ≈ dev best, Min ≈ 60% of that).
+	MinRunMs = { Course_0 = 12000, Course_1 = 10000, Course_2 = 16000, Course_3 = 20000, Hub = 35000 } :: { [string]: number },
+	Medals = {
+		Course_3 = { Rainbow = 34000, Gold = 42000, Silver = 55000, Bronze = 85000 }, -- Flow Lab (route estimate, untested)
+		Course_0 = { Rainbow = 24000, Gold = 30000, Silver = 40000, Bronze = 70000 }, -- Practice Park (~655 studs, 8 stations)
+		Hub = { Rainbow = 80000, Gold = 105000, Silver = 140000, Bronze = 200000 }, -- Banana Hunt (20 bananas, any order)
+		Course_1 = { Rainbow = 26000, Gold = 32000, Silver = 42000, Bronze = 60000 },
+		Course_2 = { Rainbow = 40000, Gold = 50000, Silver = 65000, Bronze = 90000 },
+	} :: { [string]: { [string]: number } },
+	-- Bump a map's version after rebuilding it: boards and PBs are keyed PB_<mapId>_v<n>, so old times drop off.
+	MapVersion = { Course_0 = 4, Course_1 = 4, Course_2 = 3, Course_3 = 3, Hub = 4 } :: { [string]: number }, -- +1 each for the v6 movement port (old times ran on old physics); Course_0 +1 more for the slide bar
+	-- UserIds allowed to moderate boards in chat: ";rmtime <userId> <mapId>", ";boardban <userId>", ";unban <userId>".
+	Admins = {} :: { number },
+	TagEnabled = false, -- owner: lobby is just a lobby for now; flip to true to bring tag rounds + the round banner back
+
+	-- Rides (docs/art-revamp2/parkour-features.md): catch in the air, ride a path in Physics state, exit via Juice.BounceFired.
+	Rides = {
+		Follow = 12, -- 1/s: pull toward the path (velocity = tangent x speed + error x Follow)
+		ExitLock = 0.15, -- s after a catch when no jump press can release (a jump held through the catch never exits)
+		Zip = { -- Kite Line, tag "ZipLine": child Attachments P1 (top) .. P2 (bottom)
+			CatchRadius = 4.0, -- root within this of the trolley's hang point (trolley waits at the top)
+			HangDrop = 4.5, -- root hangs this far below the line
+			MinSpeed = 34, -- entry speed along the line is at least this
+			SlopeAccel = 60, -- x sin(slope) downhill
+			MaxSpeed = 62, -- cap along the line
+			JumpUp = 20, -- jump-off: line velocity + this upward
+			EndUp = 14, -- end stop: line velocity + this upward (auto)
+			ReturnTime = 1.5, -- s for the trolley to glide back to the top after a release
+		},
+		Rail = { -- Peel Rail, tag "GrindRail": child Attachments P1..Pn on the rail's top line, rideable both ways
+			CatchRadius = 2.2, -- feet within this of the top line
+			MaxRise = 2, -- no catch while rising faster than this (studs/s)
+			MinEntry = 6, -- speed along the rail needed to catch
+			Recatch = 0.4, -- s before the same rail can catch you again
+			MinSpeed = 32, -- ride speed is at least this at the catch
+			SlopeAccel = 50, -- x downhill sine
+			FloorSpeed = 24, -- speed never drops below this on a climb
+			MaxSpeed = 60, -- cap along the rail
+			SideHop = 10, -- jump-off: + this toward held A/D (the jump itself is Config.Jump's take-off speed)
+		},
+		Pole = { -- Ribbon Post, tag "SwingPole": part = axis, attributes Radius, RingY, RestAngle
+			Radius = 7, -- orbit radius the builder writes into the Radius attribute
+			MinEntry = 12, -- flat speed needed to catch
+			CatchRadius = 3.0, -- root within this of the hang circle (Radius round the axis, RingY - HangDrop)
+			MinSpeed = 34, -- orbit speed is at least this...
+			Boost = 4, -- ...plus this once at the catch
+			HangDrop = 3.5, -- root eases to RingY - this
+			ReleaseUp = 18, -- jump release: tangent velocity + this upward
+			MaxAngle = 540, -- degrees swept before the auto release (tangent, no lift)
+		},
+		Anims = { -- generated looping poses, played at Action priority from catch to exit (Rides.client)
+			Hang = "rbxassetid://102969595300102", -- Kite Line + Ribbon Post: arms straight up, hands shoulder width apart
+			Grind = "rbxassetid://127980863344144", -- Peel Rail: low wide crouch, knees bent, arms raised out
+		},
+	},
+
+	-- Kite Run 2.0 rides (docs/art-revamp2/kiterun2-spec.md s1-s3, s7). ExitLock / Follow / Anims.Hang reuse Config.Rides.
+	Pinwheel = { -- vertical swing wheel, tag "SwingWheel": part = hub (centre of the root's circle), LookVector = forward
+		Radius = 9, -- root circle radius (part attribute Radius overrides)
+		CatchRadius = 3.0, -- root within this of the circle (in-plane radial error and off-plane offset combined)
+		MinEntry = 12, -- in-plane speed along the wheel's forward needed to catch (one way)
+		MinSpeed = 34, -- ride speed is at least this...
+		Boost = 4, -- ...plus this once at the catch...
+		MaxSpeed = 62, -- ...capped here (part attribute MaxSpeed overrides)
+		ReleaseUp = 0, -- jump release: tangent velocity + this upward (the tangent already carries the lift)
+		MaxAngle = 540, -- degrees swept before the auto release (tangent)
+		Recatch = 0.4, -- s after a release before the same wheel can catch you again (and you must have been grounded)
+		IdleDeg = 25, -- visual idle spin, degrees per second
+	},
+	Glide = { -- glide kite, tag "GlideKite": part = the bar, LookVector = the kite's facing
+		CatchRadius = 4.0, -- root within this of the hang point (bar - HangDrop)
+		HangDrop = 0.28, -- root hangs this far below the bar (hands 0.28 above the root centre in the Hang pose)
+		MinEntry = 10, -- flat speed needed to catch
+		MinSpeed = 36, -- flat glide speed = clamp(flat entry speed, MinSpeed, MaxSpeed), constant
+		MaxSpeed = 46,
+		Sink = 5, -- studs/s down, constant
+		Steer = 0, -- deg/s toward held A/D (0 = no air steering)
+		MaxYaw = 10, -- flat travel direction must be within this of the kite's facing to catch
+		MaxTime = 2.4, -- s: auto release (heading x speed, sinking, no lift)
+		ReleaseUp = 14, -- jump release: heading x speed + this upward
+		ReturnTime = 2.0, -- s for the kite to fly back to its perch; no catch until it is home
+	},
+}
+
+-- Ship run (2026-12-11): maps that are linear courses although not named Course_n (InCourse, finish pay, board title).
+-- A map only becomes runnable once it has a Start part + Bananas folder (SpeedrunService.course).
+Config.CourseMaps = { KiteRun = true } :: { [string]: boolean }
+
+-- Ship Builder B (2026-12-11): shop / monetization / pets config. Producer: paste above `return Config` in Config.luau.
+-- Prices from docs/ship/prices.md. Every id = 0 means "not created on Creator Hub yet": the item is hidden from
+-- ShopState and never prompted. Paste the real ids from Creator Hub > Monetization (docs/ship/builder-B.md).
+-- Robux prices here are DISPLAY only (the prompt charges the Creator Hub price): keep them in sync.
+-- Nothing here may affect movement, timers, rides, tag or leaderboards (ShopService._selfTest asserts it).
+-- Colors: never gold / saturated yellow (gold = bananas only).
+
+-- Pets: original sky critters. Kind ids are save keys (profile.pets[uid].kind): never rename one.
+-- bonus = extra banana income while equipped, as a fraction (0.05 = +5%); game-bible section 7 per rarity.
+-- Builder D builds the 3D followers + hatch reveal from Kinds.
+Config.Pets = {
+	MaxBonus = 1.0, -- cap on the summed equipped-pet bonus (+100%), so 2x * VIP * pets tops out at 4.8x
+	Kinds = {
+		puffling = { name = "Puffling", rarity = "Common", bonus = 0.05 },
+		pebble_pup = { name = "Pebble Pup", rarity = "Common", bonus = 0.05 },
+		kitefin = { name = "Kitefin", rarity = "Rare", bonus = 0.10 },
+		prism_frog = { name = "Prism Frog", rarity = "Rare", bonus = 0.10 },
+		breezy_fox = { name = "Breezy Fox", rarity = "Epic", bonus = 0.20 },
+		geode_bat = { name = "Geode Bat", rarity = "Epic", bonus = 0.20 },
+		storm_owl = { name = "Storm Owl", rarity = "Legendary", bonus = 0.40 },
+		crystal_stag = { name = "Crystal Stag", rarity = "Legendary", bonus = 0.40 },
+		comet_cat = { name = "Comet Cat", rarity = "Mythic", bonus = 0.75 },
+		aurora_drake = { name = "Aurora Drake", rarity = "Mythic", bonus = 0.75 },
+	},
+}
+
+local shopOdds = { -- game-bible section 7; must sum to 100 (self-test)
+	{ rarity = "Common", pct = 60 },
+	{ rarity = "Rare", pct = 28 },
+	{ rarity = "Epic", pct = 9 },
+	{ rarity = "Legendary", pct = 2.7 },
+	{ rarity = "Mythic", pct = 0.3 },
+}
+Config.Shop = {
+	PetsEnabled = true, -- off = no eggs, no pets, no pet bonus
+	PetEquipLimit = 3, -- +Passes.PetSlots.extraSlots with the pass (bible: 3, 5 with pass)
+	MaxPets = 100, -- inventory cap; hatching / buying refuses when full
+	Rarities = shopOdds,
+	Passes = {
+		{ key = "VIP", id = 0, name = "VIP", desc = "+20% bananas, VIP trail and VIP name tag", robux = 399, multiplier = 1.2 },
+		{ key = "DoubleBananas", id = 0, name = "2x Bananas", desc = "Double every banana you earn", robux = 299, multiplier = 2 },
+		{ key = "PetSlots", id = 0, name = "+2 Pet Slots", desc = "Equip 2 more pets", robux = 149, multiplier = 1, extraSlots = 2 },
+	},
+	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
+		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 bananas", robux = 25, bananas = 300 },
+		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 bananas", robux = 49, bananas = 700 },
+		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 bananas", robux = 99, bananas = 1650 },
+		{ key = "Bananas_XL", id = 0, name = "Banana Haul", desc = "3,600 bananas", robux = 199, bananas = 3600 },
+	},
+	Trails = { -- pure cosmetic Trail on the character
+		{ id = "trail_cloud", name = "Cloud Puff", color = Color3.fromRGB(255, 244, 224), cost = 125 },
+		{ id = "trail_mint", name = "Mint Breeze", color = Color3.fromRGB(191, 232, 200), cost = 300 },
+		{ id = "trail_cyan", name = "Sky Dash", color = Color3.fromRGB(91, 231, 255), cost = 550 },
+		{ id = "trail_pink", name = "Portal Pink", color = Color3.fromRGB(255, 122, 200), cost = 900 },
+		{ id = "trail_lavender", name = "Dream Lavender", color = Color3.fromRGB(201, 184, 232), cost = 1400 },
+		{ id = "trail_vip", name = "VIP Aurora", color = Color3.fromRGB(170, 140, 255), cost = 0, pass = "VIP" },
+	},
+	-- Eggs are paid random items (bananas are buyable, so banana eggs count too): every egg is hidden and refused
+	-- for players whose PolicyService says ArePaidRandomItemsRestricted, or when PolicyService fails (fail-closed).
+	-- A hatch rolls a rarity from `odds`, then a random kind of that rarity from `pool` (>= 1 per rarity, self-test).
+	Eggs = {
+		{ id = "egg_sky", name = "Sky Egg", currency = "Bananas", cost = 250, odds = shopOdds,
+			pool = { "puffling", "kitefin", "breezy_fox", "storm_owl", "comet_cat" } },
+		{ id = "egg_crystal", name = "Crystal Egg", currency = "Bananas", cost = 1000, odds = shopOdds,
+			pool = { "pebble_pup", "prism_frog", "geode_bat", "crystal_stag", "aurora_drake" } },
+		{ id = "egg_galaxy", name = "Galaxy Egg", currency = "Robux", cost = 75, productId = 0, odds = shopOdds,
+			pool = { "puffling", "pebble_pup", "kitefin", "prism_frog", "breezy_fox", "geode_bat", "storm_owl",
+				"crystal_stag", "comet_cat", "aurora_drake" },
+			fallbackBananas = 900 }, -- paid while restricted / full / pets off (client-side prompt only): bananas instead
+	},
+	PetDirect = { -- the compliant alternative to eggs: a fixed pet for a fixed banana price, no randomness
+		{ id = "direct_puffling", kind = "puffling", cost = 250 },
+		{ id = "direct_prism_frog", kind = "prism_frog", cost = 1000 },
+		{ id = "direct_kitefin", kind = "kitefin", cost = 1000 },
+	},
+}
+
+-- Builder C (progress, onboarding, audio): append to src/ReplicatedStorage/Shared/Config.luau just above `return Config`.
+-- Read by ProgressService (server), Onboarding.client and Music.client.
+
+-- Badge ids from Creator Hub. 0 = not created yet: that badge is skipped (never called). See docs/ship/builder-C.md.
+Config.Badges = {
+	Ids = {
+		Welcome = 0, -- first join
+		FirstFinish = 0, -- first ranked finish on any course or hunt
+		Bronze = 0, -- Bronze or better on any course
+		Silver = 0,
+		Gold = 0,
+		Rainbow = 0,
+		AllCourses = 0, -- finished every map in AllCourses
+		Streak7 = 0, -- StreakDays-day login streak
+		Level10 = 0, -- reached Level
+	} :: { [string]: number },
+	AllCourses = { "Course_0", "Course_1", "Course_2", "Course_3" }, -- add "KiteRun" once it is a real course
+	StreakDays = 7,
+	Level = 10,
+}
+
+-- Lobby + in-run music (Audio API). Asset ids of Roblox-licensed APM tracks (APMOfficial, free on the Creator Store).
+-- 0 = no track. Volume = fallback when the LocalPlayer attribute SetMusicVolume is not set yet.
+Config.Music = {
+	Lobby = 1841083941, -- "Fun Times" (APMOfficial)  TODO owner: audition; swap if the mood is wrong
+	Run = 1842314760, -- "All the Good Times (a)" (APMOfficial, "warm, optimistic activity")  TODO owner: audition
+	Volume = 0.5,
+	Fade = 1.5, -- s: crossfade between lobby and run tracks
+}
+
+-- Player-list Friends/Global leaderboard: ONE OrderedDataStore, key tostring(UserId), value = lifetime XP
+-- (XP of every completed level + current xp). XP is pay-proof; bananas are not (passes multiply them).
+-- Owner registers Store in Creator Hub -> Active leaderboard.
+Config.Leaderboard = {
+	Store = "Board_LifetimeXP_v1",
+	Interval = 120, -- s: at most one write per player per Interval (plus join + leave)
+}
+
+-- First-time hints. text tokens: {jump} {slide} {grapple} {reset} {sprint} = the input name for the player's device.
+-- tag = shown the first time a part with that CollectionService tag is within Radius studs and on screen.
+Config.Hints = {
+	Radius = 40,
+	Duration = 4, -- s on screen
+	ScanInterval = 0.25, -- s between proximity checks
+	HintSeenGap = 0.5, -- s: server rate limit on HintSeen per player
+	List = {
+		{ id = "sprint", name = "Sprint", text = "{sprint} to sprint" },
+		{ id = "jump", name = "Jump", text = "Press {jump} to jump" },
+		{ id = "slide", name = "Slide", text = "Hold {slide} while running to slide" },
+		{ id = "wallkick", name = "Wall kick", text = "In the air by a wall? Press {jump} to kick off it" },
+		{ id = "grapple", name = "Grapple", tag = "GrapplePoint", text = "Hold {grapple} near a ringed point to swing, let go to fling" },
+		{ id = "bounce", name = "Bounce pad", tag = "BouncePad", text = "Land on a bounce pad to launch up" },
+		{ id = "hoop", name = "Launch hoop", tag = "LaunchHoop", text = "Fly through a hoop for a big boost" },
+		{ id = "bar", name = "Monkey bars", tag = "MonkeyBar", text = "Fly into monkey bars to hop across" },
+		{ id = "zip", name = "Kite Line", tag = "ZipLine", text = "Jump onto the line to ride it, {jump} to let go" },
+		{ id = "rail", name = "Peel Rail", tag = "GrindRail", text = "Land on the rail to grind, {jump} to hop off" },
+		{ id = "pole", name = "Ribbon Post", tag = "SwingPole", text = "Jump into the ring to swing round, {jump} to fling off" },
+		{ id = "wheel", name = "Pinwheel", tag = "SwingWheel", text = "Fly into it moving forward to spin, {jump} to let go" },
+		{ id = "kite", name = "Glide Kite", tag = "GlideKite", text = "Jump into the bar at speed to glide, {jump} to drop" },
+		{ id = "reset", name = "Instant reset", text = "Messed up? Press {reset} to restart the run instantly" },
+	} :: { { id: string, name: string, text: string, tag: string? } },
+}
+
+-- Builder A (menus): append to src/ReplicatedStorage/Shared/Config.luau just above `return Config`.
+-- Read by MenuService (server) and Menu.client (client). Runnable maps not in Order follow alphabetically,
+-- so KiteRun appears by itself once it has a Start pad + Bananas folder.
+Config.Menu = {
+	Order = { "Course_0", "Course_1", "Course_2", "Course_3", "KiteRun", "Hub" },
+	-- Menu names; a map not listed uses its DisplayName attribute, else its id.
+	-- Course_3 / Hub use their DisplayName (matches the in-world boards)
+	Names = { Course_0 = "Practice Park" } :: { [string]: string },
+	GoPerSec = 1, -- GoToCourse token bucket
+	SavePerSec = 2, -- SaveSettings token bucket (the client debounces to ~1 per second anyway)
+	SaveDebounce = 1, -- s: client waits this long after the last change before SaveSettings
+	JoinTimeout = 30, -- s: MenuService waits this long for DataService to load before giving up on the join MenuState
+	-- Every saved setting: clamped to Min..Max and snapped to Step by MenuService.CleanSettings. 0/1 = off/on.
+	-- fov has no Default: the client uses Config.Camera.BaseFOV as shipped.
+	Settings = {
+		fov = { Min = 70, Max = 110, Step = 1 },
+		music = { Min = 0, Max = 1, Step = 0.05, Default = 0.6 },
+		sfx = { Min = 0, Max = 1, Step = 0.05, Default = 1 },
+		reducedMotion = { Min = 0, Max = 1, Step = 1, Default = 0 },
+		firstPerson = { Min = 0, Max = 1, Step = 1 }, -- no Default: Config.Camera.DefaultFirstPerson
+		ghost = { Min = 0, Max = 1, Step = 1, Default = 1 }, -- own-best ghost (LocalPlayer attribute SetGhost)
+	} :: { [string]: { Min: number, Max: number, Step: number, Default: number? } },
+	-- Reduced motion = these Config.Camera overrides at runtime (originals restored when it is turned off).
+	ReducedMotion = {
+		MaxFOVBoost = 0,
+		MoveKickFOV = 0,
+		SpeedLinesMin = 1e6, -- speed lines never reach any real speed
+		SpeedLinesFull = 1e6 + 1,
+		WallRollDeg = 0,
+		LandDipMax = 0,
+	} :: { [string]: number },
+}
+
+-- Gameplay Producer (2026-12-11): PEEL OUT Feature Library (docs/art-revamp2/feature-library.md). One tag + one client module
+-- per feature (StarterPlayerScripts/FeatureLib/<Name>), maths in Shared/FeatureMath (self-tested). Per-player effects run on the
+-- toucher's client; timed / moving features run from workspace:GetServerTimeNow() so every client agrees.
+Config.Features = {
+	Crumble = { ShakeTime = 0.6, FallTime = 0.7, FallDepth = 16, RespawnTime = 3.0, ShakeAmp = 0.14, ChainGap = 0.16 }, -- ChainGap: s per plank in a collapsing bridge
+	Tilt = { MaxDeg = 22, DegPerStud = 3.5, Spring = 5 }, -- deg toward the rider per stud off the hinge; Spring 1/s ease
+	Sink = { Speed = 2.2, Depth = 2.6, RiseSpeed = 5 }, -- sinks Depth in Depth / Speed s (~1.2 s), then drops you; rises when left
+	Soft = { Restitution = 1.0, MinUp = 34, MaxUp = 105 }, -- mushroom: vy out = clamp(R x |vy in|, Min, Max)
+	Updraft = { Lift = 150, MaxUp = 40 }, -- accel up inside the column, rise speed capped
+	Gust = { Push = 36, Cooldown = 0.8 }, -- one sideways shove along the gust's LookVector per entry
+	Boost = { Speed = 62, Hop = 16, Cooldown = 0.5 }, -- flat speed at least Speed along the strip + a skim hop (0.47 s air: ~27 studs over a gap)
+	Conveyor = { Speed = 14 },
+	Pendulum = { AmpDeg = 38, Period = 4.2, Knock = 42 }, -- Knock: shove speed when the swinging body hits you
+	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
+	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
+	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
+	Geyser = { Period = 3.6, Erupt = 1.0, Tell = 0.8, Up = 62 }, -- Up 62: ~31 studs of rise
+	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
+}
+
+-- Gameplay Producer (2026-12-11): golden bananas (GoldenService): hidden collectibles in Peelhaven + course skill lines.
+Config.Golden = {
+	Reward = 25, -- bananas per golden banana (through EconomyService: pass multipliers apply)
+	PickupRadius = 6, -- studs from the root (client sweep; the server allows +4 for latency)
+	Milestones = { [10] = 150, [20] = 400, [30] = 1000 } :: { [number]: number }, -- bonus on the n-th find
+}
+
+-- Gameplay Producer (2026-12-11): Rooftop Dash (Peelhaven mini-challenge, src/tools/maps/Playground.luau).
+-- shortcut: route estimate (~170 studs of roofs + bars at ~28 studs/s); retune from real runs.
+Config.Medals.RooftopDash = { Rainbow = 10000, Gold = 13000, Silver = 18000, Bronze = 28000 }
+Config.MinRunMs.RooftopDash = 4000 -- probe: a 40 studs/s glide of the whole route took 4.2 s
+
+-- Gameplay Producer (2026-12-11): Lantern Rooftops, the second full course (src/tools/maps/LanternRooftops.luau): a linear course
+-- (InCourse, finish pay, board), listed in the Play menu after Kite Run. Medals / MinRunMs appended after its probe lap.
+Config.CourseMaps.LanternRooftops = true
+table.insert(Config.Menu.Order, table.find(Config.Menu.Order, "Hub") or #Config.Menu.Order + 1, "LanternRooftops")
+
+-- Feature Library wave 2 (Gameplay Producer, 2026-12-11): docs/art-revamp2/feature-library.md
+local FX = (Config :: any).Features
+FX.Goo = { Honey = { Keep = 0.55, JumpKeep = 1 }, Mud = { Keep = 0.4, JumpKeep = 0.75 } } -- share of your own motion you keep; Mud also damps the jump
+FX.Rubber = { MinOut = 34, BumperOut = 44, Cooldown = 0.3, Hop = 16 } -- sideways rebound speed floor / bumper shove (no added height)
+FX.Skim = { Speed = 26 } -- flat speed to stay on skim water: sprinting (30) skims, walking (20) sinks (probe: landing drag snaps boosts to ~29)
+FX.Fade = { FadeTime = 1.2, PopDelay = 0.25, PopUp = 30, Respawn = 3 }
+FX.Phase = { Beat = 1.6, Tell = 0.45 } -- rhythm blocks swap every Beat s, blinking Tell s before they vanish
+FX.Mover = { Period = 6 } -- lifts / drifting leaves / airship decks: default round trip
+FX.Flow = { CurrentSpeed = 16, FallPush = 120, FallMax = 60, FallOut = 6, LowScale = 0.35 } -- LowScale: share of gravity left in low-g
+FX.Slip = { MinSpeed = 18, Skid = 1.35, Hop = 9 }
+FX.Vault = { Min = 22, Keep = 0.85, Lift = 1.25 } -- vy = Lift x run-up speed (30 -> 37.5: ~11.5 up)
+FX.Balloon = { Rise = 14, Hold = 2.6, Respawn = 3 }
+
+-- Feature Library wave 3 (Gameplay Producer, 2026-12-11)
+FX.Flip = { Period = 3.2, Turn = 0.5, Tell = 0.45 }
+FX.Ferris = { Period = 24 } -- s per turn
+FX.Sway = { Period = 3.4, Amp = 1.6, RollDeg = 6 } -- rope bridge sway at mid-span
+FX.Track = { Cart = { Speed = 38 }, Pipe = { Speed = 55, Exit = 22 }, RideHeight = 2.2, ExitUp = 10, BailUp = 22, ReturnTime = 2.5 }
+FX.Boulder = { Period = 7, Tell = 1.0, Travel = 3.2, Knock = 40 }
+FX.Cannon.Pull = 3 -- slingshot: studs pulled back into the pouch while it loads
+
+-- Gameplay Producer (2026-12-11): Feature Library family G - Peel Pops (temporary power-ups, village fruit at FIXED stands on the
+-- route; free, never sold, never needed for the easy route). One at a time. Speed / SuperJump reuse Movement's own Powerup path.
+Config.PeelPops = {
+	Respawn = 8, -- s before a stand regrows its fruit for you
+	Kinds = {
+		ZestRush = { name = "Zest Rush", duration = 8, color = Color3.fromRGB(91, 214, 196), powerup = "Speed" }, -- sprint 40: long gaps, skim water
+		SpringSeed = { name = "Spring Seed", duration = 8, color = Color3.fromRGB(150, 210, 110), powerup = "SuperJump" }, -- jump x1.6 height: tall ledges
+		FeatherPeel = { name = "Feather Peel", duration = 8, color = Color3.fromRGB(235, 230, 250) }, -- floaty: keeps LowScale of gravity
+		GlideLeaf = { name = "Glide Leaf", duration = 10, color = Color3.fromRGB(127, 176, 106) }, -- hold jump in the air: fall at most GlideFall
+		BubbleShield = { name = "Bubble Shield", duration = 20, color = Color3.fromRGB(190, 235, 255) }, -- one fall saved back to the last ledge
+		BananaMagnet = { name = "Banana Magnet", duration = 10, color = Color3.fromRGB(242, 120, 92) }, -- pulls bananas within MagnetRadius
+		MiniZippit = { name = "Mini Zippit", duration = 10, color = Color3.fromRGB(201, 167, 232) }, -- small: fits tiny tunnels
+		BigZippit = { name = "Big Zippit", duration = 8, color = Color3.fromRGB(185, 128, 63) }, -- big and heavy: smashes cracked crates
+		PhaseFruit = { name = "Phase Fruit", duration = 8, color = Color3.fromRGB(150, 140, 230) }, -- pass through lavender ghost blocks
+		RocketPop = { name = "Rocket Pop", duration = 12, color = Color3.fromRGB(255, 150, 110) }, -- one mid-air burst (press jump)
+	} :: { [string]: { name: string, duration: number, color: Color3, powerup: string? } },
+	LowScale = 0.45, GlideFall = 7, MagnetRadius = 8.5, MiniScale = 0.55, BigScale = 1.5, ShieldDrop = 18,
+	RocketForward = 46, RocketUp = 24,
+}
+
+-- Lantern Rooftops medals (Gameplay Producer, 2026-12-11): a straight-line glide through the 13 required bananas at 40 studs/s took
+-- 17.3 s (the floor for MinRunMs); the layout estimate is 63 s main / 37 s fast line. shortcut: retune from real laps.
+Config.Medals.LanternRooftops = { Rainbow = 40000, Gold = 52000, Silver = 70000, Bronze = 100000 }
+Config.MinRunMs.LanternRooftops = 15000
+
+-- Gameplay Producer (2026-12-11): SETS and REPS (Shared/Sets.luau, docs/art-revamp2/sets.md). Every rep is a linear course map:
+-- merge its medals / MinRunMs and mark it a course, so SpeedrunService / MenuService / PBs / boards treat it like any course.
+-- (Guarded: offline tools load Config without `script`.)
+local setsModule = (script and script.Parent and script.Parent:FindFirstChild("Sets")) :: ModuleScript? -- a Clone() (tools) has no parent
+if setsModule then
+	local Sets = require(setsModule) :: any
+	for _, set in Sets.Sets do
+		for _, rep in set.reps do
+			Config.CourseMaps[rep.map] = true
+			Config.Medals[rep.map] = rep.medals
+			Config.MinRunMs[rep.map] = rep.minRunMs
+		end
+	end
+end
+
+return Config

@@ -1,0 +1,18 @@
+# 🏠 PEEL OUT — Home
+
+Everything for the game lives here. **Start with [[🗺 Overview.canvas|🗺 Overview]]**: the important notes laid out on one board. Claude's memory is the **Memory** folder (live).
+
+- [[Hubs/🧠 Claude Memory|🧠 Claude Memory]] — rules and lessons Claude follows every session
+- [[Hubs/🎨 Art|🎨 Art]] — the new lobby revamp, materials, layouts, reviews
+- [[Hubs/🏃 Movement|🏃 Movement]] — how the parkour movement works
+- [[Hubs/💰 Game & Business|💰 Game & Business]] — game design, plans, marketing, old reviews
+- [[Gallery|🖼 Gallery]] — every reference image (`python scripts/gallery.py` refreshes it)
+
+**Graph view (Ctrl+G):** 🏠 Home sits in the middle, the four hubs branch off it, and each hub's notes cluster around it.
+- 🟡 gold = Claude memory
+- 🟣 purple = new lobby art
+- 🔵 blue = old art
+- 🟢 green = movement
+- 🩵 teal = game & business
+- ⚪ grey = old reviews
+- ⚪ white = Home and the hubs

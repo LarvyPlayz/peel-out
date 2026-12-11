@@ -1,0 +1,241 @@
+{
+  "main": {
+    "id": "e4a98b030d0787d1",
+    "type": "split",
+    "children": [
+      {
+        "id": "0b65fb8c10114f66",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "a1b2c3d4e5f60718",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Gallery.md",
+                "mode": "preview",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Gallery"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "33c062c5ee2acffb",
+    "type": "split",
+    "children": [
+      {
+        "id": "9d34aa7f317c384c",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "a5ca06d2a9747b01",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "3806f42fee6281d5",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "41609b10487f32d7",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "71753eeca8d3d0af",
+    "type": "split",
+    "children": [
+      {
+        "id": "b2c2d49942b252a9",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "b1ec18d2c0dfaf6a",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "flow-study.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "bc62c760065b83f4",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "flow-study.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "c26027d09710402f",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "334f8329c480de10",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "1884b722a4a153b1",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "flow-study.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "a1b2c3d4e5f60718",
+  "lastOpenFiles": [
+    "research/vibe-coding-roblox.md",
+    "art-revamp2/lobby2-dress-notes.md",
+    "art-revamp2/shots/sets",
+    "art-revamp2/sets",
+    "art-revamp2/sets456-brief.md",
+    "sedLrY5qq",
+    "lantern/shots/edit_set1_rep_row.jpg",
+    "art-revamp2/sections/F_features.md",
+    "progress-clips/2026-12-11_1745_parcel-cannon-first-shot.mp4",
+    "sedoIccQf",
+    "progress-clips/2026-12-11_1752_parcel-cannon-first-shot.mp4",
+    "art-revamp2/shots/kiterun/dressed/D1_start_after_b4.jpg",
+    "art-revamp2/shots/kiterun/features/F4_parcel_cannon.jpg",
+    "art-revamp2/shots/kiterun/features/F3_slipway.jpg",
+    "art-revamp2/shots/kiterun/features/F2_pier_walkway.jpg",
+    "art-revamp2/shots/kiterun/features/F1_gangplanks.jpg",
+    "art-revamp2/shots/kiterun/features",
+    "art-revamp2/biome-kit-notes.md",
+    "art-revamp2/sections/boost.py",
+    "art-revamp2/sections/cannon.py",
+    "art-revamp2/sets.md",
+    "ship/builder-sets456.md",
+    "sed6oIXyo",
+    "art-revamp2/biome-kit-brief.md",
+    "art-revamp2/sets-curve.md",
+    "art-revamp2/biomes.md",
+    "ship/builder-sets.md",
+    "lantern/shots/play_ridge_banana.jpg",
+    "lantern/shots/play_start_terrace_board.jpg",
+    "lantern/shots/edit_rooftops_overview.jpg",
+    "art-revamp2/batch5-brief.md",
+    "art-revamp2/batch4-brief.md",
+    "art-revamp2/kiterun-dress-notes.md",
+    "art-revamp2/shots/kiterun/dressed/T2_finish_9x16.jpg",
+    "lantern/rooftops-layout.md",
+    "art-revamp2/feature-art.md",
+    "art-revamp2/feature-library.md",
+    "Memory/gameplay-feature-plan.md",
+    "lantern/rooftops-brief.md",
+    "art-revamp2/batch3-brief.md",
+    "progress-clips/README.md",
+    "promo/reddit.md",
+    "promo/market.md",
+    "art-revamp2/sections/E_finale.md",
+    "promo/deck.md",
+    "promo/image-briefs.md",
+    "🗺 Overview.canvas"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "collapse-filter": false,
+  "search": "-file:MEMORY",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": false,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    {
+      "query": "path:Hubs OR file:Home OR file:Gallery",
+      "color": {
+        "a": 1,
+        "rgb": 16777215
+      }
+    },
+    {
+      "query": "path:Memory",
+      "color": {
+        "a": 1,
+        "rgb": 16766720
+      }
+    },
+    {
+      "query": "path:judging",
+      "color": {
+        "a": 1,
+        "rgb": 9474192
+      }
+    },
+    {
+      "query": "path:art-revamp2",
+      "color": {
+        "a": 1,
+        "rgb": 11751600
+      }
+    },
+    {
+      "query": "path:art-revamp OR file:art-bible",
+      "color": {
+        "a": 1,
+        "rgb": 4886745
+      }
+    },
+    {
+      "query": "file:movement OR file:burg OR file:flow",
+      "color": {
+        "a": 1,
+        "rgb": 5025616
+      }
+    },
+    {
+      "query": "file:design OR file:game-bible OR file:workflow OR file:plan OR file:roadmap OR file:market",
+      "color": {
+        "a": 1,
+        "rgb": 2541483
+      }
+    }
+  ],
+  "collapse-display": false,
+  "showArrow": false,
+  "textFadeMultiplier": 2,
+  "nodeSizeMultiplier": 1.6,
+  "lineSizeMultiplier": 1.2,
+  "collapse-forces": false,
+  "centerStrength": 0.45,
+  "repelStrength": 14,
+  "linkStrength": 1,
+  "linkDistance": 120,
+  "scale": 0.36288736930121024,
+  "close": false
+}

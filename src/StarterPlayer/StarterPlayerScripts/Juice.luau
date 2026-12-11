@@ -1,0 +1,614 @@
+--!strict
+-- Movement feel: FOV by speed, speed lines, landing camera dip, honest combo + heat tiers, rim callouts,
+-- 1P/3P camera mode, wall-kick camera roll, acting first-person pill hands, grapple rope beam, local SFX (via Sfx).
+-- Movement.client calls bind/unbind/addMove/land/onJump/denied/setCrouch/onWallKick/onMonkeyBar/setGrapple/onReset/toggleCameraMode
+-- and listens to BounceFired(launchVel) and ResetRequested().
+-- WorldFX calls triggerBounce on pad touch and listens to BurstFired(kind: "banana" | "tag", pos).
+-- HUD calls onGrab/onTag/markRunStart/requestReset/burst and listens to ComboChanged(combo), ComboEnded(peak),
+-- CalloutFired(text, color), HeatChanged(tier), ResetFired(mapId).
+-- Player attribute FirstPerson mirrors the camera mode.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript)
+local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Cam = Config.Camera
+local ComboCfg = Config.Combo
+
+local Juice = {
+	Combo = 0,
+	Heat = 0, -- 0..4: combo tiers at 5 / 10 / 15 / 20
+	ComboChanged = Instance.new("BindableEvent"),
+	ComboEnded = Instance.new("BindableEvent"), -- (peak: number) once per combo, when it resets
+	CalloutFired = Instance.new("BindableEvent"), -- (text: string, color: Color3) rim-of-screen callouts
+	HeatChanged = Instance.new("BindableEvent"), -- (tier: number)
+	BounceFired = Instance.new("BindableEvent"),
+	BurstFired = Instance.new("BindableEvent"), -- (kind: string, pos: Vector3) → WorldFX
+	ResetFired = Instance.new("BindableEvent"), -- (mapId: string) Movement did an instant reset → HUD re-arms
+	ResetRequested = Instance.new("BindableEvent"), -- HUD (fell off) → Movement performs the reset
+	BananaPull = {} :: { [Instance]: Vector3 }, -- HUD writes magnet offsets per banana hitbox, WorldFX applies them
+}
+
+local hum: Humanoid? = nil
+local root: BasePart? = nil
+local crouching = false
+local crouchOffset = 0
+local dip = 0
+local dipTarget = 0 -- dip chases this (no one-frame onset)
+local eyeY = 0 -- smoothed vertical eye position
+local eyeLag = 0
+local fovKick = 0
+local fovSnapUntil = 0
+local groundTime = 0
+local stillTime = 0
+local player = Players.LocalPlayer
+
+local vmParams = RaycastParams.new() -- hands pull in when the nose is against a wall
+vmParams.FilterType = Enum.RaycastFilterType.Exclude
+vmParams.RespectCanCollide = true
+
+---------------------------------------------------------------- camera mode (V toggles)
+
+local firstPerson = Cam.DefaultFirstPerson
+
+local function applyCameraMode()
+	player.CameraMode = Enum.CameraMode.Classic
+	-- order matters: never let Min exceed Max mid-change
+	if firstPerson then
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+	else
+		player.CameraMaxZoomDistance = Cam.ThirdPersonDist + 2
+		player.CameraMinZoomDistance = Cam.ThirdPersonDist - 2
+	end
+	player:SetAttribute("FirstPerson", firstPerson)
+end
+
+function Juice.toggleCameraMode()
+	firstPerson = not firstPerson
+	applyCameraMode()
+end
+
+function Juice.isFirstPerson(): boolean
+	return firstPerson
+end
+
+---------------------------------------------------------------- callouts
+
+local lastCallout: { [string]: number } = {}
+local function callout(text: string, color: Color3, cooldown: number?)
+	local now = os.clock()
+	if cooldown and now - (lastCallout[text] or -math.huge) < cooldown then
+		return
+	end
+	lastCallout[text] = now
+	Juice.CalloutFired:Fire(text, color)
+end
+
+---------------------------------------------------------------- combo: honest + heat tiers
+
+local HEAT_COLORS: { [number]: Color3 } = {
+	[0] = Color3.fromRGB(255, 238, 210), -- skin
+	[1] = Color3.fromRGB(255, 205, 70), -- warm gold
+	[2] = Color3.fromRGB(255, 130, 30), -- fiery orange
+	[3] = Color3.fromRGB(255, 70, 70), -- red hot
+	[4] = Color3.fromRGB(255, 50, 210), -- electric magenta
+}
+local HEAT_CALLOUTS = { "NICE!", "SPICY!", "ON FIRE!", "BANANAS!!" }
+-- chaining these IS the skill, so repeats still count
+local CHAIN_MOVES: { [string]: boolean } = { walljump = true, monkeybar = true, bounce = true }
+local lastMoveKind: string? = nil
+
+local function setHeat(tier: number)
+	if tier == Juice.Heat then
+		return
+	end
+	local up = tier > Juice.Heat
+	Juice.Heat = tier
+	Juice.HeatChanged:Fire(tier)
+	if up and tier > 0 then
+		callout(HEAT_CALLOUTS[tier], HEAT_COLORS[tier])
+		Sfx.cue("comboTier", 1 + tier * 0.08)
+	end
+end
+
+local function setCombo(n: number)
+	if Juice.Combo == n then
+		return
+	end
+	local peak = Juice.Combo
+	Juice.Combo = n
+	Juice.ComboChanged:Fire(n)
+	if n == 0 then
+		lastMoveKind = nil
+		if peak >= 2 then
+			Juice.ComboEnded:Fire(peak)
+		end
+	end
+	setHeat(math.min(n // 5, 4))
+end
+
+local function dropCombo(silent: boolean)
+	if Juice.Combo >= 10 and not silent then
+		Sfx.cue("comboDrop")
+	end
+	setCombo(0)
+end
+
+---------------------------------------------------------------- wall-kick roll + hand pulses
+
+local roll = 0 -- radians, chases rollTarget
+local rollTarget = 0 -- set by a wall kick, decays to 0
+local shake = 0
+local kickSide = 1 -- +1 = wall on the right hand side, -1 = left
+local kickPulse = 0
+local kickChain = 0
+local lastKickAt = -math.huge
+local bouncePulse = 0
+local grabPulse = 0
+local slapPulse = 0
+local landPulse = 0
+local barHolding = false
+local barLift = 0
+local grip = 0
+local prevVy = 0
+local fastTime = 0
+local runStartAt = -math.huge
+local lastSlideAt = -math.huge
+
+function Juice.onWallKick(wallNormal: Vector3)
+	local d = workspace.CurrentCamera.CFrame.RightVector:Dot(wallNormal) -- <0: wall on the right (normal points left)
+	rollTarget = -math.clamp(d, -1, 1) * math.rad(Cam.WallRollDeg) -- +roll tilts CCW: away from a right-hand wall
+	kickSide = if d < 0 then 1 else -1
+	kickPulse = 1
+	local now = os.clock()
+	kickChain = if now - lastKickAt < 0.8 then math.min(kickChain + 1, 6) else 0
+	lastKickAt = now
+	Sfx.cue("wallKick", 1 + kickChain * 0.065) -- rising pitch across a chain
+end
+
+-- forward-declared: addMove is defined below
+local addMove: (kind: string, chain: number?) -> ()
+
+function Juice.triggerBounce(vel: Vector3, style: string?)
+	-- bigger launches sing higher; trampolines get a brighter twang than mushrooms
+	Sfx.cue(if style == "Trampoline" then "trampoline" else "mushroom", 1 + math.clamp(vel.Y / 300, 0, 0.25) + math.random() * 0.04)
+	bouncePulse = 1
+	addMove("bounce")
+	Juice.BounceFired:Fire(vel)
+end
+
+function Juice.onMonkeyBar(holding: boolean)
+	if holding == barHolding then
+		return
+	end
+	barHolding = holding
+	Sfx.cue(if holding then "barGrab" else "barFling", 1 + math.random() * 0.06)
+end
+
+-- rope: the physics RopeConstraint is invisible; this beam draws it from the right hand (1P) or the root (3P)
+local ropeBeam = Instance.new("Beam")
+ropeBeam.Name = "PeelRope"
+ropeBeam.Color = ColorSequence.new(Config.Grapple.RopeColor.Color)
+ropeBeam.Width0, ropeBeam.Width1 = Config.Grapple.RopeThickness, Config.Grapple.RopeThickness
+ropeBeam.FaceCamera = true
+ropeBeam.Segments = 1
+ropeBeam.LightEmission = 0.3
+ropeBeam.Enabled = false
+local ropeTarget: Attachment? = nil
+local ropeRoot: Attachment? = nil
+
+-- Movement: target = the attachment on the grapple point (nil = released), rootAtt = 3P fallback origin
+function Juice.setGrapple(target: Attachment?, rootAtt: Attachment?)
+	if target and not ropeTarget then
+		Sfx.cue("grappleZip")
+	elseif not target and ropeTarget then
+		Sfx.cue("grappleRelease")
+	end
+	ropeTarget, ropeRoot = target, rootAtt
+	ropeBeam.Attachment1 = target
+	ropeBeam.Enabled = target ~= nil
+end
+
+function Juice.bind(h: Humanoid, r: BasePart)
+	hum, root = h, r
+	crouching, crouchOffset, dip, dipTarget = false, 0, 0, 0
+	eyeY = r.Position.Y
+	vmParams.FilterDescendantsInstances = { r.Parent :: Instance }
+	applyCameraMode() -- respawn keeps the chosen mode
+	-- Sfx owns our own footsteps / jump / landing / wind: mute the default character sounds for the local character only
+	local function mute(c: Instance)
+		if c:IsA("Sound") and (c.Name == "Running" or c.Name == "Landing" or c.Name == "FreeFalling" or c.Name == "Jumping") then
+			c.Volume = 0
+		end
+	end
+	for _, c in r:GetChildren() do
+		mute(c)
+	end
+	r.ChildAdded:Connect(mute) -- dies with the character
+end
+
+function Juice.unbind()
+	hum, root = nil, nil
+	barHolding = false
+	Juice.setGrapple(nil, nil)
+	Sfx.stopLoops()
+	dropCombo(true)
+end
+
+-- chain: optional streak count (hoop chime climbs with it)
+addMove = function(kind: string, chain: number?)
+	local now = os.clock()
+	groundTime, stillTime = 0, 0
+	fovKick = math.max(fovKick, Cam.MoveKickFOV)
+	if kind == "slide" then
+		Sfx.cue("slide", 1 + math.random() * 0.08)
+		lastSlideAt = now
+		if now - runStartAt < 0.25 then
+			callout("PERFECT START!", Color3.fromRGB(120, 255, 140), 2)
+		end
+	elseif kind == "hoop" then
+		Sfx.cue("hoop", 1 + math.min(chain or 0, 8) * 0.06)
+		bouncePulse = math.max(bouncePulse, 0.5)
+	elseif (kind == "walljump" or kind == "grapple") and prevVy < -85 then
+		callout("CLUTCH SAVE!", Color3.fromRGB(0, 230, 255), 5)
+	end
+	-- honest combo: the same move twice in a row only refreshes the timer (chains of kicks / bars / bounces still count)
+	local repeated = kind == lastMoveKind and not CHAIN_MOVES[kind]
+	lastMoveKind = kind
+	if not repeated then
+		setCombo(Juice.Combo + 1)
+	end
+end
+Juice.addMove = addMove
+
+local FLOW_LAND_SPEED = 36 -- flat studs/s: faster landings clack instead of dipping
+
+-- flatSpeed (optional): horizontal speed at touchdown
+function Juice.land(fallSpeed: number, flatSpeed: number?)
+	if flatSpeed and flatSpeed > FLOW_LAND_SPEED then
+		if fallSpeed > 20 then -- same floor as Sfx.land: no clack on step-downs
+			Sfx.cue("landClack", 1 + math.random() * 0.08)
+		end
+		return
+	end
+	local t = math.clamp((fallSpeed - Cam.LandDipMinFall) / (Cam.LandDipMaxFall - Cam.LandDipMinFall), 0, 1)
+	if t > 0 then
+		dipTarget = -Cam.LandDipMax * (0.3 + 0.7 * t)
+		landPulse = math.max(landPulse, 0.4 + 0.6 * t)
+	end
+	Sfx.land(fallSpeed)
+end
+
+-- jump take-off: soft cue + ≤1 FOV nudge (not a combo move)
+function Juice.onJump()
+	Sfx.cue("jump", 1 + math.random() * 0.06)
+	fovKick = math.max(fovKick, 1)
+end
+
+-- a refused wall kick
+function Juice.denied()
+	Sfx.cue("denied")
+end
+
+function Juice.setCrouch(on: boolean)
+	crouching = on
+end
+
+-- HUD: the run clock just started (stepping off the pad); a slide within 0.25 s either side = PERFECT START
+function Juice.markRunStart()
+	local now = os.clock()
+	runStartAt = now
+	if now - lastSlideAt < 0.25 then
+		callout("PERFECT START!", Color3.fromRGB(120, 255, 140), 2)
+	end
+end
+
+function Juice.onGrab()
+	grabPulse = 1
+end
+
+function Juice.onTag(role: string)
+	if role == "tagger" then
+		slapPulse = 1
+		fovKick = math.max(fovKick, 9)
+		shake = math.max(shake, 0.35)
+		Sfx.cue("tagSlap")
+	else
+		shake = math.max(shake, 0.8)
+		fovKick = -5
+		Sfx.cue("tagHit")
+	end
+end
+
+function Juice.burst(kind: string, pos: Vector3)
+	Juice.BurstFired:Fire(kind, pos)
+end
+
+function Juice.requestReset()
+	Juice.ResetRequested:Fire()
+end
+
+-- Movement just teleported us back to the pad: crisp 80 ms FOV snap + whoosh, wipe every pulse, tell HUD
+function Juice.onReset(mapId: string)
+	fovSnapUntil = os.clock() + 0.08
+	workspace.CurrentCamera.FieldOfView = Cam.BaseFOV - 10
+	fovKick, roll, rollTarget, dip, dipTarget, shake = 0, 0, 0, 0, 0, 0
+	kickPulse, bouncePulse, landPulse, kickChain = 0, 0, 0, 0
+	Sfx.cue("reset")
+	dropCombo(true)
+	Juice.ResetFired:Fire(mapId)
+end
+
+---------------------------------------------------------------- speed lines
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "PeelSpeedLines"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = -1
+gui.Enabled = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+type Line = { frame: Frame, angle: number, r: number, rate: number }
+local lines: { Line } = {}
+local function resetLine(l: Line, r: number)
+	l.angle = math.random() * math.pi * 2
+	l.r = r
+	l.rate = 0.7 + math.random() * 0.6
+	l.frame.Rotation = math.deg(l.angle)
+end
+for _ = 1, Cam.SpeedLineCount do
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.BorderSizePixel = 0
+	f.Parent = gui
+	local l: Line = { frame = f, angle = 0, r = 0, rate = 1 }
+	resetLine(l, 0.45 + math.random() * 0.5)
+	table.insert(lines, l)
+end
+
+RunService.RenderStepped:Connect(function(dt: number)
+	local camera = workspace.CurrentCamera
+	local speed = 0
+	local h, r = hum, root
+	if h and r and h.Parent and h.Health > 0 then
+		local v = r.AssemblyLinearVelocity
+		speed = Vector3.new(v.X, 0, v.Z).Magnitude
+		prevVy = v.Y
+		local grounded = h.FloorMaterial ~= Enum.Material.Air
+
+		-- combo reset: on the ground (not sliding) too long, or stopped
+		if Juice.Combo > 0 then
+			groundTime = if grounded and not crouching then groundTime + dt else 0
+			stillTime = if speed < ComboCfg.StopSpeed then stillTime + dt else 0
+			if groundTime > ComboCfg.GroundGrace or stillTime > ComboCfg.StopGrace then
+				dropCombo(false)
+			end
+		end
+
+		-- SPEED DEMON: 80+ studs/s held for a full second
+		fastTime = if speed >= 80 then fastTime + dt else 0
+		if fastTime >= 1 then
+			fastTime = 0
+			callout("SPEED DEMON!", Color3.fromRGB(255, 225, 40), 8)
+		end
+
+		Sfx.updateLoops(dt, v.Magnitude, grounded and not crouching and speed > 6, grounded and crouching)
+
+		-- camera offset: slide crouch + landing dip (Juice is the only writer of CameraOffset)
+		local k = 1 - math.exp(-14 * dt)
+		crouchOffset += ((if crouching then -Cam.SlideCameraDrop else 0) - crouchOffset) * k
+		dipTarget *= math.exp(-Cam.DipRecover * dt)
+		dip += (dipTarget - dip) * (1 - math.exp(-Cam.DipFollow * dt))
+		-- smoothed eye: step-ups, seams, hip bounce and kick onsets ease in instead of hitting the screen raw
+		local y = r.Position.Y
+		if math.abs(y - eyeY) > Cam.EyeSnap then
+			eyeY = y -- teleport or respawn
+		end
+		-- ground only: in the air it pinned the eye at a clamp and swung a full stud around every jump apex
+		if grounded then
+			eyeY += (y - eyeY) * (1 - math.exp(-Cam.EyeFollowGround * dt))
+			eyeLag = math.clamp(eyeY - y, -Cam.EyeLagDown, Cam.EyeLagUp)
+		else
+			eyeLag *= math.exp(-Cam.EyeFollowAir * dt)
+		end
+		local lag = eyeLag
+		eyeY = y + lag
+		h.CameraOffset = Vector3.new(0, crouchOffset + dip + lag, 0)
+	else
+		Sfx.updateLoops(dt, 0, false, false)
+	end
+
+	-- FOV (held low for 80 ms after a reset, then springs back)
+	fovKick *= math.exp(-6 * dt)
+	if os.clock() >= fovSnapUntil then
+		local t = math.clamp((speed - Cam.FOVSpeedMin) / (Cam.FOVSpeedMax - Cam.FOVSpeedMin), 0, 1)
+		local target = Cam.BaseFOV + Cam.MaxFOVBoost * t + fovKick
+		camera.FieldOfView += (target - camera.FieldOfView) * (1 - math.exp(-Cam.FOVLerp * dt))
+	end
+
+	-- speed lines, tinted by combo heat
+	local intensity = math.clamp((speed - Cam.SpeedLinesMin) / (Cam.SpeedLinesFull - Cam.SpeedLinesMin), 0, 1)
+	gui.Enabled = intensity > 0
+	if intensity <= 0 then
+		return
+	end
+	local lineColor = if Juice.Heat > 0 then Color3.new(1, 1, 1):Lerp(HEAT_COLORS[Juice.Heat], 0.7) else Color3.new(1, 1, 1)
+	local size = gui.AbsoluteSize
+	local half = size.Magnitude * 0.5
+	local center = size * 0.5
+	for _, l in lines do
+		l.r += dt * (1.2 + 2 * intensity) * l.rate
+		if l.r > 1 then
+			resetLine(l, 0.45 + math.random() * 0.1)
+		end
+		local dir = Vector2.new(math.cos(l.angle), math.sin(l.angle))
+		local p = center + dir * (l.r * half)
+		l.frame.Position = UDim2.fromOffset(p.X, p.Y)
+		l.frame.Size = UDim2.fromOffset(30 + 90 * intensity, 2)
+		l.frame.BackgroundColor3 = lineColor
+		-- fade in from the inner edge, out at the screen edge
+		local edgeFade = math.clamp((1 - l.r) * 4, 0, 1) * math.clamp((l.r - 0.45) * 6, 0, 1)
+		l.frame.BackgroundTransparency = 1 - intensity * 0.6 * edgeFade
+	end
+end)
+
+---------------------------------------------------------------- first-person mitt hands + rope beam + camera roll
+
+local MITT = Vector3.new(0.44, 0.38, 0.52) -- rounder cartoon mitt (aspect 1.37), full-size units; drawn at vmScale
+local vmScale = Cam.ViewmodelScale -- hands are drawn this fraction of size AND distance: same pixels, cannot reach walls
+
+local hands = Instance.new("Model")
+hands.Name = "PeelHands"
+local function makeHand(name: string): BasePart
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Massless = true
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = HEAT_COLORS[0]
+	p.Size = MITT * Cam.ViewmodelScale -- resized every frame by vmScale
+	local mesh = Instance.new("SpecialMesh") -- ellipsoid = rounded pill
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	-- trail (heat ≥ 2) between the knuckle and wrist ends
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "Tip", "Wrist"
+	a0.Position, a1.Position = Vector3.new(0, 0, -0.26 * Cam.ViewmodelScale), Vector3.new(0, 0, 0.26 * Cam.ViewmodelScale)
+	a0.Parent, a1.Parent = p, p
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = 0.14
+	trail.LightEmission = 1
+	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.Enabled = false
+	trail.Parent = p
+	p.Parent = hands
+	return p
+end
+local leftHand, rightHand = makeHand("Left"), makeHand("Right")
+local outline = Instance.new("Highlight")
+outline.FillTransparency = 1
+outline.OutlineColor = Color3.fromRGB(40, 30, 35)
+outline.DepthMode = Enum.HighlightDepthMode.Occluded
+outline.Parent = hands
+
+Juice.HeatChanged.Event:Connect(function(tier: number)
+	for _, hand in { leftHand, rightHand } do
+		hand.Color = HEAT_COLORS[tier]
+		hand.Material = if tier > 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local trail = hand:FindFirstChildOfClass("Trail")
+		if trail then
+			trail.Enabled = tier >= 2
+			trail.Color = ColorSequence.new(HEAT_COLORS[tier])
+		end
+	end
+	outline.OutlineColor = if tier > 0 then HEAT_COLORS[tier]:Lerp(Color3.new(0, 0, 0), 0.6) else Color3.fromRGB(40, 30, 35)
+end)
+
+local handTip = rightHand:FindFirstChild("Tip") :: Attachment
+
+local bobPhase, bobAmp, flare = 0, 0, 0
+
+RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+	local camera = workspace.CurrentCamera
+	-- roll about the look axis only: LookVector is unchanged, so the default camera's yaw/pitch never fights it
+	rollTarget *= math.exp(-Cam.WallRollDecay * dt)
+	roll += (rollTarget - roll) * (1 - math.exp(-Cam.RollFollow * dt))
+	shake *= math.exp(-10 * dt)
+	local jitter = if shake > 0.01 then (math.random() - 0.5) * shake * 0.12 else 0
+	if math.abs(roll) > 1e-4 or jitter ~= 0 then
+		camera.CFrame *= CFrame.Angles(0, 0, roll + jitter)
+	end
+	if shake > 0.01 then -- positional shake only: the camera rebuilds its position every frame, so nothing drifts
+		camera.CFrame += (camera.CFrame.RightVector * (math.random() - 0.5) + camera.CFrame.UpVector * (math.random() - 0.5)) * shake * 0.25
+	end
+
+	local h, r = hum, root
+	local showHands = firstPerson and h ~= nil and r ~= nil and h.Parent ~= nil and h.Health > 0
+	if ropeBeam.Parent ~= camera then
+		ropeBeam.Parent = camera
+	end
+	local a0 = if showHands then handTip else ropeRoot
+	if ropeBeam.Attachment0 ~= a0 then
+		ropeBeam.Attachment0 = a0
+	end
+	if not (showHands and h and r) then
+		hands.Parent = nil
+		return
+	end
+	hands.Parent = camera
+
+	local v = r.AssemblyLinearVelocity
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	local grounded = h.FloorMaterial ~= Enum.Material.Air
+	local k = 1 - math.exp(-10 * dt)
+	bobAmp += ((if grounded and not crouching then 0.05 * math.clamp(speed / 30, 0, 1.2) else 0) - bobAmp) * k
+	bobPhase += dt * speed * 0.5
+	flare += ((if crouching then 1 else math.clamp((speed - 34) / 30, 0, 0.8)) - flare) * k
+	kickPulse *= math.exp(-9 * dt)
+	bouncePulse *= math.exp(-6 * dt)
+	grabPulse *= math.exp(-11 * dt)
+	slapPulse *= math.exp(-9 * dt)
+	landPulse *= math.exp(-8 * dt)
+	barLift += ((if barHolding then 1 else 0) - barLift) * (1 - math.exp(-18 * dt))
+	grip += ((if ropeTarget then 1 else 0) - grip) * (1 - math.exp(-16 * dt))
+	local bp, lift, gp, sp, lp = bouncePulse, barLift, grabPulse, slapPulse, landPulse
+
+	local cf = camera.CFrame
+	local nearMin = (math.abs(camera.NearPlaneZ) + 0.12) / 1.4 -- never behind the near clip plane
+	local vm = math.max(Cam.ViewmodelScale, nearMin)
+	local wallHit = workspace:Raycast(cf.Position, cf.LookVector * 1.2, vmParams)
+	if wallHit then
+		vm = math.max(math.min(vm, wallHit.Distance / 2.2), nearMin) -- nose against a wall: pull the hands in further
+	end
+	vmScale += (vm - vmScale) * (1 - math.exp(-30 * dt))
+	local mittSize = MITT * vmScale
+	-- where the rope goes, in camera space (clamped in front so the gripping hand never leaves the view)
+	local ropeDir = Vector3.new(0.35, 0.55, -1).Unit
+	local target = ropeTarget
+	if target then
+		local d = cf:VectorToObjectSpace(target.WorldPosition - cf.Position)
+		if d.Magnitude > 0.1 then
+			d = d.Unit
+			ropeDir = Vector3.new(math.clamp(d.X, -0.6, 0.7), math.clamp(d.Y, -0.2, 0.8), math.min(d.Z, -0.5)).Unit
+		end
+	end
+	for side = -1, 1, 2 do
+		local hand = if side < 0 then leftHand else rightHand
+		local kick = if side == kickSide then kickPulse else 0
+		local right = if side > 0 then 1 else 0
+		local bob = math.sin(bobPhase + (if side < 0 then 0 else math.pi)) * bobAmp
+		-- lift: both hands overhead on a monkey bar; bp: hands fling out on a bounce; gp: right hand swipes in (pickup);
+		-- sp: right hand slaps forward (tag); lp: both hands brace down on a hard landing
+		local off = Vector3.new(
+			side * (0.70 + 0.16 * flare + 0.12 * kick + 0.22 * bp - 0.34 * lift + 0.10 * lp) - right * (0.45 * gp + 0.30 * sp),
+			-0.72 - 0.14 * flare + bob + 0.30 * kick - 0.25 * bp + 1.5 * lift - 0.30 * lp + right * (0.22 * gp + 0.26 * sp),
+			-1.40 - 0.30 * kick + 0.40 * lift - right * (0.30 * gp + 0.70 * sp)
+		) * vmScale
+		local rot = CFrame.Angles(
+			math.rad(20 + 25 * kick - 15 * flare - 20 * bp + 65 * lift - 25 * lp),
+			side * math.rad(12) + right * math.rad(40 * gp),
+			side * math.rad(-10 - 25 * bp)
+		)
+		local handCF = cf * CFrame.new(off) * rot
+		if grip > 0.01 then -- both hands reach up the rope, right hand leading, pointing along it
+			local reach = (ropeDir * (if side > 0 then 1.55 else 1.15) + Vector3.new(if side > 0 then 0.1 else -0.15, -0.35, 0)) * vmScale
+			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir)
+			handCF = handCF:Lerp(gripCF, grip)
+		end
+		if hand.Size ~= mittSize then
+			hand.Size = mittSize
+		end
+		hand.CFrame = handCF
+	end
+end)
+
+applyCameraMode()
+
+return Juice

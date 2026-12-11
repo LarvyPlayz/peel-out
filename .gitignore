@@ -1,0 +1,12 @@
+assets/
+tools-cache/
+promo/footage/
+promo/trailer/node_modules/
+docs/art-revamp2/shots/
+docs/progress-clips/*.mp4
+*.blend
+*.blend1
+*.glb
+*.fbx
+*.rbxl
+*.rbxlx
