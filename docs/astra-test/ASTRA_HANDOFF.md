@@ -80,7 +80,10 @@ Project root (owner's PC): `C:\Users\Owner\.t3\scratch\2026-12-09-yo-so-i-m-gonn
 - `docs/STEER.md`: live direction from the lead, newest at the top.
 - `docs/STUDIO_LOCK.md`: only one agent writes to Studio at a time.
 - `docs/art-revamp2/`:
-  - `sets.md`, `sets-curve.md`, `sets456-brief.md`: the set contract and difficulty curve
+  - `sets.md`, `sets-curve.md`: the set contract and difficulty curve
+  - `sets456-maps-brief.md`: the CURRENT brief for Sets 4–6 as explorable maps (layers, hubs, 20 rooms, targets per set). `sets456-brief.md` is the older linear-finale version: superseded, keep only for its finale beat ideas.
+  - `feature-art.md`: look and colour rules per feature family (gold = bananas only, teal = use, coral = tell)
+  - `biome-kit-notes.md`: where the biome art stopped and tomorrow's first step
   - `feature-library.md`: every feature with its family, tag, status and in-world identity
   - `biomes.md`: the theme of each set
   - `parkour-features.md`: the ride specs
@@ -119,8 +122,16 @@ Project root (owner's PC): `C:\Users\Owner\.t3\scratch\2026-12-09-yo-so-i-m-gonn
 ## 4. Current state (2026-12-11 evening)
 - **Tonight is GREYBOX GAMEPLAY ONLY.** Graphics, biome art and dressing are scheduled for 2026-12-12.
 - **Sets 1–3:** about 60 rep maps are built in Studio (Peelhaven, Vinewild, Dunewake). They are now being RE-HOUSED from linear strips into explorable layered maps, per the newest owner direction.
-- **Sets 4–6:** being designed and built by the Fable run as data tables.
-- **Kite Run 2.0:** a long showcase course with branching routes and a finale, partly dressed. It serves as a finale course.
+- **Sets 4–6 (Fable's run, stopped 2026-12-11 ~20:05): NOTHING is built in Studio and no room tables exist yet.**
+  - Two Opus builders (Set 4 Stormkeep, Set 5 Frostpeel) were stopped while still reading the tools; they left no files in `src/`. Set 6 (Flickerweave) was never started. If `docs/art-revamp2/sets/S4-notes.md` or `S5-notes.md` exist, read them.
+  - The generated LINEAR rep data `src/tools/maps/sets/S4.luau`…`S6.luau` (Gameplay run) exists and validates, but is the old strip format: raw material for rooms only. Do not build it with SetBuilder.
+  - **Do first:** read `docs/STEER.md` (top section), the map → layer → room contract in `sets.md` (the Gameplay run was still writing it at the stop: check it is there), then `sets456-maps-brief.md`. Proposed map ids and origins: `Stormkeep`, `Frostpeel`, `Flickerweave` at world (18600, 200, 12000 + 900 × (set − 1)). The banana-count layer gate did not exist in FeatureKit at the stop.
+  - **Difficulty curve is NOT signed off.** In `sets-curve.md` the rise inside a set (9–17 points) is larger than the step between sets (1–6 points): the opposite of the owner's rule. Suggested one-line generator change: `L = (set − 1) + 0.3 × (rep − 1) / 19`, `T = 7 + 16 × L` (about 5 points inside a set, about 11 between sets; the score tops out near 92).
+- **Lobby2 (Peelhaven) is the real spawn since place v183**, still greybox: `ServerScriptService/Lobby2Spawn.server.luau` moves fresh characters there and wraps `SpeedrunService.HubSpawn` (a logged shortcut: fold it into SpeedrunService later). A greybox gate `Portal_KiteRun` on the spawn terrace leads to Kite Run (`src/tools/maps/kiterun/SectionLink.luau`). The planned `Maps.SetsHub` gate at the Grand Gate was NOT built.
+- **Kite Run 2.0:** COMPLETE and probed (place v178): five sections, four feature branches (timed gangplanks, collapsing walkway, boost strip, Parcel Cannon finale), 10 main-line bananas, 503 parts, collision checksum 306098709 over 179, dressed by `src/tools/maps/KiteRunDress.luau` (re-run it after every rebuild). Notes: `kiterun-layout.md` (Batch 1–4), `sections/F_features.md`, `kiterun-dress-notes.md`.
+  - A run ends when EVERY banana in `Bananas` is collected (SpeedrunService); `Finish` parts are not wired. `StarterPlayerScripts/FinishLast.client.luau` makes the highest-numbered banana count last on maps with attribute `FinishLast` (client-side only).
+  - No real sprint lap was measured: `Config.Medals` / `MinRunMs` for KiteRun are unset on purpose (never derive MinRunMs from the 46 s walk-pace estimate).
+- **Biome art (paused until 2026-12-12):** `biomes.md` + `src/tools/maps/Biomes.luau` define six biomes; five skies, variants `L2_Sand / L2_Ice / L2_Weave` and lighting presets `JUNGLE / DESERT / STORM / AURORA / WEAVE` are in the place (v182) but the presets are UNTUNED (never judged in Play). `BiomeDress.luau` is written, not run on any real map.
 - **Feature Library:** wave 1 and power-ups are built; more waves are in progress.
 - **Open with the owner:**
   - approving prices and creating the real passes/products
