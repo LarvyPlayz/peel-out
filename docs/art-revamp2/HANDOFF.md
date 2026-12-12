@@ -208,6 +208,7 @@ Brief: a second full course, Peelhaven as a playground, and (lead's later orders
 incl. family G power-ups "Peel Pops"), Level tools (data-driven sections + reachability validator), every placement with a "why".
 Owner limits: Claude only (no GPT / codex children any more), at most one child, one probe pass + one fix pass per batch, lock per
 `docs/STUDIO_LOCK.md`.
+- **STOPPED HERE (owner at 5 % usage): place version 185, lock FREE, no child running.** Sets 1-3 built (60 rep maps; Sets 2-3 rebuilt with tighter teach reps: curve Set 1 7-24, Set 2 30-39, Set 3 43-55); probe S2R01/10/20 + S3R01/10 finished, S3R20 did not report a finish (unchecked). NEXT: per the new STEER (sets = explorable MAPS: 4-5 layers x hub + 4-5 rooms, rooms = the existing rep data re-housed in a map shell, N bananas open the next layer, finale on top, secrets) - write the map-shell builder around `SetBuilder` / `LevelBuilder`, update `sets.md` contract + SETS UI (map -> layer -> room), check S3R20.
 - **SETS 1-3 IN STUDIO - CHECKPOINT: place version 184** (lock FREE). 60 rep maps: Set 1 Peelhaven (place 180), Set 2 Vinewild
   (2,720 parts) + Set 3 Dunewake (3,150 parts) built by `SetBuilder.luau(2 / 3)` with biome attributes / presets (JUNGLE / DESERT)
   and palette tints, all 0 failing the reach check. Probe: S2R01 and S3R10 start -> all bananas -> finished; GoToRep refuses a locked
