@@ -568,9 +568,8 @@ local function onPlayerAdded(player: Player)
 		if player.Parent ~= Players then
 			return
 		end
-		local flag = ok and type(info) == "table" and info.ArePaidRandomItemsRestricted
-		if type(flag) == "boolean" then
-			policyOf[player] = if flag then "restricted" else "eligible"
+		if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
+			policyOf[player] = if info.ArePaidRandomItemsRestricted then "restricted" else "eligible"
 			break
 		elseif attempt < 3 then
 			task.wait(2)

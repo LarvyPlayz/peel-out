@@ -92,7 +92,15 @@ local files = {
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/MovingGrapple.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "MovingGrapple" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/HydroWater.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "HydroWater" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Enemies.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Enemies" },
+	-- 1000x Nintendo/Steam Upgrade (Lane A & C): new FeatureLib mechanics + StarlightPipeway course builder
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/PullStar.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "PullStar" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Pipe2D.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Pipe2D" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/GravityFlip.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "GravityFlip" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/TutorialSign.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "TutorialSign" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/TrickShelf.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "TrickShelf" },
 }
+-- Map builders fetched on demand in Edit mode (not synced into runtime services):
+--   tools/maps/StarlightPipeway.luau, tools/maps/VinewildCanopy.luau, tools/maps/ApexGauntlet.luau, tools/maps/Lobby2.luau, tools/maps/Lobby2Dress.luau
 local out = {}
 for _, f in files do
 	local src = Http:GetAsync(base .. f[1] .. "?t=" .. os.clock())

@@ -58,6 +58,99 @@ vmParams.RespectCanCollide = true
 ---------------------------------------------------------------- camera mode (V toggles)
 
 local firstPerson = Cam.DefaultFirstPerson
+local externalCameraOwner: string? = nil
+local viewmodelHiddenBy: { [string]: boolean } = {}
+local lastBananaStepAt = -math.huge
+local bananaStep = 0
+
+local function isViewmodelHidden(): boolean
+	for _, hidden in viewmodelHiddenBy do
+		if hidden then
+			return true
+		end
+	end
+	return false
+end
+
+local ARM_NAMES: { [string]: boolean } = {
+	LeftUpperArm = true,
+	LeftLowerArm = true,
+	LeftHand = true,
+	RightUpperArm = true,
+	RightLowerArm = true,
+	RightHand = true,
+	["Left Arm"] = true,
+	["Right Arm"] = true,
+}
+
+local function setAvatarArmsHidden(hide: boolean)
+	local char = player.Character
+	if not char then
+		return
+	end
+	for _, d in char:GetDescendants() do
+		if d:IsA("BasePart") and ARM_NAMES[d.Name] then
+			d.LocalTransparencyModifier = if hide then 1 else 0
+		end
+	end
+end
+
+function Juice.setExternalCamera(owner: string?)
+	externalCameraOwner = owner
+end
+
+function Juice.getExternalCamera(): string?
+	return externalCameraOwner
+end
+
+function Juice.setViewmodelHidden(owner: string, hidden: boolean)
+	if hidden then
+		viewmodelHiddenBy[owner] = true
+	else
+		viewmodelHiddenBy[owner] = nil
+	end
+end
+
+function Juice.playMusicalStep(stepIndex: number)
+	Sfx.playScale(stepIndex)
+end
+
+-- Selective glistening sparkle aura for collectibles and hero items.
+function Juice.addGlint(part: BasePart, color: Color3?): ParticleEmitter
+	local existing = part:FindFirstChild("PeelGlint")
+	if existing and existing:IsA("ParticleEmitter") then
+		return existing
+	end
+	local c = color or Color3.fromRGB(255, 240, 168)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "PeelGlint"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.45, c),
+		ColorSequenceKeypoint.new(1, c),
+	})
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.35, 0.48),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.12),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(0.65, 1.15)
+	e.Rate = 3.5
+	e.Speed = NumberRange.new(0.35, 1.0)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.RotSpeed = NumberRange.new(-120, 120)
+	e.LightEmission = 0.85
+	e.LightInfluence = 0.1
+	e.LockedToPart = true
+	e.Parent = part
+	return e
+end
 
 local function applyCameraMode()
 	player.CameraMode = Enum.CameraMode.Classic
@@ -69,6 +162,7 @@ local function applyCameraMode()
 		player.CameraMaxZoomDistance = Cam.ThirdPersonDist + 2
 		player.CameraMinZoomDistance = Cam.ThirdPersonDist - 2
 	end
+	setAvatarArmsHidden(firstPerson)
 	player:SetAttribute("FirstPerson", firstPerson)
 end
 
@@ -387,6 +481,16 @@ function Juice.onTag(role: string)
 end
 
 function Juice.burst(kind: string, pos: Vector3)
+	if kind == "banana" then
+		local now = os.clock()
+		if now - lastBananaStepAt <= 1.5 then
+			bananaStep = (bananaStep % 8) + 1
+		else
+			bananaStep = 1
+		end
+		lastBananaStepAt = now
+		Sfx.playScale(bananaStep, 0.45)
+	end
 	Juice.BurstFired:Fire(kind, pos)
 end
 
@@ -483,14 +587,18 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 		local lag = eyeLag
 		eyeY = y + lag
-		h.CameraOffset = Vector3.new(0, crouchOffset + dip + lag, 0)
+		if externalCameraOwner == nil then
+			h.CameraOffset = Vector3.new(0, crouchOffset + dip + lag, 0)
+		else
+			h.CameraOffset = Vector3.zero
+		end
 	else
 		Sfx.updateLoops(dt, 0, false, false)
 	end
 
-	-- FOV (held low for 80 ms after a reset, then springs back)
+	-- FOV (held low for 80 ms after a reset, then springs back; yielded to external cameras)
 	fovKick *= math.exp(-6 * dt)
-	if os.clock() >= fovSnapUntil then
+	if externalCameraOwner == nil and os.clock() >= fovSnapUntil then
 		local t = math.clamp((speed - Cam.FOVSpeedMin) / (Cam.FOVSpeedMax - Cam.FOVSpeedMin), 0, 1)
 		local target = Cam.BaseFOV + Cam.MaxFOVBoost * t + fovKick
 		camera.FieldOfView += (target - camera.FieldOfView) * (1 - math.exp(-Cam.FOVLerp * dt))
@@ -544,8 +652,8 @@ local function makeHand(name: string): BasePart
 	mesh.Parent = p
 	local wrist, band, thumb = p:Clone(), p:Clone(), p:Clone()
 	wrist.Name, wrist.Color = "Fur", Color3.fromHex("D9945F")
-	band.Name, band.Color, band.Material = "Cuff", HEAT_COLORS[0], Enum.Material.Neon
-	band.Transparency, thumb.Name = 0.23, "Thumb"
+	band.Name, band.Color, band.Material = "Cuff", HEAT_COLORS[0], Enum.Material.SmoothPlastic
+	band.Transparency, thumb.Name = 0.08, "Thumb"
 	wrist.Parent, band.Parent, thumb.Parent = hands, hands, hands
 	trim[p] = { wrist, band, thumb }
 	-- trail (heat >= 2) between the knuckle and wrist ends
@@ -572,7 +680,10 @@ outline.Parent = hands
 
 Juice.HeatChanged.Event:Connect(function(tier: number)
 	for _, hand in { leftHand, rightHand } do
-		trim[hand][2].Color = HEAT_COLORS[tier]
+		local band = trim[hand][2]
+		band.Color = HEAT_COLORS[tier]
+		band.Material = if tier >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		band.Transparency = if tier >= 3 then 0.14 else 0.08
 		local trail = hand:FindFirstChildOfClass("Trail")
 		if trail then
 			trail.Enabled = tier >= 2
@@ -592,16 +703,22 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 	rollTarget *= math.exp(-Cam.WallRollDecay * dt)
 	roll += (bank + rollTarget - roll) * (1 - math.exp(-Cam.RollFollow * dt))
 	shake *= math.exp(-10 * dt)
-	local jitter = if shake > 0.01 then (math.random() - 0.5) * shake * 0.12 else 0
-	if math.abs(roll) > 1e-4 or jitter ~= 0 then
-		camera.CFrame *= CFrame.Angles(0, 0, roll + jitter)
-	end
-	if shake > 0.01 then -- positional shake only: the camera rebuilds its position every frame, so nothing drifts
-		camera.CFrame += (camera.CFrame.RightVector * (math.random() - 0.5) + camera.CFrame.UpVector * (math.random() - 0.5)) * shake * 0.25
+	if externalCameraOwner == nil then
+		local jitter = if shake > 0.01 then (math.random() - 0.5) * shake * 0.12 else 0
+		if math.abs(roll) > 1e-4 or jitter ~= 0 then
+			camera.CFrame *= CFrame.Angles(0, 0, roll + jitter)
+		end
+		if shake > 0.01 then -- positional shake only: the camera rebuilds its position every frame, so nothing drifts
+			camera.CFrame += (camera.CFrame.RightVector * (math.random() - 0.5) + camera.CFrame.UpVector * (math.random() - 0.5)) * shake * 0.25
+		end
 	end
 
 	local h, r = hum, root
-	local showHands = firstPerson and not player:GetAttribute("WorldMenuOpen") and h ~= nil and r ~= nil and h.Parent ~= nil and h.Health > 0
+	local hideVM = isViewmodelHidden() or externalCameraOwner ~= nil
+	if firstPerson and not hideVM then
+		setAvatarArmsHidden(true)
+	end
+	local showHands = firstPerson and not hideVM and not player:GetAttribute("WorldMenuOpen") and h ~= nil and r ~= nil and h.Parent ~= nil and h.Health > 0
 	if ropeBeam.Parent ~= camera then
 		ropeBeam.Parent = camera
 	end

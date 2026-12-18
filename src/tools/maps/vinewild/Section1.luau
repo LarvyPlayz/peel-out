@@ -1,16 +1,15 @@
 -- Walk east, skim north, then double back west through the first hollow.
 -- The three flush reaches widen at the falls. No overlap = no double skip.
 local entries = {
-	{ kind = "hydroWater", name = "Headwaters", center = { 15,-2,-151 }, size = { 250,4,96 }, why = "Catch ladder, sling and upper drone misses in the plunge pool." },
-	{ kind = "hydroWater", name = "Narrows", center = { 0,-2,-51.5 }, size = { 272,4,103 }, why = "Carry the three skips past the lilies and under both moving cranes." },
-	{ kind = "hydroWater", name = "Oxbow", center = { -8,-2,66 }, size = { 288,4,132 }, why = "Catch the wall runs and crown swing beside the south puffcaps." },
+	{ kind = "hydroWater", name = "Headwaters", center = { 0,-2,-171.5 }, size = { 400,4,137 }, why = "Catch ladder, sling and upper drone misses across the enclosed basin." },
+	{ kind = "hydroWater", name = "Narrows", center = { 0,-2,-51.5 }, size = { 400,4,103 }, why = "Carry the three skips past the lilies and under both moving cranes." },
+	{ kind = "hydroWater", name = "Oxbow", center = { 0,-2,88 }, size = { 400,4,176 }, why = "Catch the wall runs and crown swing across the entire enclosed valley." },
 
 	{ kind = "deck", name = "Spring", box = { -4,18,-12,12 }, top = 5 },
 	{ kind = "start", at = { 6,5,0 }, facing = { 1,0,0 } },
 	{ kind = "ropeBridge", a = { 18,5,0 }, b = { 44,5,0 }, width = 10, n = 8, why = "Sway above the cascade before the banks split." },
 	{ kind = "deck", name = "Fork", box = { 44,74,-12,12 }, top = 5 },
 	{ kind = "banana", at = { 54,7.5,0 } },
-	{ kind = "sign", at = { 60,5,8 }, text = "SKIM LEFT  /  LILIES RIGHT", width = 13 },
 	{ kind = "lily", top = { 63,3,-28 }, r = 8, why = "First slow crossing in the lee of the falls." },
 	{ kind = "lily", top = { 63,3,-51 }, r = 8, why = "Second leaf points at the common exit shelf." },
 	{ kind = "node", name = "Leaf1", box = { 57,69,-35,-21 }, top = 3 },

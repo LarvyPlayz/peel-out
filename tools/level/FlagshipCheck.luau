@@ -17,7 +17,8 @@ return function(id, folder, count, prefix)
 	for attempt = 1, 2 do
 		local result = load("tools/maps/" .. id, fetch, C)
 		local map = world.Maps[id]
-		assert(map:GetAttribute("FinishLast") and C.CourseMaps[id] and map.Portal_Lobby2.CanTouch)
+		local expectFinishLast = id ~= "VinewildCanopy"
+		assert(map:GetAttribute("FinishLast") == expectFinishLast and C.CourseMaps[id] and map.Portal_Lobby2.CanTouch)
 		for i = 1, count do
 			assert(map.GoldenBananas["G_" .. prefix .. i])
 		end

@@ -33,7 +33,6 @@ return {
 		{ kind = "deck", name = "Crown", box = { -103,-66,-4,36 }, top = 79 },
 		{ kind = "banana", at = { -86,81.5,16 } },
 		{ kind = "finish", center = { -86,82,16 }, size = { 16,7,7 } },
-		{ kind = "sign", at = { -72,79,32 }, facing = { 0,0,-1 }, text = "PEELHAVEN", width = 8 },
 	},
 	hops = {
 		{ from = "FullDraw", to = "Railhead", move = "launch", flat = 92, vy = 38 },

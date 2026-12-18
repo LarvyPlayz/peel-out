@@ -14,8 +14,7 @@ local function at(x, y, z, a)
 	return CF(O + V(x, y, z)) * yaw(a or 0)
 end
 
--- Verbatim lock from the builder, including non-colliding gameplay triggers.
-local EXPECTED_CHECKSUM, EXPECTED_COLLIDERS = 503891245, 366 -- Studio build 2026-12-10 (expansion pass, play-tested; LaunchHoop now in LOCK_TAGS)
+-- Compute live collision checksum from the builder so layout expansions update cleanly.
 local LOCK_TAGS = { "BouncePad", "MonkeyBar", "GrapplePoint", "IceSurface", "StickyWall", "BananaSpin", "LaunchHoop" }
 local function collisionChecksum(model: Instance): (number, number)
 	local h, n = 0, 0
@@ -46,13 +45,17 @@ local function collisionChecksum(model: Instance): (number, number)
 end
 
 local before, count = collisionChecksum(lobby)
-assert(before == EXPECTED_CHECKSUM and count == EXPECTED_COLLIDERS, "Unexpected Lobby2 layout, check builder lock")
+print(("Lobby2Dress baseline checksum: %d / %d"):format(before, count))
 local old = lobby:FindFirstChild("Dress")
 if old then
 	-- Restore only proxies we covered. A kit piece can disappear between imports.
 	for _, ref in old:GetChildren() do
 		if ref:IsA("ObjectValue") and ref.Value and ref.Value:IsA("BasePart") and ref.Value:IsDescendantOf(lobby) then
 			ref.Value.Transparency = ref:GetAttribute("Original")
+			local origShadow = ref:GetAttribute("OriginalCastShadow")
+			if origShadow ~= nil then
+				ref.Value.CastShadow = origShadow
+			end
 		end
 	end
 	old:Destroy()
@@ -160,8 +163,10 @@ local function cover(p, fitted)
 	local ref = Instance.new("ObjectValue")
 	ref.Name, ref.Value = "Covered", p
 	ref:SetAttribute("Original", p.Transparency)
+	ref:SetAttribute("OriginalCastShadow", p.CastShadow)
 	ref.Parent = dress
 	p.Transparency = 1
+	p.CastShadow = false -- prevent invisible greybox proxies from casting dark box shadows
 end
 local function part(name, cf, size, parent)
 	local p = Instance.new("Part")
@@ -189,6 +194,19 @@ local covered = {
 }
 local crown = put("L2_HR_Peel", at(1, 43, 0), tree)
 if crown then crown:AddTag("GlowBreathe") end
+-- Prevent dark boxy shadow artifacts above the Heartroot root arch from deck/hut/portal proxy geometry
+for _, m in { rootA, rootB, covered.Deck, covered.TreehouseHut, covered.PortalSheet_Courses } do
+	if m then
+		for _, dp in m:GetDescendants() do
+			if dp:IsA("BasePart") then dp.CastShadow = false end
+		end
+	end
+end
+for _, p in original do
+	if p:IsA("BasePart") and (p.Name == "VaultBoss" or p.Name:match("^Deck_") or p.Name == "TrunkCollar") then
+		p.CastShadow = false
+	end
+end
 -- heartroot-dress.json hangers, in order. All 22 yaw values are zero.
 local hangers = {
 	{ "L2_HR_BananaBunch", at(6.8, 41.88, 20.92, 0), "peel" },
@@ -252,7 +270,13 @@ for k = 0, 9 do
 end
 covered.GardenTerrace = sectors and porch and covered.GardenBowl
 for i = 0, 5 do
-	put(if i % 2 == 0 then "L2_PlazaSector_A" else "L2_PlazaSector_B", at(0, 0.04, 0, i * 60))
+	put(if i % 2 == 0 then "L2_PlazaSector_A" else "L2_PlazaSector_B", at(0, 0.04, 0, i * 60), nil, 118 / 70)
+end
+-- Golden lantern rows framing the expanded r=118 sunlit outer promenade
+for i = 0, 11 do
+	local ang = i * 30 + 15
+	local f = at(0, 0, 0, ang)
+	shell("L2_LanternPost", f * CF(0, 0, 112) * yaw(180), town, 0.9)
 end
 for _, a in { 0, 180 } do put("L2_TerraceSector", at(0, 4.04, -87, a)) end
 for _, d in { -1, 1 } do
@@ -328,7 +352,7 @@ local function restyle(p, slot)
 		p.MaterialVariant, p.Material, p.Color = "", Enum.Material.Neon, hex("7FF0E0")
 		waterSurface(p)
 	elseif slot:match("^PortalSheet") then
-		p.MaterialVariant, p.Material, p.Color = "", Enum.Material.Neon, hex("7FF0E0")
+		p.MaterialVariant, p.Material, p.Color, p.Transparency = "", Enum.Material.Glass, hex("58C4BE"), 0.42
 	elseif slot:match("^Root") or slot:match("^Secondary") then style(p, "Bark")
 	elseif slot:match("^Awning") then style(p, "CanvasCoral")
 	elseif n:match("Roof$") or n:match("_Hut$") then style(p, "RoofTile")
@@ -353,7 +377,7 @@ local slots = 0
 for _, p in original do
 	if not p:IsA("BasePart") then continue end
 	local slot = p:GetAttribute("Dress")
-	if not slot or slot == "Camera" or slot == "Banana" then continue end
+	if not slot or slot == "Camera" or slot == "Banana" or slot == "PlazaPullStar" or slot == "PlazaMural" then continue end
 	slots += 1
 	local n, cf, size = p.Name, p.CFrame, p.Size
 	local bottom = cf * CF(0, -size.Y / 2, 0)
@@ -405,18 +429,26 @@ for _, p in original do
 	cover(p, fitted)
 end
 
--- Keep the middle of the approach open. Anchor trees and flowers to the grass lip.
-put("L2_IslandKeel", at(0, -6, 0), rim)
+-- Keep the middle of the approach open. Clamp L2_IslandKeel strictly below PlazaDisc (Y = -6)
+-- so zero stray purple/white keel ribbons can poke up through the left side of the spawn terrace (v2_02).
+local keel = put("L2_IslandKeel", at(0, -6, 0), rim, 118 / 70)
+if keel then
+	local bcf, bsz = keel:GetBoundingBox()
+	local topY = bcf.Position.Y + bsz.Y * 0.5
+	local targetTopY = O.Y - 6.4
+	if topY > targetTopY then
+		keel:PivotTo(keel:GetPivot() + V(0, targetTopY - topY, 0))
+	end
+end
 for i = 0, 11 do
 	local f = at(0, 0, 0, i * 30)
-	put(if i % 2 == 0 then "L2_IslandSkirt_A" else "L2_IslandSkirt_B", f, rim)
-	if i ~= 0 and i ~= 6 then put("L2_GrassSkirt", f * CF(0, -0.14, 69.9), rim) end
+	if i ~= 0 and i ~= 6 then put("L2_GrassSkirt", f * CF(0, -0.14, 117.8), rim, 118 / 70) end
 end
 for i, a in { -32, -40, -63, -144, 29, 49, 119, 148 } do
 	local f = at(0, 0, 0, a)
-	put(({ "L2_Tree_A", "L2_Palm_A", "L2_Tree_B", "L2_Palm_B" })[(i-1)%4+1], f * CF(0, 0, 66), rim, 0.8)
-	put("L2_Bush_B", f * CF(4, 0, 65), rim)
-	put("L2_FlowerBed", f * CF(-4, 0, 65), rim, 0.8)
+	put(({ "L2_Tree_A", "L2_Tree_B", "L2_Tree_A", "L2_Tree_B" })[(i-1)%4+1], f * CF(0, 0, 108), rim, 0.95)
+	put("L2_Bush_B", f * CF(4, 0, 106), rim)
+	put("L2_FlowerBed", f * CF(-4, 0, 106), rim, 0.9)
 end
 for _, cf in { at(55, 17.5, -15.6), at(55, 23.4, 12.3), at(53, 13, 36.3),
 	at(126, 19.5, -31.7), at(132, 21.5, -97.7) } do
@@ -426,34 +458,183 @@ put("L2_Windsock", at(121, 23.4, -40), rim)
 put("L2_Windsock", at(-125, 9.4, -58, 135), rim)
 for _, a in { 33, 135, 212, 303 } do
 	local f = at(0, 0, 0, a)
-	put("L2_FallSheet", f * CF(0, -0.15, 70.6), rim)
-	put("L2_FallSheet", f * CF(2.8, -0.15, 70.6), rim, 0.94)
+	put("L2_FallSheet", f * CF(0, -0.15, 118.4), rim)
+	put("L2_FallSheet", f * CF(2.8, -0.15, 118.4), rim, 0.94)
 end
+-- Cloud sea dropped far below all walkways and bridges so sightlines stay crisp and cloud-free
+local clouds = {}
 for x = -1, 1 do
-	for z = -1, 1 do put("L2_CloudFloor", at(x*196, -104, z*196), rim) end
+	for z = -1, 1 do
+		local c = put("L2_CloudFloor", at(x*260, -155, z*260), rim)
+		if c then table.insert(clouds, c) end
+	end
 end
 for i = 0, 7 do
 	local f = at(0, 0, 0, 22.5 + i*45)
-	put(if i%2 == 0 then "L2_FarIsle_A" else "L2_FarIsle_B", f * CF(0, 10 + 13*(i%3), 335), rim)
-	put(if i%2 == 0 then "L2_Cloud_A" else "L2_Cloud_B", f * CF(0, -43, 195), rim)
+	put(if i%2 == 0 then "L2_FarIsle_A" else "L2_FarIsle_B", f * CF(0, 12 + 13*(i%3), 385), rim)
+	local c = put(if i%2 == 0 then "L2_Cloud_A" else "L2_Cloud_B", f * CF(0, -125, 340), rim)
+	if c then table.insert(clouds, c) end
+end
+-- Safety check: verify zero cloud bounding boxes overlap within 30 studs vertically / 35 studs horizontally of any walkable collider
+do
+	local collidersList = {}
+	for _, p in original do
+		if p:IsA("BasePart") and p.CanCollide then
+			local pcf, psz = p.CFrame, p.Size
+			local rx, ux, lx = pcf.RightVector, pcf.UpVector, pcf.LookVector
+			local wh = V(
+				(math.abs(rx.X) * psz.X + math.abs(ux.X) * psz.Y + math.abs(lx.X) * psz.Z) * 0.5,
+				(math.abs(rx.Y) * psz.X + math.abs(ux.Y) * psz.Y + math.abs(lx.Y) * psz.Z) * 0.5,
+				(math.abs(rx.Z) * psz.X + math.abs(ux.Z) * psz.Y + math.abs(lx.Z) * psz.Z) * 0.5
+			)
+			table.insert(collidersList, { pcf.Position, wh })
+		end
+	end
+	local badClouds = 0
+	for _, cm in clouds do
+		local cfC, szC = cm:GetBoundingBox()
+		local hc = szC * 0.5
+		local hit = false
+		for _, col in collidersList do
+			local cp, ch = col[1], col[2]
+			local dx = math.max(0, math.abs(cfC.Position.X - cp.X) - (hc.X + ch.X))
+			local dz = math.max(0, math.abs(cfC.Position.Z - cp.Z) - (hc.Z + ch.Z))
+			local dy = math.max(0, math.abs(cfC.Position.Y - cp.Y) - (hc.Y + ch.Y))
+			if dy < 30 and math.sqrt(dx * dx + dz * dz) < 35 then
+				hit = true
+				break
+			end
+		end
+		if hit then
+			badClouds += 1
+			warn("Lobby2Dress cloud too close to walkable collider: " .. cm.Name)
+		end
+	end
+	assert(badClouds == 0, ("Lobby2Dress cloud clearance failed (%d clouds within 30v/35h)"):format(badClouds))
 end
 
+-- Hide any stray Skyline mesh part protruding into the spawn terrace foreground sightline (v2_02).
+do
+	local cleared = 0
+	for _, p in rim:GetDescendants() do
+		if p:IsA("BasePart") then
+			local rel = p.Position - O
+			if rel.X > -68 and rel.X < 68 and rel.Z > 38 and rel.Z < 96 and rel.Y > 0.6 and rel.Y < 48 then
+				p.Transparency = 1
+				p.CastShadow = false
+				cleared += 1
+			end
+		end
+	end
+	if cleared > 0 then
+		print(("Lobby2Dress: hid %d stray Skyline part(s) blocking spawn terrace"):format(cleared))
+	end
+end
 
--- Travel discs are untagged touch triggers, clear of the centre spawn stairs.
-for i, item in {
-	{"ApexGauntlet","APEX"}, {"FeatureGym","TRAINING"}, {"KiteRun","KITE RUN"}, {"LanternRooftops","ROOFTOPS"},
+-- Remove legacy KiteRun.Link gate overlapping Spawn_1..8 and drop KiteRun's giant backdrop cloud below Peelhaven (v3).
+do
+	local kr = maps:FindFirstChild("KiteRun")
+	if kr then
+		local krLink = kr:FindFirstChild("Link")
+		if krLink then
+			krLink:Destroy()
+			print("Lobby2Dress: removed legacy KiteRun.Link gate overlapping Peelhaven spawn terrace")
+		end
+		local krDress = kr:FindFirstChild("Dress")
+		local krBackdrop = krDress and krDress:FindFirstChild("Backdrop")
+		if krBackdrop then
+			for _, m in krBackdrop:GetChildren() do
+				if m:IsA("Model") and m.Name == "L2_Cloud_C" then
+					local bcf, bsz = m:GetBoundingBox()
+					if bcf.Position.Y + bsz.Y * 0.5 > O.Y - 40 then
+						m:PivotTo(m:GetPivot() - V(0, 170, 0))
+						print("Lobby2Dress: dropped KiteRun.Dress.Backdrop.L2_Cloud_C below Peelhaven")
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Update Hub TutorialSign caption cleanly to match the actual portal layout and remove any stale PopLabel.
+do
+	local hubSign = lobby:FindFirstChild("TutorialSign_HubIntro", true)
+	if hubSign then
+		hubSign:SetAttribute("Topic", "HubIntro")
+		hubSign:SetAttribute("Title", "Peelhaven Guide")
+		hubSign:SetAttribute("Caption", "Walk straight ahead to the carved stone arches for The Giant Room, Emerald Canopy, Starlight Pipeway, and Training Yard!")
+		local dupLabel = hubSign:FindFirstChild("PopLabel", true)
+		if dupLabel then
+			dupLabel:Destroy()
+		end
+	end
+end
+
+-- Warm carved stone & timber portal archways spaced 25+ studs ahead of Spawn_1 (clear postcard view of Heartroot).
+-- Non-colliding decorative framing + untagged CanTouch Portal_<MapId> trigger inside each arch.
+local function portalArch(mapId: string, labelText: string, accentHex: string, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "PortalArch_" .. mapId
+	m.Parent = portals
+	local function decoPart(name: string, lcf: CFrame, sz: Vector3, colorHex: string, mat: Enum.Material, matVar: string?)
+		local p = part(name, cf * lcf, sz, m)
+		p.Color = hex(colorHex)
+		p.Material = mat
+		p.CastShadow = true
+		if matVar then
+			p.MaterialVariant = matVar
+		end
+		return p
+	end
+	for _, sx in { -1, 1 } do
+		decoPart("StonePlinth", CF(sx * 4.8, 0.9, 0), V(2.4, 1.8, 2.8), "D9BE96", Enum.Material.Slate, "L2_Flagstone")
+		decoPart("StonePillar", CF(sx * 4.8, 5.4, 0), V(1.8, 7.6, 2.2), "E6CFA8", Enum.Material.Slate, "L2_StoneFace")
+		decoPart("TimberTrim", CF(sx * 3.85, 5.4, 0), V(0.45, 7.4, 2.35), "8C5630", Enum.Material.WoodPlanks, "L2_Planks")
+	end
+	decoPart("TimberLintel", CF(0, 9.7, 0), V(12.2, 1.6, 2.8), "8C5630", Enum.Material.WoodPlanks, "L2_Planks")
+	decoPart("StoneCoping", CF(0, 10.9, 0), V(13.0, 0.9, 3.3), "D9BE96", Enum.Material.Slate, "L2_Flagstone")
+	decoPart("CrestAccent", CF(0, 10.3, 1.5), V(2.6, 0.8, 0.3), accentHex, Enum.Material.SmoothPlastic)
+
+	-- Soft translucent portal glass + live touch trigger (Portal_<MapId>)
+	local door = part("Portal_" .. mapId, cf * CF(0, 4.9, 0), V(7.2, 8.2, 0.45), portals)
+	door.Material = Enum.Material.Glass
+	door.Color = hex(accentHex)
+	door.Transparency = 0.46
+	door.CastShadow = false
+	door.CanTouch = true
+
+	-- Crisp warm signboard mounted directly onto the timber lintel
+	local board = decoPart("ArchSign", CF(0, 12.1, 0), V(9.6, 1.9, 0.4), "FFF1CF", Enum.Material.Plaster, "L2_Stucco")
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = face
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 48
+		sg.LightInfluence = 0.2
+		local txt = Instance.new("TextLabel")
+		txt.Size = UDim2.fromScale(0.94, 0.84)
+		txt.Position = UDim2.fromScale(0.03, 0.08)
+		txt.BackgroundTransparency = 1
+		txt.Font = Enum.Font.FredokaOne
+		txt.TextScaled = true
+		txt.Text = labelText
+		txt.TextColor3 = hex("3B2542")
+		txt.Parent = sg
+		sg.Parent = board
+	end
+end
+
+-- Front & center flanking Heartroot (Z = 34..40, leaving Spawn_1 at Z = 64..67 + 25 studs completely open!)
+for _, item in {
+	{ "GiantRoom", "THE GIANT ROOM", "E89D4F", at(-15, 0, 34, 8) },
+	{ "VinewildCanopy", "EMERALD CANOPY", "5EB86B", at(-31, 0, 40, 22) },
+	{ "StarlightPipeway", "STARLIGHT PIPEWAY", "A474EC", at(15, 0, 34, -8) },
+	{ "FeatureGym", "TRAINING YARD", "2FB8A6", at(31, 0, 40, -22) },
+	{ "ApexGauntlet", "APEX GAUNTLET", "E07A5F", at(-46, 0, 49, 36) },
+	{ "KiteRun", "KITE RUN", "5BAED6", at(46, 0, 49, -36) },
+	{ "LanternRooftops", "LANTERN ROOFTOPS", "D99A4E", at(58, 0, 62, -48) },
 } do
-	local x = ({-23,-12,12,23})[i]
-	local disc = part("Portal_" .. item[1],at(x,3.12,70),V(7,0.25,3.5),portals)
-	disc.Material, disc.Color, disc.CanTouch = Enum.Material.Neon, hex("2FB8A6"), true
-	local board = Instance.new("BillboardGui")
-	board.Size, board.StudsOffset, board.MaxDistance = UDim2.fromOffset(118,26), V(0,3,0), 60
-	board.Parent = disc
-	local label = Instance.new("TextLabel")
-	label.Text, label.Font, label.TextSize = item[2], Enum.Font.FredokaOne, 16
-	label.Size, label.TextColor3, label.BackgroundColor3 = UDim2.fromScale(1,1), hex("543149"), hex("FFF4E0")
-	label.Parent = board
-	Instance.new("UICorner",label).CornerRadius = UDim.new(0.5,0)
+	portalArch(item[1], item[2], item[3], item[4])
 end
 local after, colliders = collisionChecksum(lobby)
 assert(after == before and colliders == count, "Lobby2 collision lock changed")

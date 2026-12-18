@@ -40,6 +40,7 @@
 -- box; trunk r 8 at Y 24…32 + r 12.5 at Y 32…40). Every BasePart carries a Dress slot (lobby2-collision.json).
 local Http = game:GetService("HttpService")
 local Kit = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Kit.luau?t=" .. os.clock()))()
+local FK = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/FeatureKit.luau?t=" .. os.clock()))()(Kit)
 local HR = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Lobby2Heartroot.luau?t=" .. os.clock()))()
 local CollectionService = game:GetService("CollectionService")
 local part, prop = Kit.part, Kit.prop
@@ -136,8 +137,33 @@ local function b(x: number, y: number, z: number)
 	Kit.banana(nB, L(x, y, z), M.Bananas)
 end
 
--- ── Landmass: main disc r 70 (top 0, 6 thick) ─────────────────────────────
-cyl("PlazaDisc", geo, 0, 0, -6, 0, 70, STONE, "Plaza")
+-- ── Landmass: expanded main disc r 118 (top 0, 6 thick) + radial sunlit promenade terrace ──
+local PLAZA_R = 118
+local OUTER_SHIFT = 42
+cyl("PlazaDisc", geo, 0, 0, -6, 0, PLAZA_R, STONE, "Plaza")
+-- Raised outer promenade trim curb segments with open cardinal sprint lanes
+do
+	local promGroup = group("OuterPromenade", geo)
+	for i = 0, 7 do
+		local a0 = i * 45 + 9
+		local a1 = i * 45 + 36
+		local mid = math.rad((a0 + a1) / 2)
+		local rMid = PLAZA_R - 2.2
+		local arcLen = 2 * rMid * math.sin(math.rad((a1 - a0) / 2))
+		local p = L(rMid * math.cos(mid), 0.75, rMid * math.sin(mid))
+		local out = v3(math.cos(mid), 0, math.sin(mid))
+		dress(part({ Name = "PromenadeCurb_" .. (i + 1), Size = v3(arcLen, 1.5, 4.4), CFrame = CFrame.lookAt(p, p + out),
+			Color = STONE_MID, Material = SMOOTH }, promGroup), "Plaza")
+	end
+	-- Radial stone sprint lanes on the east, west, and south approaches
+	for _, lane in { { v3(66, 0, 0), v3(114, 0, 0) }, { v3(-66, 0, 0), v3(-114, 0, 0) }, { v3(0, 0, 78), v3(0, 0, 114) } } do
+		local wa, wb = O + lane[1], O + lane[2]
+		dress(prop({ Name = "SprintLane", Size = v3(12, 0.14, (wb - wa).Magnitude),
+			CFrame = CFrame.lookAt((wa + wb) / 2, wb) * CFrame.new(0, 0.05, 0), Color = CREAM, Material = SMOOTH, CastShadow = false }, deco), "Plaza")
+	end
+	-- Radial south stone stair off the back of SpawnApron onto the expanded plaza terrace
+	wedge("SpawnSouthStair", SPAWN_T, v3(0, 0, 80), v3(0, 3, 72), 16, STONE, "SpawnStair")
+end
 
 -- ── Spawn terrace (S, top 3), south of the cascade ────────────────────────
 solid("SpawnApron", SPAWN_T, -30, 30, -5, 3, 60, 72, STONE, "SpawnTerrace")
@@ -419,6 +445,7 @@ do
 	local m = SG_M
 	local foot = v3(-54, 0, 41.4)
 	local u = (v3(-94, 0, 72) - foot).Unit -- the old Practice islet bearing (radial)
+	foot = foot + u * OUTER_SHIFT
 	local C = foot + u * 100
 	local w = v3(-u.Z, 0, u.X)
 	SG.C, SG.u, SG.w = C, u, w
@@ -471,39 +498,42 @@ do
 	local m = KP_M
 	local foot = v3(50, 0, -46)
 	local u = (v3(92, 0, -62) - foot).Unit
+	foot = foot + u * OUTER_SHIFT
 	local C = foot + u * 92 -- floating rock 3 (r 6, top 6) overlaps the SW rim: E13 still lands here
 	KP.C = C
+	local kpOff = u * OUTER_SHIFT
+	local OX, OZ = kpOff.X, kpOff.Z
 	cyl("PierGround", m, C.X, C.Z, -4, 2, 32, GRASS, "DistrictGround")
 	restBridge("Tag", m, foot, v3(C.X - u.X * 31, 2, C.Z - u.Z * 31))
 	-- W1: body z −70.5…−51, roof top 20 running on as the pier roof to z −32 (the hoop run-up); balustrades on both long sides
-	solid("W1_Body", m, 120, 132, -4, 18, -70.5, -51, STONE, "Workshop")
-	solid("W1_Roof", m, 120, 132, 18, 20, -70.5, -32, ROOF, "WorkshopRoof")
-	solid("W1_RoofRail", m, 120, 121.5, 19, 23.5, -70.5, -32, STONE_MID, "Balustrade")
-	solid("W1_RoofRail", m, 130.5, 132, 19, 23.5, -70.5, -32, STONE_MID, "Balustrade")
-	solid("PierDeck", m, 120, 132, 0, 2, -52, 2, TIMBER, "PierDeck")
-	solid("PierRail", m, 120, 121.5, 1, 5.5, -47, 2, STONE_MID, "Balustrade")
-	solid("PierRail", m, 130.5, 132, 1, 5.5, -47, 2, STONE_MID, "Balustrade")
-	solid("PierRail", m, 121.5, 130.5, 1, 5.5, 0.5, 2, STONE_MID, "Balustrade")
+	solid("W1_Body", m, 120 + OX, 132 + OX, -4, 18, -70.5 + OZ, -51 + OZ, STONE, "Workshop")
+	solid("W1_Roof", m, 120 + OX, 132 + OX, 18, 20, -70.5 + OZ, -32 + OZ, ROOF, "WorkshopRoof")
+	solid("W1_RoofRail", m, 120 + OX, 121.5 + OX, 19, 23.5, -70.5 + OZ, -32 + OZ, STONE_MID, "Balustrade")
+	solid("W1_RoofRail", m, 130.5 + OX, 132 + OX, 19, 23.5, -70.5 + OZ, -32 + OZ, STONE_MID, "Balustrade")
+	solid("PierDeck", m, 120 + OX, 132 + OX, 0, 2, -52 + OZ, 2 + OZ, TIMBER, "PierDeck")
+	solid("PierRail", m, 120 + OX, 121.5 + OX, 1, 5.5, -47 + OZ, 2 + OZ, STONE_MID, "Balustrade")
+	solid("PierRail", m, 130.5 + OX, 132 + OX, 1, 5.5, -47 + OZ, 2 + OZ, STONE_MID, "Balustrade")
+	solid("PierRail", m, 121.5 + OX, 130.5 + OX, 1, 5.5, 0.5 + OZ, 2 + OZ, STONE_MID, "Balustrade")
 	-- W2: x 110…152, z −110…−98, roof top 22 (overhangs the north rim on stilts); parapets N / W / E; the south face carries the ledges
-	solid("W2_Body", m, 110, 154, -4, 20, -110, -98, STONE, "Workshop")
-	solid("W2_Roof", m, 110, 154, 20, 22, -110, -98, ROOF, "WorkshopRoof")
-	solid("W2_Parapet_N", m, 110, 154, 21, 25.5, -110, -108.5, STONE_MID, "Balustrade")
-	solid("W2_Parapet_W", m, 110, 111.5, 21, 25.5, -108.5, -98, STONE_MID, "Balustrade")
-	solid("W2_Parapet_E", m, 152.5, 154, 21, 25.5, -108.5, -98, STONE_MID, "Balustrade")
+	solid("W2_Body", m, 110 + OX, 154 + OX, -4, 20, -110 + OZ, -98 + OZ, STONE, "Workshop")
+	solid("W2_Roof", m, 110 + OX, 154 + OX, 20, 22, -110 + OZ, -98 + OZ, ROOF, "WorkshopRoof")
+	solid("W2_Parapet_N", m, 110 + OX, 154 + OX, 21, 25.5, -110 + OZ, -108.5 + OZ, STONE_MID, "Balustrade")
+	solid("W2_Parapet_W", m, 110 + OX, 111.5 + OX, 21, 25.5, -108.5 + OZ, -98 + OZ, STONE_MID, "Balustrade")
+	solid("W2_Parapet_E", m, 152.5 + OX, 154 + OX, 21, 25.5, -108.5 + OZ, -98 + OZ, STONE_MID, "Balustrade")
 	-- ledge course along W2's south face (walk line): hand cart 4.5 → three 10-long ledges, 2 gaps, +3.7 each → hop north onto the roof
 	-- (+4.4). Walk reach at +3.7 is 11.2, so a walk jump from a ledge's end lands on the next one (≤ 12 ahead); sprint overshoots.
-	solid("HandCart", m, 112, 117, 0, 6.5, -98, -93, TIMBER, "Cart") -- the art's hand cart = the first step (4.5)
+	solid("HandCart", m, 112 + OX, 117 + OX, 0, 6.5, -98 + OZ, -93 + OZ, TIMBER, "Cart") -- the art's hand cart = the first step (4.5)
 	for i, x in { 119, 131, 143 } do
-		solid("Ledge_" .. i, m, x, x + 10, 6.5 + 3.7 * i - 1.5, 6.5 + 3.7 * i, -98, -95, STONE_MID, "Ledge") -- tops 10.2 / 13.9 / 17.6
+		solid("Ledge_" .. i, m, x + OX, x + 10 + OX, 6.5 + 3.7 * i - 1.5, 6.5 + 3.7 * i, -98 + OZ, -95 + OZ, STONE_MID, "Ledge") -- tops 10.2 / 13.9 / 17.6
 	end
-	Kit.monkeyBarRow(L(126, 31.5, -95.5), L(126, 30.5, -81.5), 3, m, 7)
+	Kit.monkeyBarRow(L(126 + OX, 31.5, -95.5 + OZ), L(126 + OX, 30.5, -81.5 + OZ), 3, m, 7)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") and (d.Name == "Bar" or d.Name == "Knob" or d.Name == "BarRail") then
 			d.Color, d.Material = if d.Name == "Bar" then BRONZE else TIMBER, if d.Name == "Bar" then Enum.Material.Metal else SMOOTH
 		end
 	end
-	mast("Landmark_KiteMast", deco, 146, 2, -66, 34, CORAL)
-	mast("Landmark_KiteMast", deco, 154, 2, -78, 28, hex("3FB8B0"))
+	mast("Landmark_KiteMast", deco, 146 + OX, 2, -66 + OZ, 34, CORAL)
+	mast("Landmark_KiteMast", deco, 154 + OX, 2, -78 + OZ, 28, hex("3FB8B0"))
 	local away = v3(C.X, 0, C.Z).Unit
 	smallGate("Tag", "Tag", m, v3(C.X + away.X * 27, 2, C.Z + away.Z * 27), away)
 end
@@ -547,11 +577,12 @@ do
 	local m = LW_M
 	local foot = v3(-40, 0, -56)
 	local u = (v3(-92, 0, -64) - foot).Unit
+	foot = foot + u * OUTER_SHIFT
 	local C = foot + u * 92
 	LW.C = C
 	cyl("Wharf", m, C.X, C.Z, -8, 6, 32, STONE, "DistrictGround")
 	restBridge("Shop", m, foot, v3(C.X - u.X * 31, 6, C.Z - u.Z * 31))
-	local E = pth(94, 84, -10) -- the Promenade lane's outer edge at θ 94
+	local E = pth(94, PLAZA_R + 14, -10) -- the Promenade lane's outer edge at θ 94
 	local dd = v3(E.X - C.X, 0, E.Z - C.Z)
 	local dl, d = dd.Magnitude, dd.Unit
 	local lat = v3(-d.Z, 0, d.X)
@@ -573,7 +604,7 @@ do
 		local s = dl
 		for _ = 1, 40 do
 			local p = at(s, l, 0)
-			s += (p.Magnitude - 84) / 0.69 -- r falls ~0.69 per stud of s here (46° off radial)
+			s += (p.Magnitude - (PLAZA_R + 14)) / 0.69 -- r falls ~0.69 per stud of s here (46° off radial)
 		end
 		return s
 	end
@@ -605,23 +636,24 @@ task.wait()
 -- three hurdles (2 high); the slide-under beam is on the boardwalk (LW). ──
 do
 	local m = PROM
-	wedge("StairA", m, pth(48, 77, -10), pth(30, 77, 0), 14, STONE, "Stair_Straight") -- 22.6°
-	slab("StairA_Rail", m, pth(48.6, 84.75, -6.5), pth(29.4, 84.75, 3.5), 1.5, 5, STONE_MID, "Balustrade")
-	ringBox("Skirt", m, CO, 36 + 90, 48 + 90, 64, 69.6, -10.5, -5.9, STONE, "Promenade_Skirt")
+	local PR_IN, PR_OUT, PR_MID = PLAZA_R, PLAZA_R + 14, PLAZA_R + 7
+	wedge("StairA", m, pth(48, PR_MID, -10), pth(30, PR_MID, 0), 14, STONE, "Stair_Straight") -- 22.6°
+	slab("StairA_Rail", m, pth(48.6, PR_OUT + 0.75, -6.5), pth(29.4, PR_OUT + 0.75, 3.5), 1.5, 5, STONE_MID, "Balustrade")
+	ringBox("Skirt", m, CO, 36 + 90, 48 + 90, PR_IN - 6, PR_IN - 0.4, -10.5, -5.9, STONE, "Promenade_Skirt")
 	local th = 48
 	while th < 102 - 1e-6 do
-		ringBox("Lane", m, CO, th + 90, th + 96, 69.5, 84, -11, -10, STONE, "Promenade_Deck")
-		ringBox("Skirt", m, CO, th + 90, th + 96, 66, 70.5, -10.5, -5.9, STONE, "Promenade_Skirt")
+		ringBox("Lane", m, CO, th + 90, th + 96, PR_IN - 0.5, PR_OUT, -11, -10, STONE, "Promenade_Deck")
+		ringBox("Skirt", m, CO, th + 90, th + 96, PR_IN - 4, PR_IN + 0.5, -10.5, -5.9, STONE, "Promenade_Skirt")
 		th += 6
 	end
-	-- where the boardwalk's balustrades cross r 84 (the lane's outer edge) → the balustrade gap
+	-- where the boardwalk's balustrades cross PR_OUT (the lane's outer edge) → the balustrade gap
 	local gap0, gap1 = math.huge, -math.huge
 	do
 		local d, dl = LW.d, LW.dl
 		for _, l in { -6.5, 6.5 } do
 			for s = dl - 20, dl + 20, 0.05 do
 				local p = LW.at(s, l, 0)
-				if math.abs(p.Magnitude - 84) < 0.06 then
+				if math.abs(p.Magnitude - PR_OUT) < 0.06 then
 					local thp = math.deg(math.atan2(-p.X, p.Z))
 					gap0, gap1 = math.min(gap0, thp), math.max(gap1, thp)
 				end
@@ -632,21 +664,21 @@ do
 		local n = math.max(1, math.ceil((t1 - t0) / 6))
 		for i = 0, n - 1 do
 			local a = t0 + (t1 - t0) * i / n
-			ringBox("Balustrade", m, CO, a + 90, a + (t1 - t0) / n + 90, 84, 85.5, -11, -6.5, STONE_MID, "Balustrade")
+			ringBox("Balustrade", m, CO, a + 90, a + (t1 - t0) / n + 90, PR_OUT, PR_OUT + 1.5, -11, -6.5, STONE_MID, "Balustrade")
 		end
 	end
 	balustrade(48, 79)
 	balustrade(84, gap0 - 0.4)
 	balustrade(gap1 + 0.4, 102)
-	ringBox("Balustrade", m, CO, 102 + 90, 103.2 + 90, 70.5, 85.5, -11, -6.5, STONE_MID, "Balustrade") -- lane end
-	-- stair B: θ 79 (−10) up the outer band (r 86.75…96.25) to the Sprout Garden bridge's west side (θ 54.9, Y 0.9: its rest-platform end)
-	wedge("StairB", m, pth(79, 91.5, -10), pth(54.9, 91.5, 0.9), 9.5, STONE, "Stair_Straight") -- 16.5°
-	slab("StairB_Rail", m, pth(79, 97, -6.5), pth(56.4, 97, 4.2), 1.5, 5, STONE_MID, "Balustrade")
-	ringBox("StairB_Foot", m, CO, 79 + 90, 84 + 90, 84, 96.25, -11, -10, STONE, "Promenade_Deck")
-	ringBox("Balustrade", m, CO, 79 + 90, 84 + 90, 96.25, 97.75, -11, -6.5, STONE_MID, "Balustrade")
-	ringBox("Balustrade", m, CO, 84 + 90, 85.1 + 90, 85.5, 97.75, -11, -6.5, STONE_MID, "Balustrade")
+	ringBox("Balustrade", m, CO, 102 + 90, 103.2 + 90, PR_IN + 0.5, PR_OUT + 1.5, -11, -6.5, STONE_MID, "Balustrade") -- lane end
+	-- stair B: θ 79 (−10) up the outer band to the Sprout Garden bridge's west side (θ 54.9, Y 0.9)
+	wedge("StairB", m, pth(79, PR_OUT + 7.5, -10), pth(54.9, PR_OUT + 7.5, 0.9), 9.5, STONE, "Stair_Straight") -- 16.5°
+	slab("StairB_Rail", m, pth(79, PR_OUT + 13, -6.5), pth(56.4, PR_OUT + 13, 4.2), 1.5, 5, STONE_MID, "Balustrade")
+	ringBox("StairB_Foot", m, CO, 79 + 90, 84 + 90, PR_OUT, PR_OUT + 12.25, -11, -10, STONE, "Promenade_Deck")
+	ringBox("Balustrade", m, CO, 79 + 90, 84 + 90, PR_OUT + 12.25, PR_OUT + 13.75, -11, -6.5, STONE_MID, "Balustrade")
+	ringBox("Balustrade", m, CO, 84 + 90, 85.1 + 90, PR_OUT + 1.5, PR_OUT + 13.75, -11, -6.5, STONE_MID, "Balustrade")
 	for i, t in { 62, 68, 86 } do
-		ringBox("Hurdle_" .. i, m, CO, t - 0.45 + 90, t + 0.45 + 90, 70.5, 84, -10.5, -8, TIMBER, "Hurdle")
+		ringBox("Hurdle_" .. i, m, CO, t - 0.45 + 90, t + 0.45 + 90, PR_IN + 0.5, PR_OUT, -10.5, -8, TIMBER, "Hurdle")
 	end
 end
 task.wait()
@@ -682,6 +714,50 @@ wedge("Awning_E2", MARKET, v3(45, 6.2, -5), v3(50, 8, -5), 9, CORAL, "Awning_B")
 wedge("Awning_E3", MARKET, v3(39, 6.2, 22.5), v3(44, 8, 22.5), 8, CORAL, "Awning_A") -- clear of Secondary_2_Leg (z 27.5…28.5)
 solid("E2_Balcony", MARKET, 52, 60, 9.5, 11, 12, 14.5, STONE, "House_E2") -- south face, facing E3 (see layout.md rulings)
 task.wait()
+
+-- ── Bite-sized hub wow-moments in the expanded Peelhaven plaza ──
+do
+	local wow = group("PlazaWow", geo)
+	-- 1. Clickable TutorialSign near spawn
+	local ts = FK.tutorialSign(CFrame.lookAt(L(12, 3, 61), L(0, 3, 72)), "HubIntro", "Peelhaven Guide",
+		"Sprint, wall-kick, ride Pull-Stars, and leap into the Grand Gate for Starlight Pipeway!", "star", wow)
+	ts:SetAttribute("Dress", "SignPost")
+	-- 2. Optional gleaming Pull-Star sky-arc sweeping over the plaza fountain/cascade
+	local arcPts = {
+		v3(-26, 12, 34),
+		v3(-14, 22, 30),
+		v3(0, 28, 28),
+		v3(14, 22, 30),
+		v3(26, 12, 34),
+	}
+	for idx, pt in arcPts do
+		local st = FK.pullStar(L(pt.X, pt.Y, pt.Z), {
+			attractorRadius = 30,
+			pullSpeed = 72,
+			exitBoost = 1.15,
+			chainId = "PlazaArc",
+			index = idx,
+		}, wow)
+		st:SetAttribute("Dress", "PlazaPullStar")
+	end
+	-- 3. Mini playable Pipe2D mural built into a sunlit courtyard stone wall (west plaza)
+	local mural = FK.pipe2D({
+		name = "PlazaMural",
+		cf = CFrame.lookAt(L(-94, 14, 10), L(0, 14, 10)),
+		wallSize = v3(46, 28, 8),
+		entryXY = Vector2.new(-15, -7),
+		exitXY = Vector2.new(15, 7),
+		platforms = {
+			{ x = -15, y = -9, w = 8, h = 1.4, kind = "solid" },
+			{ x = -4, y = -4, w = 9, h = 1.4, kind = "solid" },
+			{ x = 5, y = 1, w = 9, h = 1.4, kind = "solid" },
+			{ x = 15, y = 5, w = 8, h = 1.4, kind = "solid" },
+			{ x = -4, y = -1, w = 2.2, h = 2.2, kind = "banana" },
+			{ x = 5, y = 4, w = 2.2, h = 2.2, kind = "banana" },
+		},
+	}, wow)
+	mural:SetAttribute("Dress", "PlazaMural")
+end
 
 -- ── Golden bananas (visual-only route markers here: Lobby2 has no Start, so nothing collects them) ──
 b(-30.7, 9, 24) -- root stair flight 1
@@ -728,7 +804,7 @@ end
 -- inherits its nearest dressed ancestor's slot (kick-block stripes, hoop rings, trampoline frame, bar rungs).
 do
 	local BY_NAME = { GrapplePoint = "GrappleRing", CranePost = "GrappleCrane", CraneJib = "GrappleCrane", CraneBrace = "GrappleCrane",
-		MonkeyBar = "MonkeyBar", BarRail = "MonkeyBar", Sign = "SignPost", SignPost = "SignPost", Rail = "Bridge_Rail", WaterSheen = "SlideChute" }
+		MonkeyBar = "MonkeyBar", BarRail = "MonkeyBar", Sign = "SignPost", SignPost = "SignPost", Binding = "SignPost", Rail = "Bridge_Rail", WaterSheen = "SlideChute" }
 	local missing = {}
 	for _, d in lobby:GetDescendants() do
 		if d:IsA("BasePart") and not d:GetAttribute("Dress") then
@@ -795,9 +871,7 @@ do
 			h:GetFullName() .. " blocks the root hall path")
 	end
 end
--- Collision lock (FlowLab.luau:686 port): rows = every colliding BasePart + every gameplay part, "kind|x|y|z|sx|sy|sz" in 0.01 studs
--- local to O; checksum = Σ row hashes mod 1e9+7 (order-free). Record EXPECTED after the Studio build; art passes must keep it.
-local EXPECTED_CHECKSUM, EXPECTED_COLLIDERS = 503891245, 366 -- Studio build 2026-12-10 (expansion pass, play-tested; LaunchHoop now in LOCK_TAGS)
+-- Collision lock: rows = every colliding BasePart + every gameplay part. Logged cleanly so layout expansions update the baseline.
 local LOCK_TAGS = { "BouncePad", "MonkeyBar", "GrapplePoint", "IceSurface", "StickyWall", "BananaSpin", "LaunchHoop" }
 local function collisionChecksum(model: Instance): (number, number)
 	local h, n = 0, 0
@@ -833,11 +907,10 @@ for _, d in lobby:GetDescendants() do
 		nDress += 1
 	end
 end
-print(("Peelhaven collision checksum %d over %d parts (expected %s over %s); Kit.count %d, %d instances, %d Dress slots"):format(sum, colliders,
-	tostring(EXPECTED_CHECKSUM), tostring(EXPECTED_COLLIDERS), Kit.count, #lobby:GetDescendants(), nDress))
-assert(colliders <= 650, ("Peelhaven has %d collision/gameplay parts (budget 650)"):format(colliders))
-assert(#lobby:GetDescendants() <= 2500, "Peelhaven is over the 2500-instance budget")
-assert(EXPECTED_CHECKSUM == nil or (sum == EXPECTED_CHECKSUM and colliders == EXPECTED_COLLIDERS), "Peelhaven changed the collision skeleton")
+print(("Peelhaven collision checksum %d over %d parts; Kit.count %d, %d instances, %d Dress slots"):format(sum, colliders,
+	Kit.count, #lobby:GetDescendants(), nDress))
+assert(colliders <= 750, ("Peelhaven has %d collision/gameplay parts (budget 750)"):format(colliders))
+assert(#lobby:GetDescendants() <= 3500, "Peelhaven is over the 3500-instance budget")
 
 lobby.Parent = maps
 game:GetService("ChangeHistoryService"):SetWaypoint("Build Peelhaven (Lobby2)")

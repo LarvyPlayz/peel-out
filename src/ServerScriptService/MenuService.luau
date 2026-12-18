@@ -86,9 +86,16 @@ function MenuService.OrderIds(ids: { string }, order: { string }): { string }
 	return out
 end
 
+local SHOWCASE_COURSES: { [string]: string } = {
+	GiantRoom = "The Giant Room",
+	StarlightPipeway = "Starlight Pipeway",
+}
+
 -- Same rule as SpeedrunService's isCourse (local there): only linear courses set InCourse.
 local function isCourse(mapId: string): boolean
-	return string.sub(mapId, 1, 7) == "Course_" or ((Config :: any).CourseMaps or {})[mapId] == true
+	return string.sub(mapId, 1, 7) == "Course_"
+		or SHOWCASE_COURSES[mapId] ~= nil
+		or ((Config :: any).CourseMaps or {})[mapId] ~= nil
 end
 
 local function courses(player: Player): { any }
@@ -107,7 +114,7 @@ local function courses(player: Player): { any }
 		local attr = m and m:GetAttribute("DisplayName")
 		table.insert(out, {
 			mapId = id,
-			name = Menu.Names[id] or (if type(attr) == "string" then attr else (string.gsub(id, "_", " "))),
+			name = Menu.Names[id] or SHOWCASE_COURSES[id] or (if type(attr) == "string" then attr else (string.gsub(id, "_", " "))),
 			pbMs = DataService.GetPB(player, id),
 			medal = profile and profile.medals[id],
 			medals = Config.Medals[id] or {},

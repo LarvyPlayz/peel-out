@@ -4,7 +4,6 @@
 local entries = {
 	{ kind = "node", name = "BellTree", box = { -10,26,14,64 }, top = 21 },
 	{ kind = "deck", name = "PickerLog", box = { 26,64,42,54 }, top = 21, plank = true },
-	{ kind = "sign", at = { 27,21,55 }, facing = { -1,0,0 }, text = "JUMP AT THE STRIPE", width = 11 },
 	{ kind = "node", name = "Stripe", box = { 31,32,46,50 }, top = 21 },
 	{ kind = "brambleHopper", a = { 51,23,44 }, b = { 51,23,52 }, speed = 10, offset = 0, why = "Time a running stomp on the pickers' log to clear the high shelf." },
 	{ kind = "node", name = "Shell", box = { 49,53,46,50 }, top = 24 },

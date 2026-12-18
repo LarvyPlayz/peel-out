@@ -121,14 +121,14 @@ local function placeHeader()
 end
 placeHeader()
 game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(placeHeader)
-header.Size = UDim2.fromScale(0.36, 0.075)
-header.BackgroundColor3, header.BackgroundTransparency = Color3.fromHex("392542"), 0.14
+header.Size = UDim2.fromScale(0.36, 0.074)
+header.BackgroundColor3, header.BackgroundTransparency = Color3.fromHex("1E2028"), 0.28
 header.BorderSizePixel, header.Visible, header.Parent = 0, false, gui
-Instance.new("UICorner", header).CornerRadius = UDim.new(0.28, 0)
+Instance.new("UICorner", header).CornerRadius = UDim.new(0.36, 0)
 local rim = Instance.new("UIStroke")
-rim.Color, rim.Thickness, rim.Transparency, rim.Parent = Color3.fromHex("FFE8CB"), 1.5, 0.32, header
+rim.Color, rim.Thickness, rim.Transparency, rim.Parent = Color3.new(1, 1, 1), 1.5, 0.56, header
 local sheen = Instance.new("UIGradient")
-sheen.Rotation, sheen.Transparency, sheen.Parent = 90, NumberSequence.new(0.22, 0), header
+sheen.Rotation, sheen.Color, sheen.Parent = 90, ColorSequence.new(Color3.fromHex("464B58"), Color3.fromHex("16181F")), header
 local timerLabel = label("Timer", UDim2.fromScale(0.35, 0.36), UDim2.fromScale(0.56, 0.54), WHITE)
 local splitLabel = label("Split", UDim2.fromScale(0.35, 0.775), UDim2.fromScale(0.56, 0.29), GREEN)
 local bananaLabel = label("Bananas", UDim2.fromScale(0.803, 0.37), UDim2.fromScale(0.31, 0.4), YELLOW)
@@ -138,6 +138,48 @@ for _, item in { timerLabel, splitLabel, bananaLabel, tryLabel } do
 	local stroke = item:FindFirstChildOfClass("UIStroke")
 	if stroke then stroke.Thickness = 1 end
 end
+-- Live Pace Delta Pill tucked cleanly under the top-center timer (backing Frame owns UIGradient).
+local MINT_PACE = Color3.fromHex("5EF2A8")
+local CORAL_PACE = Color3.fromHex("FF7A70")
+local OBSIDIAN = Color3.fromHex("1B1E28")
+local CREAM_TXT = Color3.fromHex("FFF7E6")
+local GOLD_TXT = Color3.fromHex("FFD43F")
+local pacePill = Instance.new("Frame")
+pacePill.Name = "PacePill"
+pacePill.AnchorPoint = Vector2.new(0.5, 0)
+pacePill.Position = UDim2.new(0.5, 0, 1, 6)
+pacePill.Size = UDim2.fromOffset(0, 26)
+pacePill.AutomaticSize = Enum.AutomaticSize.X
+pacePill.BackgroundColor3 = OBSIDIAN
+pacePill.BackgroundTransparency = 0.22
+pacePill.BorderSizePixel = 0
+pacePill.Visible = false
+pacePill.ZIndex = 4
+Instance.new("UICorner", pacePill).CornerRadius = UDim.new(1, 0)
+do
+	local st = Instance.new("UIStroke")
+	st.Color, st.Thickness, st.Transparency = WHITE, 1.2, 0.62
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = pacePill
+	local g = Instance.new("UIGradient")
+	g.Rotation, g.Color = 90, ColorSequence.new(Color3.fromHex("3A3F50"), Color3.fromHex("14161E"))
+	g.Parent = pacePill
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	p.Parent = pacePill
+end
+local paceLabel = Instance.new("TextLabel")
+paceLabel.Name = "Pace"
+paceLabel.Size = UDim2.fromScale(0, 1)
+paceLabel.AutomaticSize = Enum.AutomaticSize.X
+paceLabel.BackgroundTransparency = 1
+paceLabel.Font = FONT
+paceLabel.TextSize = 14
+paceLabel.TextColor3 = MINT_PACE
+paceLabel.Text = ""
+paceLabel.ZIndex = 5
+paceLabel.Parent = pacePill
+pacePill.Parent = header
 timerLabel:GetPropertyChangedSignal("Text"):Connect(function()
 	header.Visible = timerLabel.Text ~= ""
 	roundLabel.Visible = not header.Visible
@@ -608,6 +650,8 @@ local function clearRun()
 	table.clear(flying)
 	Ghost.stop()
 	timerLabel.Text, bananaLabel.Text, splitLabel.Text, tryLabel.Text = "", "", "", ""
+	pacePill.Visible = false
+	paceLabel.Text = ""
 	timerLabel.TextColor3 = WHITE
 end
 
@@ -643,13 +687,18 @@ local function showSplit(r: RunState, n: number)
 	r.delta = delta
 	splitToken += 1
 	local my = splitToken
+	local paceCol = if gold then GOLD_TXT elseif delta <= 0 then MINT_PACE else CORAL_PACE
 	showLabel(splitLabel)
-	splitLabel.Text = if gold then fmtDelta(delta) .. "  NEW BEST!" else fmtDelta(delta)
-	splitLabel.TextColor3 = if gold then GOLD elseif delta <= 0 then GREEN else RED
+	splitLabel.Text = if gold then fmtDelta(delta) .. "  BEST!" else fmtDelta(delta)
+	splitLabel.TextColor3 = paceCol
 	pop(splitLabel, 1.1)
+	paceLabel.Text = if gold then fmtDelta(delta) .. "  NEW BEST SPLIT" else fmtDelta(delta) .. " vs PB"
+	paceLabel.TextColor3 = paceCol
+	pacePill.Visible = true
+	pop(pacePill, 1.08)
 	Sfx.cue(if gold then "splitGold" elseif delta <= 0 then "splitAhead" else "splitBehind")
-	timerLabel.TextColor3 = WHITE:Lerp(if delta <= 0 then GREEN else RED, 0.45)
-	task.delay(1.2, function()
+	timerLabel.TextColor3 = WHITE:Lerp(if delta <= 0 then MINT_PACE else CORAL_PACE, 0.45)
+	task.delay(1.8, function()
 		if splitToken == my then
 			fadeOut(splitLabel, 0.25)
 		end
@@ -702,14 +751,200 @@ local function updateFlying(pos: Vector3)
 end
 
 local MEDAL_EMOJI: { [string]: string } = { Rainbow = "🌈", Gold = "🥇", Silver = "🥈", Bronze = "🥉" }
+local MEDAL_COLORS: { [string]: Color3 } = {
+	Rainbow = Color3.fromHex("84FFF1"),
+	Gold = Color3.fromHex("FFD43F"),
+	Silver = Color3.fromHex("D8E4F0"),
+	Bronze = Color3.fromHex("EBA068"),
+}
 
--- <= 2.5 s, R skips it: time slam -> delta vs PB -> medal stamp + gap to next -> bananas count up -> [R] Retry
+-- Persistent, non-blocking VHOLUME Finish Dock (bottom-center warm obsidian glass card).
+local finishDock = Instance.new("Frame")
+finishDock.Name = "FinishDock"
+finishDock.AnchorPoint = Vector2.new(0.5, 1)
+finishDock.Position = UDim2.new(0.5, 0, 1, -24)
+finishDock.Size = UDim2.fromOffset(520, 152)
+finishDock.BackgroundColor3 = OBSIDIAN
+finishDock.BackgroundTransparency = 0.16
+finishDock.BorderSizePixel = 0
+finishDock.Visible = false
+finishDock.ZIndex = 12
+Instance.new("UICorner", finishDock).CornerRadius = UDim.new(0, 20)
+do
+	local st = Instance.new("UIStroke")
+	st.Color, st.Thickness, st.Transparency = WHITE, 1.5, 0.52
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = finishDock
+	local g = Instance.new("UIGradient")
+	g.Rotation, g.Color = 90, ColorSequence.new(Color3.fromHex("323747"), Color3.fromHex("14161F"))
+	g.Parent = finishDock
+end
+finishDock.Parent = gui
+local dockScale = Instance.new("UIScale")
+dockScale.Parent = finishDock
+
+local function dockText(name: string, pos: UDim2, size: UDim2, fontSize: number, color: Color3, xAlign: Enum.TextXAlignment?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.Position = pos
+	l.Size = size
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextSize = fontSize
+	l.TextColor3 = color
+	l.TextXAlignment = xAlign or Enum.TextXAlignment.Left
+	l.Text = ""
+	l.ZIndex = 13
+	l.Parent = finishDock
+	return l
+end
+
+local dockTime = dockText("Time", UDim2.fromOffset(22, 12), UDim2.fromOffset(250, 44), 38, CREAM_TXT)
+local dockDelta = dockText("Delta", UDim2.fromOffset(24, 56), UDim2.fromOffset(260, 22), 15, MINT_PACE)
+local dockReward = dockText("Reward", UDim2.fromOffset(24, 78), UDim2.fromOffset(300, 18), 13, Color3.fromHex("B8C0D4"))
+
+local dockMedalBadge = Instance.new("Frame")
+dockMedalBadge.Name = "MedalStamp"
+dockMedalBadge.AnchorPoint = Vector2.new(1, 0)
+dockMedalBadge.Position = UDim2.new(1, -22, 0, 18)
+dockMedalBadge.Size = UDim2.fromOffset(0, 32)
+dockMedalBadge.AutomaticSize = Enum.AutomaticSize.X
+dockMedalBadge.BackgroundColor3 = GOLD_TXT
+dockMedalBadge.BackgroundTransparency = 0.14
+dockMedalBadge.BorderSizePixel = 0
+dockMedalBadge.Visible = false
+dockMedalBadge.ZIndex = 13
+Instance.new("UICorner", dockMedalBadge).CornerRadius = UDim.new(1, 0)
+do
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	p.Parent = dockMedalBadge
+end
+local dockMedalText = Instance.new("TextLabel")
+dockMedalText.Size = UDim2.fromScale(0, 1)
+dockMedalText.AutomaticSize = Enum.AutomaticSize.X
+dockMedalText.BackgroundTransparency = 1
+dockMedalText.Font = FONT
+dockMedalText.TextSize = 15
+dockMedalText.TextColor3 = Color3.fromHex("161822")
+dockMedalText.ZIndex = 14
+dockMedalText.Parent = dockMedalBadge
+dockMedalBadge.Parent = finishDock
+local dockNextMedal = dockText("NextMedal", UDim2.new(1, -22, 0, 56), UDim2.fromOffset(210, 20), 13, CREAM_TXT, Enum.TextXAlignment.Right)
+dockNextMedal.AnchorPoint = Vector2.new(1, 0)
+
+local dockBtnRow = Instance.new("Frame")
+dockBtnRow.Position = UDim2.fromOffset(20, 102)
+dockBtnRow.Size = UDim2.new(1, -40, 0, 38)
+dockBtnRow.BackgroundTransparency = 1
+dockBtnRow.ZIndex = 13
+dockBtnRow.Parent = finishDock
+do
+	local ll = Instance.new("UIListLayout")
+	ll.FillDirection = Enum.FillDirection.Horizontal
+	ll.Padding = UDim.new(0, 10)
+	ll.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	ll.VerticalAlignment = Enum.VerticalAlignment.Center
+	ll.Parent = dockBtnRow
+end
+
+local function makeDockButton(name: string, textStr: string, bg: Color3, fg: Color3, onClick: () -> ()): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = UDim2.fromOffset(152, 36)
+	b.BackgroundColor3 = bg
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = false
+	b.Font = FONT
+	b.TextSize = 14
+	b.TextColor3 = fg
+	b.Text = textStr
+	b.ZIndex = 14
+	Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+	local sc = Instance.new("UIScale")
+	sc.Parent = b
+	b.MouseEnter:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14), { Scale = 1 }):Play()
+	end)
+	b.Activated:Connect(function()
+		Sfx.cue("click")
+		onClick()
+	end)
+	b.Parent = dockBtnRow
+	return b
+end
+
+local finishOpen = false
+local finishMapId: string? = nil
+local finishSpaceArmed = false
+local finishToken = 0
+
+local function hideFinishDock()
+	finishToken += 1
+	finishOpen = false
+	finishSpaceArmed = false
+	finishDock.Visible = false
+end
+
+local function nextFlagshipId(currentId: string?): string
+	local wm = (Config :: any).WorldMap
+	local list = wm and wm.Flagships
+	if type(list) == "table" and #list > 0 then
+		for i, entry in list do
+			if entry.id == currentId then
+				local nxt = list[(i % #list) + 1]
+				return nxt.id
+			end
+		end
+		return list[1].id
+	end
+	return "Lobby2"
+end
+
+local function retryFromDock()
+	local mapId = finishMapId
+	hideFinishDock()
+	if mapId then
+		player:SetAttribute("RunMap", mapId)
+	end
+	Juice.ResetRequested:Fire()
+end
+
+local function nextFromDock()
+	local target = nextFlagshipId(finishMapId)
+	hideFinishDock()
+	local go = remote("GoToCourse")
+	if go then
+		go:FireServer(target)
+	end
+end
+
+local function worldsFromDock()
+	hideFinishDock()
+	local startScript = script.Parent:FindFirstChild("StartMenu")
+	local cmd = startScript and startScript:FindFirstChild("WorldMapCommand")
+	if cmd and cmd:IsA("BindableEvent") then
+		cmd:Fire("open")
+	end
+end
+
+makeDockButton("Retry", "[R] RETRY", Color3.fromHex("5BF2DA"), Color3.fromHex("10242A"), retryFromDock)
+makeDockButton("Next", "[SPACE] NEXT", Color3.fromHex("FFD43F"), Color3.fromHex("2B1E08"), nextFromDock)
+makeDockButton("Worlds", "[M] WORLDS", Color3.fromHex("2D3342"), CREAM_TXT, worldsFromDock)
+
 local function showFinish(e: any)
 	clearBanner()
-	local my = bannerToken
+	finishToken += 1
+	local my = finishToken
+	finishMapId = e.mapId
+	finishOpen = true
+	finishSpaceArmed = false
 	local isPB = e.isPB == true
-	bigLabel.Text, bigLabel.TextColor3 = fmt(e.timeMs), if isPB then YELLOW else WHITE
-	pop(bigLabel, 2.3)
+	dockTime.Text = fmt(e.timeMs)
+	dockTime.TextColor3 = if isPB then GOLD_TXT else CREAM_TXT
 	Sfx.cue(if isPB then "pb" else "finish")
 	if isPB then
 		confetti()
@@ -717,52 +952,82 @@ local function showFinish(e: any)
 	local prev = e.prevPbMs
 	if typeof(prev) == "number" then
 		local d = e.timeMs - prev
-		subLabel.Text = (if isPB then "NEW RECORD!  " else "") .. fmtDelta(d) .. " vs PB"
-		subLabel.TextColor3 = if d <= 0 then GREEN else RED
+		if isPB then
+			dockDelta.Text = fmtDelta(d) .. "  NEW PERSONAL BEST!"
+			dockDelta.TextColor3 = MINT_PACE
+		else
+			dockDelta.Text = fmtDelta(d) .. " vs PB"
+			dockDelta.TextColor3 = if d <= 0 then MINT_PACE else CORAL_PACE
+		end
 	else
-		subLabel.Text = if isPB then "NEW RECORD!" else ""
-		subLabel.TextColor3 = YELLOW
+		dockDelta.Text = if isPB then "NEW PERSONAL BEST!" else "RUN COMPLETE"
+		dockDelta.TextColor3 = if isPB then MINT_PACE else CREAM_TXT
 	end
-	task.delay(0.45, function()
-		if bannerToken ~= my then
+	if typeof(e.medal) == "string" then
+		dockMedalBadge.Visible = true
+		dockMedalBadge.BackgroundColor3 = MEDAL_COLORS[e.medal] or GOLD_TXT
+		dockMedalText.Text = (MEDAL_EMOJI[e.medal] or "") .. " " .. string.upper(e.medal) .. (if e.newMedal then " NEW!" else "")
+		Sfx.cue("medal")
+	else
+		dockMedalBadge.Visible = false
+	end
+	local nm = e.nextMedal
+	if typeof(nm) == "table" and typeof(nm.ms) == "number" then
+		dockNextMedal.Text = string.format("%s in %.2fs", string.upper(tostring(nm.name)), math.max(0, e.timeMs - nm.ms) / 1000)
+	elseif e.medal == "Rainbow" then
+		dockNextMedal.Text = "TOP MEDAL!"
+	else
+		dockNextMedal.Text = ""
+	end
+	local earned = if typeof(e.bananas) == "number" then e.bananas else 0
+	dockReward.Text = string.format("+%d bananas   •   +%d XP", earned, e.xp or 0)
+	finishDock.Visible = true
+	dockScale.Scale = 0.88
+	TweenService:Create(dockScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- Only arm Space hotkey after the finishing jump key has been released (and a brief grace).
+	task.delay(0.25, function()
+		if finishToken ~= my or not finishOpen then
 			return
 		end
-		local parts = {}
-		if typeof(e.medal) == "string" then
-			table.insert(parts, (MEDAL_EMOJI[e.medal] or "") .. " " .. string.upper(e.medal) .. (if e.newMedal then " NEW!" else ""))
-		end
-		local nm = e.nextMedal
-		if typeof(nm) == "table" and typeof(nm.ms) == "number" then
-			table.insert(parts, string.format("%s in %.2fs", tostring(nm.name), math.max(0, e.timeMs - nm.ms) / 1000))
-		end
-		if #parts > 0 then
-			medalLabel.Text = table.concat(parts, "   •   ")
-			pop(medalLabel, 1.9)
-			Sfx.cue("medal")
-		end
-	end)
-	task.delay(0.9, function()
-		local earned = if typeof(e.bananas) == "number" then e.bananas else 0
-		for i = 1, 8 do
-			if bannerToken ~= my then
-				return
-			end
-			rewardLabel.Text = string.format("+%d 🍌   +%d XP   •   [R] Retry", math.floor(earned * i / 8 + 0.5), e.xp or 0)
-			task.wait(0.04)
-		end
-	end)
-	task.delay(2.5, function()
-		if bannerToken == my then
-			clearBanner()
+		local spaceDown = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+		local aDown = UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA)
+		if not spaceDown and not aDown then
+			finishSpaceArmed = true
 		end
 	end)
 end
+
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	if finishOpen and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA) then
+		finishSpaceArmed = true
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+	if not finishOpen or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if player:GetAttribute("WorldMenuOpen") == true then
+		return
+	end
+	local k = input.KeyCode
+	if k == Enum.KeyCode.Escape or k == Enum.KeyCode.ButtonB then
+		hideFinishDock()
+	elseif not processed and k == Enum.KeyCode.R then
+		retryFromDock()
+	elseif not processed and k == Enum.KeyCode.M then
+		worldsFromDock()
+	elseif not processed and finishSpaceArmed and (k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA) then
+		nextFromDock()
+	end
+end)
 
 local CANCEL_TEXT: { [string]: string } = {
 	in_round = "Can't start a run during a tag round!",
 	too_fast = "Run voided: too fast to verify",
 	sync = "Run voided: out of sync",
-	speed = "Too fast on the pad! Start from a standstill",
+	start_speed = "Slow down slightly at the start pad",
+	guard_speed = "Run reset (out-of-bounds jump)",
 }
 
 remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)
@@ -772,6 +1037,7 @@ remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)
 			return -- stale: we reset after firing start
 		end
 		pendingMap, armedMap = nil, nil
+		hideFinishDock()
 		attempts[e.mapId] = (attempts[e.mapId] or 0) + 1
 		-- align to server clock so the live timer matches the official time
 		local now = workspace:GetServerTimeNow()
@@ -843,9 +1109,14 @@ end)
 -- Instant local reset (Movement already put us upright on the pad): wipe the run and re-arm this frame
 Juice.ResetFired.Event:Connect(function(mapId: string)
 	clearBanner()
+	hideFinishDock()
 	clearRun()
 	lastRootPos = nil
 	arm(mapId)
+end)
+
+onRemote("GoToCourse", function()
+	hideFinishDock()
 end)
 
 player.CharacterAdded:Connect(function()
@@ -853,42 +1124,17 @@ player.CharacterAdded:Connect(function()
 	armedMap, lastRootPos = nil, nil
 end)
 
--- HUB button: shown while the server says we're in a course
-local hubBtn = Instance.new("TextButton")
-hubBtn.Name = "Hub"
-hubBtn.Text = "🏠 HUB"
-hubBtn.Font = FONT
-hubBtn.TextScaled = true
-hubBtn.TextColor3 = UI.PLUM
-hubBtn.BackgroundColor3 = UI.CREAM
-hubBtn.Position = UDim2.fromOffset(16, 64)
-hubBtn.Size = UDim2.fromOffset(104, 36)
-Instance.new("UICorner", hubBtn).CornerRadius = UDim.new(0.3, 0)
-do
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.15, 0), UDim.new(0.15, 0)
-	pad.Parent = hubBtn
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = UI.LAVENDER -- gold is for bananas only
-	stroke.Thickness = 2.5
-	stroke.Parent = hubBtn
+-- Level/streak chip lives in Lobby Free Roam only; hidden during courses and rounds so the 3P character stays unobstructed.
+local function refreshLevelVisibility()
+	local inCourse = player:GetAttribute("InCourse") ~= nil
+	local inRound = player:GetAttribute("InRound") == true
+	levelLabel.Visible = level > 0 and not inCourse and not inRound and run == nil
 end
-hubBtn.Parent = gui
-hubBtn.Activated:Connect(function()
-	Sfx.cue("click")
-	clearRun()
-	armedMap = nil
-	local r = remote("ReturnToHub")
-	if r then
-		r:FireServer()
-	end
-end)
-local function refreshHub()
-	hubBtn.Visible = player:GetAttribute("InCourse") ~= nil
-end
-player:GetAttributeChangedSignal("InCourse"):Connect(refreshHub)
-refreshHub()
+player:GetAttributeChangedSignal("InCourse"):Connect(refreshLevelVisibility)
+player:GetAttributeChangedSignal("InRound"):Connect(refreshLevelVisibility)
+refreshLevelVisibility()
+
+-- Course exit now lives inside Menu.client.luau's unified top-left drawer (no duplicate standalone HUB button).
 
 -- Pad arming: arm on the Start pad, start the run the moment you step off it.
 local lastFallReset = 0
@@ -999,27 +1245,14 @@ dot.Parent = gui
 
 local speedo = label("Speed", UDim2.fromScale(0.916, 0.511), UDim2.fromScale(0.08, 0.03), Color3.fromRGB(255, 225, 90))
 speedo.TextTransparency = 0.15
+speedo.Text = ""
+speedo.Visible = false
 
-local hint = label("ControlHint", UDim2.new(0, 14, 1, -14), UDim2.fromOffset(148, 18), WHITE)
-hint.AnchorPoint = Vector2.new(0, 1)
-hint.TextXAlignment = Enum.TextXAlignment.Left
-hint.TextScaled = false
-hint.TextSize = 13
-hint.TextTransparency = 0.25
-local hintStroke = hint:FindFirstChildOfClass("UIStroke")
-if hintStroke then
-	hintStroke.Thickness = 1
-	hintStroke.Transparency = 0.45
+local function updateCrosshair()
+	dot.Visible = player:GetAttribute("FirstPerson") ~= false
 end
--- keyboard keys only: on touch / gamepad these keys are meaningless and read as debug text (Play cards show restart)
-local function updateHint()
-	local mode = if player:GetAttribute("FirstPerson") == false then "3P" else "1P"
-	hint.Text = "V: " .. mode .. "  •  R: Reset"
-	hint.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-end
-player:GetAttributeChangedSignal("FirstPerson"):Connect(updateHint)
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateHint)
-updateHint()
+player:GetAttributeChangedSignal("FirstPerson"):Connect(updateCrosshair)
+updateCrosshair()
 
 -- Per-frame: round timer, countdown, bomb fuse, proximity heartbeat, screen edges, wallet count-up, speedo
 local MODE_NAMES: { [string]: string } = { Classic = "🏃 CLASSIC TAG", Infection = "🧟 INFECTION", BananaBomb = "💣 BANANA BOMB" }
@@ -1035,9 +1268,13 @@ RunService.RenderStepped:Connect(function(dt: number)
 	if root then
 		local v = root.AssemblyLinearVelocity
 		local sp = math.floor(Vector3.new(v.X, 0, v.Z).Magnitude + 0.5)
-		speedo.Visible = sp >= 3
-		speedo.Text = tostring(sp)
+		local showSpeed = sp >= 12
+		speedo.Visible = showSpeed
+		speedo.Text = if showSpeed then tostring(sp) else ""
 		speedo.TextColor3 = if sp > 32 then Color3.fromHSV(math.clamp(0.15 - (sp - 32) / 300, 0, 0.15), 0.7, 1) else WHITE
+	else
+		speedo.Visible = false
+		speedo.Text = ""
 	end
 	local left = math.max(0, round.endsAt - now)
 	local mode = MODE_NAMES[round.mode] or ""
@@ -1056,7 +1293,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	local pu = player:GetAttribute("Powerup")
 	local puEnd = player:GetAttribute("PowerupEndsAt")
-	powerLabel.Text = if typeof(pu) == "string" and typeof(puEnd) == "number"
+	local hasPop = player:GetAttribute("PeelPop") ~= nil
+	powerLabel.Text = if not hasPop and typeof(pu) == "string" and typeof(puEnd) == "number"
 		then string.format("%s %.1fs", POWER_NAMES[pu] or "", math.max(0, puEnd - now))
 		else ""
 
@@ -1136,4 +1374,5 @@ RunService.RenderStepped:Connect(function(dt: number)
 		shownInt = w
 		levelLabel.Text = string.format("LVL %d   🍌 %d   🔥 %d day streak", level, w, streak)
 	end
+	refreshLevelVisibility()
 end)

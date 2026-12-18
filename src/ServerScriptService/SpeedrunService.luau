@@ -29,7 +29,8 @@ type Allow = (Player, string, number) -> boolean
 
 local START_RADIUS = 14
 local PICKUP_RADIUS = 9
-local MAX_START_SPEED = 70 -- a slide start on the pad tops out near 44 (run 30 + Config.Slide.Impulse)
+local MURAL_PICKUP_RADIUS = 24
+local MAX_START_SPEED = 95 -- raised from 70 so normal run-ups and slide starts never falsely reject
 local BANANA_COOLDOWN = 120 -- a given (map, banana) pays a player at most once per this many seconds
 local FULL_RATE_FINISHES = 5 -- per map per day; after that finish bananas + XP pay REDUCED_RATE
 local REDUCED_RATE = 0.2
@@ -56,9 +57,35 @@ local function course(mapId: string): Model?
 	return nil
 end
 
+local SHOWCASE_COURSES: { [string]: boolean } = {
+	GiantRoom = true,
+	StarlightPipeway = true,
+}
+
+-- True when the player and a mural banana are both within MURAL_PICKUP_RADIUS of a Pipe2D WallPlane.
+local function nearMuralWall(m: Model?, playerPos: Vector3, bananaPos: Vector3): boolean
+	if not m then
+		return false
+	end
+	for _, d in m:GetDescendants() do
+		if d.Name == "WallPlane" and d:IsA("BasePart") then
+			local wp = d.Position
+			local half = d.Size.Magnitude * 0.5 + MURAL_PICKUP_RADIUS
+			local dPlayer = (playerPos - wp).Magnitude
+			local dBanana = (bananaPos - wp).Magnitude
+			if dPlayer <= half and dBanana <= half then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- A linear course (vs a tag map's Banana Hunt): Course_n, or a map listed in Config.CourseMaps (e.g. KiteRun).
 local function isCourse(mapId: string): boolean
-	return string.sub(mapId, 1, 7) == "Course_" or ((Config :: any).CourseMaps or {})[mapId] == true
+	return string.sub(mapId, 1, 7) == "Course_"
+		or SHOWCASE_COURSES[mapId] == true
+		or ((Config :: any).CourseMaps or {})[mapId] ~= nil
 end
 SpeedrunService.IsCourse = isCourse
 
@@ -398,7 +425,7 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		end
 		local v = r.AssemblyLinearVelocity
 		if Vector3.new(v.X, 0, v.Z).Magnitude > MAX_START_SPEED then -- no reset-boost starts
-			fire(player, { kind = "cancelled", mapId = mapId, reason = "speed" })
+			fire(player, { kind = "cancelled", mapId = mapId, reason = "start_speed" })
 			return
 		end
 		RunGuard.End(player) -- a restart replaces any run in progress
@@ -446,9 +473,9 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		if not (b and b:IsA("BasePart")) then
 			return
 		end
-		-- Physical gates are local so two runners can be on different floors.
-		-- Only confirmed pickups in this run can qualify the next floor.
-		if m and m:GetAttribute("FinishLast") and name == "B" .. run.total and run.count < run.total - 1 then
+		-- Any-order collectathon mode when FinishLast ~= true: any banana may be collected in any order,
+		-- and collecting the final remaining banana completes the run immediately below.
+		if m and m:GetAttribute("FinishLast") == true and name == "B" .. run.total and run.count < run.total - 1 then
 			fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
 			return
 		end
@@ -472,7 +499,9 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 				end
 			end
 		end
-		if not RunGuard.CheckPickup(player, b.Position, PICKUP_RADIUS) then
+		local r = root(player)
+		local muralOk = r ~= nil and nearMuralWall(m, r.Position, b.Position)
+		if not RunGuard.CheckPickup(player, b.Position, if muralOk then MURAL_PICKUP_RADIUS else PICKUP_RADIUS) then
 			fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
 			return
 		end

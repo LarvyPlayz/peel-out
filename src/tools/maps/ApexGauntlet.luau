@@ -23,6 +23,30 @@ local spec = {
 }
 function spec.dress(ctx, Kit, D)
 	local L = ctx.L
+	local FK = fetch("tools/maps/FeatureKit")(Kit)
+	-- Ensure every WallRunBoard chevron points forward (+X East along the gauntlet)
+	for _, m in ctx.geo:GetChildren() do
+		if m:IsA("Model") and m.Name == "WallRunBoard" and m.PrimaryPart and m.PrimaryPart.CFrame.RightVector.X < 0 then
+			local bcf = m.PrimaryPart.CFrame
+			for _, d in m:GetChildren() do
+				if d:IsA("BasePart") and d.Name == "Chevron" then
+					local rel = bcf:ToObjectSpace(d.CFrame)
+					local _, _, rz = rel:ToEulerAnglesXYZ()
+					d.CFrame = bcf * CF(rel.Position) * CFrame.Angles(0, 0, -rz)
+				elseif d:IsA("Model") and d.Name == "L2_WallRunBoard" then
+					d:PivotTo(bcf * CFrame.Angles(0, math.pi, 0))
+				end
+			end
+		end
+	end
+	-- Clean spawn framing: TutorialSign beside runway + golden sightline guide arc toward Cedar wall-run
+	FK.tutorialSign(CFrame.lookAt(L(12, 6, 9), L(0, 6, 0)), "WallRun", "Wall-Run Canyon",
+		"Sprint and leap diagonally against marked boards to run across gaps, then kick off!", "wind", D.root)
+	for _, pt in { { 5, 7.6, 0 }, { 8.5, 8.2, 0 }, { 16.5, 8.8, 0 }, { 21, 9.2, 0 }, { 25.5, 9.0, 0 } } do
+		local bead = D.block("SightlineBead", CF(L(pt[1], pt[2], pt[3])), V(0.85, 0.85, 0.85), "FFD45C", nil, Enum.Material.Neon)
+		bead.Shape = Enum.PartType.Ball
+		bead.Transparency = 0.25
+	end
 	local i = 0
 	for _, p in ctx.geo:GetChildren() do
 		if p:GetAttribute("Dress") == "Deck" then

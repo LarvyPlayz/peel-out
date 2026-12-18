@@ -15,7 +15,7 @@ return function(spec, fetch, C)
 		name = spec.id .. "_Building",
 		origin = spec.origin,
 		display = spec.title,
-		attrs = { Biome = spec.biome, LightingPreset = spec.preset, FinishLast = true },
+		attrs = { Biome = spec.biome, LightingPreset = spec.preset, FinishLast = if spec.finishLast ~= nil then spec.finishLast else true },
 	})
 	local n = 0
 	ctx.golden = function(x, y, z)
@@ -43,6 +43,18 @@ return function(spec, fetch, C)
 	for _, item in D.root:GetDescendants() do
 		if item:IsA("BasePart") then
 			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+			-- Collision honesty: Dress must never carry fake lily pads or flat walkable-looking grass/wood ramps.
+			assert(item.Name ~= "DecorLily", "Collision honesty violation: non-colliding DecorLily in Dress")
+			if (item.Material == Enum.Material.Grass or item.Material == Enum.Material.Wood or item.Material == Enum.Material.WoodPlanks)
+				and item.Size.Y <= 2.5 and item.Size.X >= 4 and item.Size.Z >= 4
+				and math.abs(item.CFrame.UpVector.Y) >= 0.7
+				and item.Name ~= "RootShelf"
+				and item.Name ~= "ArchCrownMoss"
+				and item.Name ~= "CliffTopGrass"
+				and item.Name ~= "MegaCanopy"
+				and not item.Name:find("MossPatch") then
+				error(("Collision honesty violation: flat walkable-looking non-colliding %s in Dress"):format(item.Name))
+			end
 		end
 	end
 	local pos = spec.origin + spec.portal

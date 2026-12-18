@@ -787,44 +787,147 @@ return function(Kit)
 	end
 
 	---------------------------------------------------------------- family G: Peel Pops (power-up fruit stands) + what they open
-	-- Fruit stand: a little timber crate / bush at `at` (deck top) with the fruit on top in the pop's colour and shape; tag "PeelPop",
-	-- attribute Kind (Config.PeelPops.Kinds key). The fruit ("Fruit" model) is hidden per player while it regrows.
-	local POP_SHAPES: { [string]: { Vector3 } } = { -- fruit lobes (sizes); shape language per kind
+	-- Sculpted toy-icon pedestal stand at `at` (deck top); tag "PeelPop", attribute Kind.
+	-- Uses cohesive beveled stylized multi-part icons (no blobby AI meshes).
+	local POP_SHAPES: { [string]: { Vector3 } } = { -- legacy fruit lobes for non-hero pops
 		ZestRush = { Vector3.new(1.6, 1.3, 1.3) }, SpringSeed = { Vector3.new(1.1, 1.8, 1.1) }, FeatherPeel = { Vector3.new(2.2, 0.5, 1) },
 		GlideLeaf = { Vector3.new(2.4, 0.3, 1.4) }, BubbleShield = { Vector3.new(1.8, 1.8, 1.8) }, BananaMagnet = { Vector3.new(1.2, 1.2, 1.2), Vector3.new(0.9, 0.9, 0.9) },
 		MiniZippit = { Vector3.new(0.8, 0.8, 0.8) }, BigZippit = { Vector3.new(2.2, 2, 2.2) }, PhaseFruit = { Vector3.new(1.4, 1.4, 1.4) }, RocketPop = { Vector3.new(0.9, 2, 0.9) },
 	}
+	local POP_LABELS: { [string]: string } = {
+		GaleStride = "GALE STRIDE",
+		FlareCitrus = "FLARE CITRUS",
+		BloomPod = "BLOOM POD",
+		AnchorLash = "ANCHOR LASH",
+		ZestRush = "ZEST RUSH",
+		SpringSeed = "SPRING SEED",
+		FeatherPeel = "FEATHER PEEL",
+		GlideLeaf = "GLIDE LEAF",
+		BubbleShield = "BUBBLE SHIELD",
+		BananaMagnet = "BANANA MAGNET",
+		MiniZippit = "MINI ZIPPIT",
+		BigZippit = "BIG ZIPPIT",
+		PhaseFruit = "PHASE FRUIT",
+		RocketPop = "ROCKET POP",
+	}
+	local function addSignLabel(parent: Instance, text: string, accent: Color3, offset: Vector3, maxDist: number)
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "PopLabel"
+		bb.Size = UDim2.fromOffset(148, 30)
+		bb.StudsOffset = offset
+		bb.MaxDistance = maxDist
+		bb.AlwaysOnTop = false
+		local pill = Instance.new("TextLabel")
+		pill.Name = "Label"
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = hex("2A2034")
+		pill.BackgroundTransparency = 0.2
+		pill.TextColor3 = CREAM
+		pill.Font = Enum.Font.FredokaOne
+		pill.TextSize = 14
+		pill.Text = text
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = pill
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = accent
+		stroke.Thickness = 2
+		stroke.Parent = pill
+		pill.Parent = bb
+		bb.Parent = parent
+	end
+	local function buildSculptedPopIcon(kind: string, cf: CFrame, tint: Color3, fruit: Model)
+		local center = cf * CFrame.new(0, 3.6, 0)
+		if kind == "GaleStride" then
+			prop({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.new(1.0, 1.0, 1.0), CFrame = center, Color = hex("E8C060"), Material = Enum.Material.Metal }, fruit)
+			prop({ Name = "HubGem", Shape = Enum.PartType.Ball, Size = Vector3.new(0.55, 0.55, 0.8), CFrame = center * CFrame.new(0, 0, -0.32), Color = AQUA, Material = Enum.Material.Neon }, fruit)
+			for i = 0, 3 do
+				local a = i * math.pi / 2 + math.pi / 4
+				local bladeCF = center * CFrame.Angles(0, 0, a) * CFrame.new(0.9, 0.25, 0) * CFrame.Angles(0, 0, 0.35)
+				prop({ Name = "Blade", Size = Vector3.new(1.5, 0.85, 0.25), CFrame = bladeCF, Color = if i % 2 == 0 then hex("48E5C2") else hex("2FB8A6"), Material = SMOOTH }, fruit)
+				prop({ Name = "BladeTrim", Size = Vector3.new(1.58, 0.16, 0.3), CFrame = bladeCF * CFrame.new(0, 0.38, 0), Color = hex("E8C060"), Material = Enum.Material.Metal }, fruit)
+			end
+			for _, sx in { -1, 1 } do
+				for j = 0, 2 do
+					local wcf = center * CFrame.new(sx * (1.7 + j * 0.45), 0.35 + j * 0.32, 0.25) * CFrame.Angles(0, 0, sx * (0.35 + j * 0.18))
+					prop({ Name = "Wing", Size = Vector3.new(1.2 - j * 0.15, 0.48, 0.2), CFrame = wcf, Color = CREAM, Material = SMOOTH }, fruit)
+				end
+			end
+		elseif kind == "FlareCitrus" then
+			local core = prop({ Name = "CitrusCore", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.1, 2.2), CFrame = center, Color = hex("FF7A28"), Material = Enum.Material.Glass, Reflectance = 0.25 }, fruit)
+			prop({ Name = "CitrusInner", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), CFrame = center, Color = hex("FFB84D"), Material = Enum.Material.Neon }, core)
+			prop({ Name = "Stem", Size = Vector3.new(0.24, 0.7, 0.24), CFrame = center * CFrame.new(0, 1.25, 0), Color = hex("5E8C46") }, fruit)
+			prop({ Name = "Leaf", Size = Vector3.new(1.15, 0.2, 0.58), CFrame = center * CFrame.new(0.55, 1.38, 0) * CFrame.Angles(0, 0, 0.32), Color = hex("5EC45A") }, fruit)
+			for i = 0, 2 do
+				local a = i * math.pi * 2 / 3
+				local fp = center * CFrame.new(math.cos(a) * 1.65, -0.15 + math.sin(a * 2) * 0.45, math.sin(a) * 1.65)
+				prop({ Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(0.62, 0.95, 0.62), CFrame = fp, Color = hex("FF5526"), Material = Enum.Material.Neon }, fruit)
+				prop({ Name = "FlameTip", Shape = Enum.PartType.Ball, Size = Vector3.new(0.36, 0.55, 0.36), CFrame = fp * CFrame.new(0, 0.35, 0), Color = hex("FFD45C"), Material = Enum.Material.Neon }, fruit)
+			end
+		elseif kind == "BloomPod" then
+			for k = 0, 3 do
+				prop({ Name = "Coil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.22, 1.35, 1.35), CFrame = cf * CFrame.new(0, 0.95 + k * 0.46, 0) * UP, Color = hex("D8A94E"), Material = Enum.Material.Metal }, fruit)
+			end
+			local blossom = cf * CFrame.new(0, 3.1, 0)
+			prop({ Name = "Bud", Shape = Enum.PartType.Ball, Size = Vector3.new(1.2, 1.0, 1.2), CFrame = blossom * CFrame.new(0, 0.2, 0), Color = hex("FFD25E"), Material = Enum.Material.Neon }, fruit)
+			for i = 0, 5 do
+				local a = i * math.pi / 3
+				local pcf = blossom * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.2, -1.15) * CFrame.Angles(0.55, 0, 0)
+				prop({ Name = "Petal", Size = Vector3.new(0.95, 0.28, 1.65), CFrame = pcf, Color = hex("F484AE"), Material = SMOOTH }, fruit)
+				local innerCF = blossom * CFrame.Angles(0, a + math.pi / 6, 0) * CFrame.new(0, 0.45, -0.78) * CFrame.Angles(0.9, 0, 0)
+				prop({ Name = "InnerPetal", Size = Vector3.new(0.75, 0.24, 1.25), CFrame = innerCF, Color = hex("FFB0CC"), Material = SMOOTH }, fruit)
+			end
+		elseif kind == "AnchorLash" then
+			local tilt = center * CFrame.Angles(0, 0, 0.22)
+			prop({ Name = "Shank", Size = Vector3.new(0.45, 2.7, 0.45), CFrame = tilt, Color = hex("49CFE0"), Material = SMOOTH }, fruit)
+			prop({ Name = "Crossbar", Size = Vector3.new(1.9, 0.36, 0.36), CFrame = tilt * CFrame.new(0, 0.72, 0), Color = hex("E8C060"), Material = Enum.Material.Metal }, fruit)
+			prop({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.28, 0.9, 0.9), CFrame = tilt * CFrame.new(0, 1.62, 0) * CFrame.Angles(0, math.rad(90), 0), Color = hex("E8C060"), Material = Enum.Material.Metal }, fruit)
+			for _, sx in { -1, 1 } do
+				local arm = tilt * CFrame.new(sx * 0.75, -0.95, 0) * CFrame.Angles(0, 0, sx * 0.65)
+				prop({ Name = "FlukeArm", Size = Vector3.new(1.45, 0.42, 0.42), CFrame = arm, Color = hex("49CFE0"), Material = SMOOTH }, fruit)
+				prop({ Name = "FlukeTip", Size = Vector3.new(0.55, 0.55, 0.36), CFrame = arm * CFrame.new(sx * 0.68, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 4), Color = hex("E8C060"), Material = Enum.Material.Metal }, fruit)
+			end
+			prop({ Name = "RopeWrap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.32, 0.85, 0.85), CFrame = tilt * CFrame.new(0, 0.25, 0) * UP, Color = hex("E2B455"), Material = Enum.Material.Fabric }, fruit)
+			prop({ Name = "RopeTail", Size = Vector3.new(0.22, 1.6, 0.22), CFrame = tilt * CFrame.new(0.75, -0.1, 0.3) * CFrame.Angles(0, 0, -0.55), Color = hex("E2B455"), Material = Enum.Material.Fabric }, fruit)
+		else
+			local lobes: { Vector3 } = POP_SHAPES[kind] or { Vector3.new(1.6, 1.6, 1.6) }
+			for k, sz in lobes do
+				local f = Instance.new("Part")
+				f.Name, f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch = "Lobe", true, false, false, false
+				f.Size, f.Color, f.Material = sz, tint, SMOOTH
+				f.CFrame = cf * CFrame.new((k - 1) * 0.9, 2.8 + sz.Y / 2, 0)
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = f
+				f.Parent = fruit
+			end
+			prop({ Name = "Stem", Size = Vector3.new(0.22, 0.65, 0.22), CFrame = cf * CFrame.new(0, 4.4, 0), Color = hex("5E8C46") }, fruit)
+		end
+	end
 	function FK.peelPop(at: Vector3, kind: string, parent: Instance, color: Color3?): Model
 		local cf = CFrame.new(at)
 		local m = model("PeelPop_" .. kind, "PeelPop", cf, parent)
 		m:SetAttribute("Kind", kind)
-		variant(prop({ Name = "Crate", Size = Vector3.new(2.6, 1.6, 2.6), CFrame = cf * CFrame.new(0, 0.8, 0), Color = TIMBER, Material = WOOD }, m), "L2_Planks")
-		prop({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.new(2.8, 1.2, 2.8), CFrame = cf * CFrame.new(0, 1.8, 0), Color = hex("7FB06A"), Material = Enum.Material.Grass }, m)
+		local c = color or (if kind == "GaleStride" then hex("48E5C2") elseif kind == "FlareCitrus" then hex("FF7A28") elseif kind == "BloomPod" then hex("F484AE") elseif kind == "AnchorLash" then hex("49CFE0") else CREAM)
+		local base = variant(prop({ Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 5.4, 5.4), CFrame = cf * CFrame.new(0, 0.35, 0) * UP, Color = STONE, Material = Enum.Material.Slate }, m), "L2_StoneFace")
+		prop({ Name = "RuneRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.78, 4.2, 4.2), CFrame = cf * CFrame.new(0, 0.37, 0) * UP, Color = hex("5BE7FF"), Material = Enum.Material.Neon }, m)
+		prop({ Name = "RuneInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.82, 3.6, 3.6), CFrame = cf * CFrame.new(0, 0.38, 0) * UP, Color = hex("E8DCC7"), Material = Enum.Material.Slate }, m)
+		prop({ Name = "RuneGlow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.86, 2.0, 2.0), CFrame = cf * CFrame.new(0, 0.39, 0) * UP, Color = c, Material = Enum.Material.Neon, Transparency = 0.25 }, m)
 		local fruit = Instance.new("Model")
 		fruit.Name = "Fruit"
-		local c = color or CREAM
-		local lobes: { Vector3 } = POP_SHAPES[kind] or { Vector3.new(1.4, 1.4, 1.4) }
-		for k, sz in lobes do
-			local f = Instance.new("Part")
-			f.Name, f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch = "Lobe", true, false, false, false
-			f.Size, f.Color, f.Material = sz, c, SMOOTH
-			f.CFrame = cf * CFrame.new((k - 1) * 0.9, 3.2 + sz.Y / 2, 0)
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = f
-			f.Parent = fruit
-		end
-		prop({ Name = "Stem", Size = Vector3.new(0.2, 0.6, 0.2), CFrame = cf * CFrame.new(0, 4.6, 0), Color = hex("5E8C46") }, fruit)
+		buildSculptedPopIcon(kind, cf, c, fruit)
+		fruit.WorldPivot = cf * CFrame.new(0, 3.2, 0)
 		fruit.Parent = m
 		local att = Instance.new("Attachment")
-		att.Position = Vector3.new(0, 3.6, 0)
-		att.Parent = m:FindFirstChild("Crate") :: BasePart
+		att.Position = Vector3.new(0, 2.8, 0)
+		att.Parent = base
 		local sp = Instance.new("ParticleEmitter")
 		sp.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		sp.Color = ColorSequence.new(c)
-		sp.LightEmission, sp.Rate, sp.Lifetime = 0.8, 3, NumberRange.new(0.8, 1.2)
-		sp.Speed, sp.Size = NumberRange.new(0.5, 1), NumberSequence.new(0.25, 0)
+		sp.LightEmission, sp.Rate, sp.Lifetime = 0.75, 5, NumberRange.new(0.7, 1.2)
+		sp.Speed, sp.Size = NumberRange.new(0.6, 1.4), NumberSequence.new(0.28, 0)
 		sp.Parent = att
+		addSignLabel(base, POP_LABELS[kind] or string.upper(kind), c, Vector3.new(0, 5.6, 0), 36)
 		return m
 	end
 	-- Ghost Block: a lavender see-through block (solid for everyone, Phase Fruit carriers pass through). cf = centre.
@@ -878,21 +981,29 @@ return function(Kit)
 		return ring
 	end
 
-	function FK.wallRunBoard(cf, size, parent)
+	function FK.wallRunBoard(cf, size, parent, runDir)
 		if type(size) == "table" then size = Vector3.new(size[1], size[2], size[3]) end
 		local m = model("WallRunBoard", "WallRun", cf, parent)
 		local body = variant(part({ Name = "Body", CFrame = cf, Size = size, Color = hex("CA9057"), Material = WOOD }, m), "L2_Planks")
 		m.PrimaryPart = body
-		local dress = Kit.visual("L2_WallRunBoard", cf, nil, m)
+		local dirSign = if runDir and runDir:Dot(cf.RightVector) < 0 then -1 else 1
+		if runDir then
+			m:SetAttribute("RunDir", runDir)
+		end
+		local dress = Kit.visual("L2_WallRunBoard", if dirSign < 0 then cf * CFrame.Angles(0, math.pi, 0) else cf, nil, m)
 		if dress then body.Transparency = 1 else
 			for _, sign in { -1, 1 } do
 				timber(m, cf * CFrame.new(0, sign * (size.Y / 2 - 0.35), 0), Vector3.new(size.X, 0.7, size.Z + 0.22))
-				trim(m, "RunBand", cf * CFrame.new(0, sign * size.Y * 0.18, -size.Z/2), Vector3.new(size.X, 0.2, 0.16), TEAL, NEON)
+				for _, face in { -1, 1 } do
+					trim(m, "RunBand", cf * CFrame.new(0, sign * size.Y * 0.18, face * (size.Z / 2)), Vector3.new(size.X, 0.2, 0.16), TEAL, NEON)
+				end
 			end
 			for x = -size.X/2 + 2, size.X/2 - 1, 5 do
-				for _, sign in { -1, 1 } do
-					trim(m, "Chevron", cf * CFrame.new(x, sign * 0.5, -size.Z/2 - 0.04) * CFrame.Angles(0, 0, -sign * 0.75),
-						Vector3.new(1.64, 0.38, 0.15), AQUA, NEON)
+				for _, face in { -1, 1 } do
+					for _, sign in { -1, 1 } do
+						trim(m, "Chevron", cf * CFrame.new(x, sign * 0.5, face * (size.Z / 2 + 0.04)) * CFrame.Angles(0, 0, -sign * 0.75 * dirSign),
+							Vector3.new(1.64, 0.38, 0.15), AQUA, NEON)
+					end
 				end
 			end
 		end
@@ -996,12 +1107,32 @@ return function(Kit)
 			body.Transparency = 1
 		else
 			eyePair(m, cf * CFrame.new(0, -0.1, -size.Z * 0.45), size.X)
-			prop({ Name = "Cushion", Shape = Enum.PartType.Cylinder, CFrame = cf * CFrame.new(0, size.Y * 0.42, 0) * UP,
-				Size = Vector3.new(0.35, size.X * 0.76, size.X * 0.76), Color = TEAL, Material = NEON }, m)
-			for _, sign in { -1, 1 } do
-				local fin = trim(m, "Fin", cf * CFrame.new(sign * size.X * 0.47, 0.15, 0) * CFrame.Angles(0, 0, sign * 0.5),
-					Vector3.new(1.65, 0.55, 1.1), if name == "PuffDrone" then AQUA else hex("749C50"))
-				Instance.new("SpecialMesh", fin).MeshType = Enum.MeshType.Sphere
+			prop({ Name = "Cushion", Shape = Enum.PartType.Cylinder, CFrame = cf * CFrame.new(0, size.Y * 0.44, 0) * UP,
+				Size = Vector3.new(0.42, size.X * 0.78, size.X * 0.78), Color = TEAL, Material = NEON }, m)
+			prop({ Name = "CushionRim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.28, size.X * 0.88, size.X * 0.88),
+				CFrame = cf * CFrame.new(0, size.Y * 0.34, 0) * UP, Color = BRONZE, Material = Enum.Material.Metal }, m)
+			if name == "PuffDrone" then
+				for k = 0, 3 do
+					local a = k * math.pi / 2 + math.pi / 4
+					local puff = trim(m, "PuffLobe", cf * CFrame.new(math.cos(a) * size.X * 0.3, -0.2, math.sin(a) * size.Z * 0.3),
+						Vector3.new(2.0, 1.4, 2.0), CREAM)
+					Instance.new("SpecialMesh", puff).MeshType = Enum.MeshType.Sphere
+				end
+				for _, sign in { -1, 1 } do
+					local fin = trim(m, "Fin", cf * CFrame.new(sign * size.X * 0.56, 0.2, 0) * CFrame.Angles(0, 0, sign * 0.45),
+						Vector3.new(1.9, 0.42, 1.0), AQUA, Enum.Material.SmoothPlastic)
+					Instance.new("SpecialMesh", fin).MeshType = Enum.MeshType.Sphere
+				end
+			else
+				for _, sign in { -1, 1 } do
+					local leg = trim(m, "LeafLeg", cf * CFrame.new(sign * size.X * 0.45, -size.Y * 0.28, 0) * CFrame.Angles(0, 0, -sign * 0.55),
+						Vector3.new(1.4, 0.55, 0.9), hex("5E9C4A"))
+					Instance.new("SpecialMesh", leg).MeshType = Enum.MeshType.Sphere
+					trim(m, "Brow", cf * CFrame.new(sign * size.X * 0.19, 0.35, -size.Z * 0.43) * CFrame.Angles(0, 0, sign * 0.28),
+						Vector3.new(0.82, 0.22, 0.2), hex("482C42"))
+				end
+				prop({ Name = "Crest", Size = Vector3.new(0.65, 0.9, 1.8), CFrame = cf * CFrame.new(0, size.Y * 0.38, 0.4) * CFrame.Angles(-0.35, 0, 0),
+					Color = hex("6DB85C"), Material = Enum.Material.Grass }, m)
 			end
 		end
 		return m
@@ -1055,6 +1186,383 @@ return function(Kit)
 		end
 		trim(m, "Sun", cf * CFrame.new(0, 0, -1.51) * CFrame.Angles(0, 0, math.pi/4), Vector3.new(1.15, 1.15, 0.2), CORAL, NEON)
 		return m
+	end
+
+	---------------------------------------------------------------- wave 4: Nintendo/Steam showcase mechanics
+	local function encodeJson(value: any): string
+		local HttpService = game:GetService("HttpService")
+		local ok, encoded = pcall(function()
+			return HttpService:JSONEncode(value)
+		end)
+		if ok and type(encoded) == "string" then
+			return encoded
+		end
+		local items = {}
+		for _, entry in value do
+			table.insert(items, string.format('{"x":%g,"y":%g,"w":%g,"h":%g,"kind":"%s"}',
+				entry.x or 0, entry.y or 0, entry.w or 4, entry.h or 1, tostring(entry.kind or "solid")))
+		end
+		return "[" .. table.concat(items, ",") .. "]"
+	end
+
+	-- Pull-Star: radiant magnetic star-chain anchor matching Lane A runtime contract.
+	function FK.pullStar(pos: Vector3, opts: { [string]: any }?, parent: Instance): Model
+		local o = opts or {}
+		local cf = CFrame.new(pos)
+		local m = model("PullStar", "PullStar", cf, parent)
+		local radius = o.attractorRadius or 30
+		local speed = o.pullSpeed or 72
+		local exitBoost = o.exitBoost or 1.15
+		m:SetAttribute("AttractorRadius", radius)
+		m:SetAttribute("PullSpeed", speed)
+		m:SetAttribute("ExitBoost", exitBoost)
+		if o.chainId ~= nil then
+			m:SetAttribute("ChainId", o.chainId)
+		end
+		if o.index ~= nil then
+			m:SetAttribute("Index", o.index)
+		end
+		local tint = o.color or hex("5BE7FF")
+		local gold = hex("FFD45C")
+		local core = prop({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6), CFrame = cf,
+			Color = tint, Material = NEON, Transparency = 0.15 }, m)
+		m.PrimaryPart = core
+		prop({ Name = "Crystal", Size = Vector3.new(2.2, 2.2, 2.2), CFrame = cf * CFrame.Angles(0.65, 0.78, 0.65),
+			Color = AQUA, Material = Enum.Material.Glass, Reflectance = 0.3 }, m)
+		for i = 0, 4 do
+			local a = i * math.pi * 2 / 5
+			local tip = cf * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.9, 0)
+			prop({ Name = "StarTip", Size = Vector3.new(0.85, 2.0, 0.72), CFrame = tip, Color = gold, Material = Enum.Material.Metal }, m)
+			prop({ Name = "StarFacet", Size = Vector3.new(0.55, 1.35, 0.85), CFrame = tip, Color = AQUA, Material = NEON, Transparency = 0.18 }, m)
+		end
+		prop({ Name = "HaloRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.22, 5.4, 5.4),
+			CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = hex("8BF4FF"), Material = NEON, Transparency = 0.45 }, m)
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = tint, 18, 1.5, false
+		light.Parent = core
+		local att = Instance.new("Attachment")
+		att.Parent = core
+		local sp = Instance.new("ParticleEmitter")
+		sp.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sp.Color = ColorSequence.new(gold, tint)
+		sp.LightEmission, sp.Rate, sp.Lifetime = 0.9, 10, NumberRange.new(0.45, 0.9)
+		sp.Speed, sp.SpreadAngle = NumberRange.new(1.5, 4.5), Vector2.new(180, 180)
+		sp.Size = NumberSequence.new(0.45, 0)
+		sp.Parent = att
+		return m
+	end
+
+	-- Pull-Star Hazard: glowing coral-gold plasma beam between a and b, returning runner to returnPos on touch.
+	function FK.pullStarHazard(a: Vector3, b: Vector3, returnPos: Vector3, parent: Instance): Model
+		local mid = (a + b) / 2
+		local len = (b - a).Magnitude
+		local cf = CFrame.lookAt(mid, b)
+		local m = model("PullStarHazard", "PullStarHazard", cf, parent)
+		m:SetAttribute("ReturnPos", returnPos)
+		local beam = part({ Name = "Beam", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 1.3, 1.3),
+			CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = hex("FF763A"), Material = NEON,
+			CanCollide = false, CanQuery = false, CanTouch = true }, m)
+		beam:SetAttribute("ReturnPos", returnPos)
+		m.PrimaryPart = beam
+		prop({ Name = "PlasmaSheath", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 2.3, 2.3),
+			CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = hex("FFD05E"), Material = NEON, Transparency = 0.58 }, m)
+		for _, p in { a, b } do
+			local pcf = CFrame.lookAt(p, mid)
+			variant(prop({ Name = "Emitter", Size = Vector3.new(4.2, 4.2, 3.2), CFrame = pcf * CFrame.new(0, 0, 1.4),
+				Color = STONE, Material = Enum.Material.Slate }, m), "L2_StoneFace")
+			prop({ Name = "Nozzle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 2.8, 2.8),
+				CFrame = pcf * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0), Color = BRONZE, Material = Enum.Material.Metal }, m)
+			prop({ Name = "NozzleGlow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 2.2, 2.2),
+				CFrame = pcf * CFrame.new(0, 0, -1.0) * CFrame.Angles(0, math.rad(90), 0), Color = hex("FF9240"), Material = NEON }, m)
+		end
+		return m
+	end
+
+	-- Odyssey 3D->2D Wall Mural (Pipe2D): wall backing + Entry/Exit bronze warp pipes + MuralData JSON.
+	-- Mural rendering is owned solely by FeatureLib/Pipe2D.luau (no duplicate SurfaceGui here).
+	function FK.pipe2D(spec: { [string]: any }, parent: Instance): Model
+		local cf: CFrame = spec.cf
+		local wallSize: Vector3 = spec.wallSize or Vector3.new(56, 36, 10)
+		local isPoster = spec.frameStyle == "Poster"
+		local m = model(spec.name or "Pipe2D", "Pipe2D", cf, parent)
+		local platforms = spec.platforms or {}
+		local muralJson = encodeJson(platforms)
+		m:SetAttribute("MuralData", muralJson)
+		if spec.bananaName then
+			m:SetAttribute("BananaName", spec.bananaName)
+		end
+
+		if isPoster then
+			variant(part({ Name = "PosterBacking", Size = wallSize, CFrame = cf * CFrame.new(0, 0, wallSize.Z / 2),
+				Color = hex("4B2D1F"), Material = WOOD }, m), "L2_Planks")
+			local frameColor = hex("6E3F26")
+			local brass = hex("D4A14A")
+			local fh = 2.6
+			for _, sx in { -1, 1 } do
+				variant(prop({ Name = "FrameSide", Size = Vector3.new(fh, wallSize.Y + fh * 2, 2.2),
+					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 - fh * 0.1), 0, -0.8),
+					Color = frameColor, Material = WOOD }, m), "L2_Planks")
+				prop({ Name = "FrameBrassSide", Size = Vector3.new(0.45, wallSize.Y + 0.6, 2.35),
+					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 - fh * 0.6), 0, -0.85),
+					Color = brass, Material = Enum.Material.Metal }, m)
+			end
+			for _, sy in { -1, 1 } do
+				variant(prop({ Name = "FrameRail", Size = Vector3.new(wallSize.X + fh * 1.4, fh, 2.2),
+					CFrame = cf * CFrame.new(0, sy * (wallSize.Y / 2 - fh * 0.1), -0.8),
+					Color = frameColor, Material = WOOD }, m), "L2_Planks")
+				prop({ Name = "FrameBrassRail", Size = Vector3.new(wallSize.X + 0.6, 0.45, 2.35),
+					CFrame = cf * CFrame.new(0, sy * (wallSize.Y / 2 - fh * 0.6), -0.85),
+					Color = brass, Material = Enum.Material.Metal }, m)
+			end
+		else
+			variant(part({ Name = "CliffBody", Size = wallSize, CFrame = cf * CFrame.new(0, 0, wallSize.Z / 2),
+				Color = hex("D9B582"), Material = Enum.Material.Slate }, m), "L2_StoneFace")
+			for _, sx in { -1, 1 } do
+				variant(prop({ Name = "Buttress", Size = Vector3.new(4.5, wallSize.Y + 4, wallSize.Z + 3),
+					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 + 1.8), 1, wallSize.Z / 2 - 0.6),
+					Color = hex("C9A26E"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
+			end
+			variant(prop({ Name = "Cornice", Size = Vector3.new(wallSize.X + 8, 2.8, wallSize.Z + 3.6),
+				CFrame = cf * CFrame.new(0, wallSize.Y / 2 + 1.2, wallSize.Z / 2 - 0.8),
+				Color = hex("E6C999"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
+			prop({ Name = "MossCap", Size = Vector3.new(wallSize.X + 5, 1.0, wallSize.Z + 2.2),
+				CFrame = cf * CFrame.new(0, wallSize.Y / 2 + 2.8, wallSize.Z / 2 - 0.6),
+				Color = hex("6DB85C"), Material = Enum.Material.Grass }, m)
+		end
+
+		local wallPlane = prop({ Name = "WallPlane", Size = Vector3.new(wallSize.X - 6, wallSize.Y - 6, 0.4),
+			CFrame = cf * CFrame.new(0, 0, -0.25), Color = spec.wallColor or (if isPoster then hex("DCE9F2") else hex("E6C99A")), Material = SMOOTH }, m)
+		m.PrimaryPart = wallPlane
+
+		local pw, ph = wallPlane.Size.X, wallPlane.Size.Y
+		-- Brushed-bronze warp pipe cylinder oriented so Roblox cylinder X-axis aligns along cf.LookVector
+		-- (hollow teal mouth faces outward toward the player, never edge-on).
+		local function buildWarpPipe(pipeName: string, localXY: Vector2): BasePart
+			local pcf = cf * CFrame.new(localXY.X, localXY.Y, -1.6)
+			local alignNormal = CFrame.Angles(0, math.pi / 2, 0) -- cylinder axis +X -> outward wall normal (-Z local = LookVector)
+			local barrel = variant(part({ Name = pipeName, Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, 7.0, 7.0),
+				CFrame = pcf * alignNormal, Color = hex("A9743D"), Material = Enum.Material.Metal,
+				CanCollide = false, CanQuery = false, CanTouch = true }, m), "L2_Bronze")
+			variant(prop({ Name = "Flange", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 8.6, 8.6),
+				CFrame = pcf * CFrame.new(0, 0, 1.25) * alignNormal, Color = hex("8C5E2F"), Material = Enum.Material.Metal }, barrel), "L2_Bronze")
+			variant(prop({ Name = "Lip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.1, 8.2, 8.2),
+				CFrame = pcf * CFrame.new(0, 0, -1.45) * alignNormal, Color = hex("C9924E"), Material = Enum.Material.Metal }, barrel), "L2_Bronze")
+			prop({ Name = "InnerRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 6.2, 6.2),
+				CFrame = pcf * CFrame.new(0, 0, -1.9) * alignNormal, Color = AQUA, Material = NEON }, barrel)
+			prop({ Name = "InnerHole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4.7, 4.7),
+				CFrame = pcf * CFrame.new(0, 0, -1.96) * alignNormal, Color = hex("102A34"), Material = SMOOTH }, barrel)
+			return barrel
+		end
+		local entryXY = spec.entryXY or Vector2.new(-pw * 0.36, -ph * 0.28)
+		local exitXY = spec.exitXY or Vector2.new(pw * 0.36, ph * 0.28)
+		buildWarpPipe("EntryPipe", entryXY)
+		local exitPipe = buildWarpPipe("ExitPipe", exitXY)
+		if spec.exitDir then
+			exitPipe:SetAttribute("ExitDir", spec.exitDir)
+		end
+		if spec.exitPos then
+			exitPipe:SetAttribute("ExitPos", spec.exitPos)
+		end
+		return m
+	end
+
+	-- Anti-Gravity Crystal Flip: purple-aqua FlipGate (-1), chevron crystal ceiling runway, ReturnGate (+1), enclosing Zone.
+	function FK.gravityFlip(spec: { [string]: any }, parent: Instance): Model
+		local cf: CFrame = spec.cf
+		local length: number = spec.length or 90
+		local height: number = spec.height or 24
+		local width: number = spec.width or 18
+		local m = model(spec.name or "GravityFlip", "GravityFlip", cf, parent)
+		local amethyst, aquaTrim = hex("A474EC"), hex("5BE7FF")
+
+		local function buildArch(gateName: string, gcf: CFrame, targetGravity: number): BasePart
+			local gate = part({ Name = gateName, Size = Vector3.new(width - 2, 13, 2.2), CFrame = gcf * CFrame.new(0, 6.5, 0),
+				Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = true }, m)
+			gate:SetAttribute("TargetGravity", targetGravity)
+			local archColor = if targetGravity < 0 then amethyst else aquaTrim
+			for _, sx in { -1, 1 } do
+				variant(prop({ Name = "Plinth", Size = Vector3.new(3.2, 2.6, 3.6), CFrame = gcf * CFrame.new(sx * (width / 2), 1.3, 0),
+					Color = STONE, Material = Enum.Material.Slate }, gate), "L2_Flagstone")
+				prop({ Name = "Pillar", Size = Vector3.new(2.2, 9.6, 2.2), CFrame = gcf * CFrame.new(sx * (width / 2), 7.2, 0),
+					Color = archColor, Material = Enum.Material.Glass, Transparency = 0.22 }, gate)
+				prop({ Name = "PillarTrim", Size = Vector3.new(0.45, 9.8, 2.45), CFrame = gcf * CFrame.new(sx * (width / 2 - 1.0), 7.2, 0),
+					Color = if targetGravity < 0 then aquaTrim else amethyst, Material = NEON }, gate)
+			end
+			for k = -4, 4 do
+				local a = k * math.pi / 10
+				local acf = gcf * CFrame.new(math.sin(a) * (width / 2), 12 + math.cos(a) * 5.2, 0) * CFrame.Angles(0, 0, -a)
+				prop({ Name = "ArchCrystal", Size = Vector3.new(2.8, 2.0, 2.2), CFrame = acf,
+					Color = if k % 2 == 0 then archColor else aquaTrim, Material = Enum.Material.Glass, Transparency = 0.22 }, gate)
+			end
+			return gate
+		end
+
+		buildArch("FlipGate", cf, -1)
+		local returnCF = cf * CFrame.new(0, height - 13, -length)
+		buildArch("ReturnGate", returnCF, 1)
+
+		local ceilCF = cf * CFrame.new(0, height, -length / 2)
+		part({ Name = "Body", Size = Vector3.new(width, 2, length + 8), CFrame = ceilCF,
+			Color = hex("966CD8"), Material = Enum.Material.Glass, Transparency = 0.2 }, m)
+		for _, sx in { -1, 1 } do
+			variant(prop({ Name = "TrimRail", Size = Vector3.new(1.5, 2.8, length + 10), CFrame = ceilCF * CFrame.new(sx * (width / 2 + 0.5), 0, 0),
+				Color = hex("DCC296"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
+			prop({ Name = "GlowRail", Size = Vector3.new(0.28, 0.35, length + 8), CFrame = ceilCF * CFrame.new(sx * (width / 2 - 0.6), -1.06, 0),
+				Color = aquaTrim, Material = NEON }, m)
+		end
+		for z = -length / 2 + 8, length / 2 - 8, 12 do
+			for _, sx in { -1, 1 } do
+				prop({ Name = "CeilChevron", Size = Vector3.new(0.55, 0.14, 3.2),
+					CFrame = ceilCF * CFrame.new(sx * 1.15, -1.08, z) * CFrame.Angles(0, sx * math.rad(38), 0),
+					Color = aquaTrim, Material = NEON }, m)
+			end
+		end
+		zone(cf * CFrame.new(0, height / 2, -length / 2), Vector3.new(width + 6, height + 10, length + 12), m)
+		return m
+	end
+
+	-- Interactive Tutorial Signpost matching v2_04 visual language and TutorialSign.luau runtime contract.
+	-- Floating prompt/modal is owned solely by TutorialSign.luau (no duplicate PopLabel BillboardGui).
+	function FK.tutorialSign(cf: CFrame, topic: string, title: string, caption: string, icon: string, parent: Instance): Model
+		local m = model("TutorialSign_" .. topic, "TutorialSign", cf, parent)
+		m:SetAttribute("Topic", topic)
+		m:SetAttribute("Title", title)
+		m:SetAttribute("Caption", caption)
+		m:SetAttribute("Icon", icon)
+		local anchor = part({ Name = "Body", Size = Vector3.new(4.2, 6.2, 1.4), CFrame = cf * CFrame.new(0, 3.1, 0),
+			Transparency = 1, CanCollide = false, CanQuery = true, CanTouch = true }, m)
+		m.PrimaryPart = anchor
+		variant(prop({ Name = "StoneBase", Size = Vector3.new(3.0, 0.85, 2.2), CFrame = cf * CFrame.new(0, 0.425, 0),
+			Color = STONE, Material = Enum.Material.Slate }, m), "L2_StoneFace")
+		variant(prop({ Name = "Post", Size = Vector3.new(0.85, 4.9, 0.85), CFrame = cf * CFrame.new(0, 2.6, 0),
+			Color = hex("8C5630"), Material = WOOD }, m), "L2_Planks")
+		variant(prop({ Name = "Board", Size = Vector3.new(4.6, 2.45, 0.55), CFrame = cf * CFrame.new(0, 3.85, 0),
+			Color = hex("AD6B3B"), Material = WOOD }, m), "L2_Planks")
+		prop({ Name = "Crest", Size = Vector3.new(1.5, 1.4, 0.25), CFrame = cf * CFrame.new(0, 3.85, -0.35),
+			Color = hex("D8A94E"), Material = Enum.Material.Metal }, m)
+		prop({ Name = "Crystal", Size = Vector3.new(0.75, 0.95, 0.75), CFrame = cf * CFrame.new(0, 5.75, 0) * CFrame.Angles(0.55, 0.78, 0.55),
+			Color = hex("5BE7FF"), Material = NEON }, m)
+		prop({ Name = "HaloRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.14, 2.3, 2.3),
+			CFrame = cf * CFrame.new(0, 6.25, 0) * UP, Color = AQUA, Material = NEON, Transparency = 0.35 }, m)
+		return m
+	end
+
+	-- Tilting giant bookshelf plank (tag "TrickShelf") matching Lane 2 TrickShelf.luau runtime contract.
+	-- cf = plank centre with LookVector pointing outward into the room from the bookcase wall.
+	function FK.trickShelf(cf: CFrame, size: Vector3, opts: { [string]: any }?, parent: Instance): Model
+		local o = opts or {}
+		local m = model(o.name or "TrickShelf", "TrickShelf", cf, parent)
+		m:SetAttribute("TiltDeg", o.tiltDeg or 38)
+		m:SetAttribute("WarnTime", o.warnTime or 0.45)
+		m:SetAttribute("TipTime", o.tipTime or 0.35)
+		m:SetAttribute("HoldTime", o.holdTime or 1.2)
+		m:SetAttribute("ResetTime", o.resetTime or 1.6)
+		m:SetAttribute("LaunchBonus", o.launchBonus or 34)
+
+		local board = variant(part({
+			Name = "Board",
+			Size = size,
+			CFrame = cf,
+			Color = o.color or hex("7A4528"),
+			Material = WOOD,
+			CanCollide = true,
+		}, m), "L2_Planks")
+		m.PrimaryPart = board
+
+		-- Brass edge trim and subtle coral tell stripe along the front lip
+		prop({ Name = "BrassTrim", Size = Vector3.new(size.X + 0.16, 0.36, 0.32),
+			CFrame = cf * CFrame.new(0, -size.Y * 0.18, -size.Z / 2 - 0.08),
+			Color = hex("C99342"), Material = Enum.Material.Metal }, m)
+		prop({ Name = "TipTell", Size = Vector3.new(size.X - 0.4, 0.14, 0.55),
+			CFrame = cf * CFrame.new(0, size.Y / 2 + 0.05, -size.Z / 2 + 0.42),
+			Color = CORAL, Material = SMOOTH }, m)
+
+		-- Crooked brass wall brackets mounted beneath the plank
+		for _, sx in { -1, 1 } do
+			local bx = sx * (size.X * 0.34)
+			local tilt = sx * math.rad(if sx < 0 then 9 else -13)
+			local bcf = cf * CFrame.new(bx, -size.Y / 2 - 1.1, size.Z * 0.18) * CFrame.Angles(0, 0, tilt)
+			variant(prop({ Name = "BracketPlate", Size = Vector3.new(0.75, 2.4, 0.4),
+				CFrame = cf * CFrame.new(bx, -size.Y / 2 - 1.2, size.Z / 2 - 0.15),
+				Color = BRONZE, Material = Enum.Material.Metal }, m), "L2_Bronze")
+			variant(prop({ Name = "BracketArm", Size = Vector3.new(0.6, 0.55, size.Z * 0.72),
+				CFrame = bcf * CFrame.new(0, 0.7, -size.Z * 0.14),
+				Color = hex("B9803F"), Material = Enum.Material.Metal }, m), "L2_Bronze")
+			variant(prop({ Name = "BracketStrut", Size = Vector3.new(0.45, 2.2, 0.45),
+				CFrame = bcf * CFrame.Angles(math.rad(-42), 0, 0),
+				Color = hex("9C6830"), Material = Enum.Material.Metal }, m), "L2_Bronze")
+		end
+
+		-- 3-4 colorful angled giant hardcover SlideBook props resting atop the plank
+		local bookPalette = {
+			{ cover = "C94A3E", spine = "9E3228", band = "E8C060" },
+			{ cover = "2E6F9E", spine = "1E4E72", band = "F4E6CC" },
+			{ cover = "3D8E5A", spine = "29633E", band = "E8C060" },
+			{ cover = "8E56A8", spine = "64397A", band = "FFD88A" },
+		}
+		local bookCount = o.bookCount or 4
+		for i = 1, bookCount do
+			local pal = bookPalette[(i - 1) % #bookPalette + 1]
+			local frac = if bookCount > 1 then (i - 1) / (bookCount - 1) - 0.5 else 0
+			local bx = frac * (size.X * 0.72)
+			local bh = 2.6 + (i % 3) * 0.9
+			local bw = 1.4 + (i % 2) * 0.45
+			local bd = size.Z * 0.62
+			local lean = math.rad((i % 2 == 0 and 1 or -1) * (10 + i * 3))
+			local yaw = math.rad((i % 3 - 1) * 8)
+			local bkCF = cf * CFrame.new(bx, size.Y / 2 + bh / 2 - 0.1, size.Z * 0.12) * CFrame.Angles(0, yaw, lean)
+			local bk = prop({ Name = "SlideBook", Size = Vector3.new(bw, bh, bd), CFrame = bkCF,
+				Color = hex(pal.cover), Material = Enum.Material.Fabric }, m)
+			prop({ Name = "BookSpine", Size = Vector3.new(bw + 0.08, bh + 0.08, 0.35),
+				CFrame = bkCF * CFrame.new(0, 0, -bd / 2 + 0.06), Color = hex(pal.spine), Material = Enum.Material.Fabric }, bk)
+			prop({ Name = "BookPages", Size = Vector3.new(bw - 0.28, bh - 0.28, bd - 0.34),
+				CFrame = bkCF * CFrame.new(0, 0, 0.12), Color = hex("F5ECD7"), Material = SMOOTH }, bk)
+			prop({ Name = "BookBand", Size = Vector3.new(bw + 0.12, 0.24, 0.38),
+				CFrame = bkCF * CFrame.new(0, bh * 0.26, -bd / 2 + 0.06), Color = hex(pal.band), Material = Enum.Material.Metal }, bk)
+		end
+
+		return m
+	end
+
+	-- Diegetic plush throw pillow bounce (tag "BouncePad") for cozy toy-scale beds/floors.
+	function FK.pillowBounce(top: Vector3, size: Vector3, power: number, parent: Instance, color: Color3?): BasePart
+		local h = math.max(2, size.Y)
+		local cf = CFrame.new(top - Vector3.new(0, h / 2, 0))
+		local hit = part({
+			Name = "BouncePad",
+			Size = Vector3.new(size.X, h, size.Z),
+			CFrame = cf,
+			Transparency = 1,
+			CanCollide = true,
+		}, parent)
+		hit:SetAttribute("Power", power)
+		hit:SetAttribute("BounceStyle", "Trampoline")
+		CollectionService:AddTag(hit, "BouncePad")
+		local body = prop({
+			Name = "PlushPillow",
+			Size = Vector3.new(size.X * 1.06, h * 1.15, size.Z * 1.06),
+			CFrame = cf,
+			Color = color or hex("FFF0D8"),
+			Material = Enum.Material.Fabric,
+		}, hit)
+		Instance.new("SpecialMesh", body).MeshType = Enum.MeshType.Sphere
+		local piping = prop({
+			Name = "Piping",
+			Size = Vector3.new(size.X * 0.94, h * 0.32, size.Z * 0.94),
+			CFrame = cf * CFrame.new(0, 0.05, 0),
+			Color = CORAL,
+			Material = Enum.Material.Fabric,
+		}, hit)
+		Instance.new("SpecialMesh", piping).MeshType = Enum.MeshType.Sphere
+		prop({
+			Name = "ButtonTuft",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.45, 1.4, 1.4),
+			CFrame = cf * CFrame.new(0, h * 0.42, 0) * UP,
+			Color = TEAL,
+			Material = SMOOTH,
+		}, hit)
+		return hit
 	end
 
 	return FK

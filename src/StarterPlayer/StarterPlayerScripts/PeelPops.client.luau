@@ -101,29 +101,82 @@ local function updateLook(p: Player)
 	end
 end
 
----------------------------------------------------------------- HUD timer chip
+-- Clear verb callouts on pickup and concise action hints on the unified timer chip.
+local CALLOUTS: { [string]: string } = {
+	GaleStride = "GALE STRIDE \u{2014} RUN ON ANY WALL!",
+	FlareCitrus = "FLARE CITRUS \u{2014} CLICK / F TO SHOOT FIREBALLS!",
+	BloomPod = "BLOOM POD \u{2014} JUMP MID-AIR FOR SPRING PAD!",
+	AnchorLash = "ANCHOR LASH \u{2014} JUMP TO WHIP / SLIDE TO SLAM!",
+	FeatherPeel = "FEATHER PEEL \u{2014} FLOATY LOW-G JUMPS!",
+	GlideLeaf = "GLIDE LEAF \u{2014} HOLD JUMP TO GLIDE!",
+	RocketPop = "ROCKET POP \u{2014} JUMP MID-AIR TO BOOST!",
+	BubbleShield = "BUBBLE SHIELD \u{2014} SAVES YOU FROM FALLS!",
+	BananaMagnet = "BANANA MAGNET \u{2014} PULLS NEARBY BANANAS!",
+	PhaseFruit = "PHASE FRUIT \u{2014} WALK THROUGH GHOST WALLS!",
+	Speed = "ZEST RUSH \u{2014} TURBO SPRINT SPEED!",
+	ZestRush = "ZEST RUSH \u{2014} TURBO SPRINT SPEED!",
+	SuperJump = "SPRING SEED \u{2014} MEGA HIGH JUMPS!",
+	SpringSeed = "SPRING SEED \u{2014} MEGA HIGH JUMPS!",
+	MiniZippit = "MINI ZIPPIT \u{2014} TINY FOR SECRET TUNNELS!",
+	BigZippit = "BIG ZIPPIT \u{2014} SMASH CRACKED CRATES!",
+}
+local CHIP_HINTS: { [string]: string } = {
+	GaleStride = "GALE STRIDE \u{2022} WALL RUN",
+	BloomPod = "BLOOM POD \u{2022} JUMP IN AIR",
+	AnchorLash = "ANCHOR LASH \u{2022} JUMP / SLIDE",
+	FeatherPeel = "FEATHER \u{2022} LOW-G JUMPS",
+	GlideLeaf = "GLIDE \u{2022} HOLD JUMP",
+	RocketPop = "ROCKET \u{2022} JUMP IN AIR",
+	BubbleShield = "SHIELD \u{2022} FALL SAVE",
+	BananaMagnet = "MAGNET \u{2022} PULLING",
+	PhaseFruit = "PHASE \u{2022} GHOST WALLS",
+	Speed = "ZEST RUSH \u{2022} TURBO",
+	ZestRush = "ZEST RUSH \u{2022} TURBO",
+	SuperJump = "SPRING SEED \u{2022} HIGH JUMP",
+	SpringSeed = "SPRING SEED \u{2022} HIGH JUMP",
+	MiniZippit = "MINI \u{2022} TINY FORM",
+	BigZippit = "BIG \u{2022} SMASH CRATES",
+}
+
+---------------------------------------------------------------- HUD timer chip (unified frosted-glass style)
 local gui = Instance.new("ScreenGui")
 gui.Name = "PeelPopTimer"
 gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 local chip = Instance.new("Frame")
+chip.Name = "TimerPill"
 chip.AnchorPoint = Vector2.new(1, 0)
-chip.Position = UDim2.new(1, -12, 0, 60)
-chip.Size = UDim2.fromOffset(170, 44)
+chip.Position = UDim2.new(1, -14, 0, 56)
+chip.Size = UDim2.fromOffset(230, 46)
+chip.BackgroundColor3 = Color3.fromHex("1E2028")
+chip.BackgroundTransparency = 0.28
+chip.BorderSizePixel = 0
 chip.ZIndex = 5
-UI.surface(chip, 14)
+UI.corner(chip, 14)
+local chipRim = Instance.new("UIStroke")
+chipRim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+chipRim.Color, chipRim.Thickness, chipRim.Transparency = Color3.new(1, 1, 1), 1.4, 0.56
+chipRim.Parent = chip
+local chipGrad = Instance.new("UIGradient")
+chipGrad.Rotation = 90
+chipGrad.Color = ColorSequence.new(Color3.fromHex("464B58"), Color3.fromHex("16181F"))
+chipGrad.Parent = chip
 chip.Visible = false
 local label = Instance.new("TextLabel")
 label.BackgroundTransparency = 1
-label.Size = UDim2.new(1, -16, 0, 26)
-label.Position = UDim2.fromOffset(8, 3)
-label.Font, label.TextSize, label.TextColor3 = UI.FONT, 18, UI.PLUM
+label.Size = UDim2.new(1, -22, 0, 26)
+label.Position = UDim2.fromOffset(11, 5)
+label.Font, label.TextSize, label.TextColor3 = UI.FONT, 14, Color3.fromHex("FFF7E6")
+label.TextXAlignment = Enum.TextXAlignment.Left
 label.ZIndex = 6
+local labelStroke = Instance.new("UIStroke")
+labelStroke.Color, labelStroke.Thickness, labelStroke.Transparency = Color3.fromHex("16131C"), 1.2, 0.45
+labelStroke.Parent = label
 label.Parent = chip
 local barBack = Instance.new("Frame")
-barBack.BackgroundColor3, barBack.BorderSizePixel = UI.LAVENDER_SOFT, 0
-barBack.Position, barBack.Size = UDim2.fromOffset(10, 31), UDim2.new(1, -20, 0, 6)
+barBack.BackgroundColor3, barBack.BackgroundTransparency, barBack.BorderSizePixel = Color3.new(1, 1, 1), 0.78, 0
+barBack.Position, barBack.Size = UDim2.fromOffset(11, 33), UDim2.new(1, -22, 0, 6)
 barBack.ZIndex = 6
 UI.corner(barBack, 3)
 barBack.Parent = chip
@@ -274,6 +327,31 @@ end
 player.CharacterRemoving:Connect(clearBloom)
 local lastSafe: Vector3? = nil
 local savedGoldenRadius = (Config :: any).Golden.PickupRadius
+local magnetHome: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local magnetPulled: { [BasePart]: boolean } = {}
+local function restoreMagnet(dt: number?, snapAll: boolean)
+	for b in magnetPulled do
+		local home = magnetHome[b]
+		if not b.Parent or not home then
+			magnetPulled[b] = nil
+		elseif snapAll or not dt then
+			b.CFrame = home
+			magnetPulled[b] = nil
+		else
+			local alpha = math.clamp(dt * 12, 0, 1)
+			local nextCf = b.CFrame:Lerp(home, alpha)
+			if (nextCf.Position - home.Position).Magnitude < 0.05 then
+				b.CFrame = home
+				magnetPulled[b] = nil
+			else
+				b.CFrame = nextCf
+			end
+		end
+	end
+end
+player.CharacterRemoving:Connect(function()
+	restoreMagnet(nil, true)
+end)
 local lastJumpReq = 0
 local ghostOff, wallsOff = false, {} :: { [Instance]: boolean }
 UserInputService.JumpRequest:Connect(function()
@@ -513,6 +591,7 @@ Juice.ResetFired.Event:Connect(function()
 	clearBloom()
 	clearSlam()
 	clearShots()
+	restoreMagnet(nil, true)
 	if active(player) then
 		remote:FireServer("drop")
 	end
@@ -535,13 +614,15 @@ RunService.PreSimulation:Connect(function(dt: number)
 		if slamTrail then clearSlam() end
 		if lastKind == "BananaMagnet" then
 			(Config :: any).Golden.PickupRadius = savedGoldenRadius
+			restoreMagnet(nil, true)
 		end
 		if kind == "BananaMagnet" then
 			(Config :: any).Golden.PickupRadius = PP.MagnetRadius
 		end
 		if kind then
 			usedRocket = false
-			Juice.CalloutFired:Fire(string.upper(def.name) .. "!", def.color)
+			local callout = CALLOUTS[kind] or (def.powerup and CALLOUTS[def.powerup]) or (string.upper(def.name) .. "!")
+			Juice.CalloutFired:Fire(callout, def.color)
 		end
 		if lastKind == "BigZippit" or lastKind == "FlareCitrus" then -- crates you smashed grow back once you are small again
 			for w in wallsOff do
@@ -560,13 +641,15 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	setGhosts(kind == "PhaseFruit")
 	fireButton.Visible = kind == "FlareCitrus" and shots > 0 and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	-- timer chip
-	if kind and def then
+	-- timer chip (hidden while world menu is open)
+	if kind and def and not player:GetAttribute("WorldMenuOpen") then
 		local left = (player:GetAttribute("PeelPopEndsAt") :: number) - workspace:GetServerTimeNow()
 		chip.Visible = true
-		local hint = if kind == "FlareCitrus" then "Flare Citrus x" .. shots elseif kind == "RocketPop" then "Jump again to dash" elseif kind == "BloomPod" then "Jump again to toss" else def.name
+		local hint = if kind == "FlareCitrus"
+			then ("FIREBALL x%d \u{2022} F / CLICK"):format(shots)
+			else CHIP_HINTS[kind] or (def.powerup and CHIP_HINTS[def.powerup]) or string.upper(def.name)
 		label.Text = ("%s  %.1fs"):format(hint, math.max(0, left))
-		chip.Size = UDim2.fromOffset(if hint == def.name then 170 else 240, 44)
+		chip.Size = UDim2.fromOffset(math.max(220, #label.Text * 8 + 28), 46)
 		bar.BackgroundColor3 = def.color
 		bar.Size = UDim2.fromScale(math.clamp(left / def.duration, 0, 1), 1)
 	else
@@ -628,15 +711,37 @@ RunService.PreSimulation:Connect(function(dt: number)
 		Sfx.cue("mushroom", 2)
 		Juice.CalloutFired:Fire("SAVED BY THE BUBBLE!", def.color)
 		remote:FireServer("drop")
-	elseif kind == "BananaMagnet" then -- pull bananas in reach toward you (HUD's pickup then takes them; the server re-checks at 9)
+	elseif kind == "BananaMagnet" then -- pull uncollected bananas safely and restore original CFrame once released
+		local inRange: { [BasePart]: boolean } = {}
 		local maps = workspace:FindFirstChild("Maps")
 		for _, m in (if maps then maps:GetChildren() else {}) do
 			local folder = m:FindFirstChild("Bananas")
 			for _, b in (if folder then folder:GetChildren() else {}) do
-				if b:IsA("BasePart") then
+				if b:IsA("BasePart") and b.LocalTransparencyModifier < 0.99 then
 					local d = root.Position - b.Position
 					if d.Magnitude < PP.MagnetRadius and d.Magnitude > 1 then
-						b.CFrame += d.Unit * math.min(d.Magnitude, 40 * dt)
+						if not magnetHome[b] then
+							magnetHome[b] = b.CFrame
+						end
+						magnetPulled[b] = true
+						inRange[b] = true
+						b.CFrame += d.Unit * math.min(d.Magnitude, 44 * dt)
+					end
+				end
+			end
+		end
+		for b in magnetPulled do
+			if not inRange[b] then
+				local home = magnetHome[b]
+				if not b.Parent or not home then
+					magnetPulled[b] = nil
+				else
+					local nextCf = b.CFrame:Lerp(home, math.clamp(dt * 10, 0, 1))
+					if (nextCf.Position - home.Position).Magnitude < 0.05 then
+						b.CFrame = home
+						magnetPulled[b] = nil
+					else
+						b.CFrame = nextCf
 					end
 				end
 			end

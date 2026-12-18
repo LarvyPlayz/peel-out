@@ -4,7 +4,6 @@ return {
 	name = "Hanging Canopy Swings & Timber Wall-Runs", floor = "Forest River",
 	entries = {
 		{ kind = "node", name = "Buttress", box = { -22,6,-98,-74 }, top = 10 },
-		{ kind = "sign", at = { -17,10,-95 }, facing = { 1,0,0 }, text = "SWING ON THE CENTRE BEAT", width = 13 },
 		{ kind = "movingGrapple", pivot = { -46,50,-100 }, look = { 0,0,1 }, armLen = 14, ropeLen = 10, ampDeg = 42, period = 4.2, offset = 0, why = "West swing from the hollow to the orchid crook." },
 		{ kind = "node", name = "WestRelease", box = { -56,-56,-86,-86 }, top = 12 },
 		{ kind = "deck", name = "Crook", box = { -92,-62,-99,-74 }, top = 12 },
@@ -15,7 +14,6 @@ return {
 		{ kind = "node", name = "SouthRelease", box = { -74,-74,-42,-42 }, top = 15 },
 		{ kind = "deck", name = "Split", box = { -92,-56,-30,1 }, top = 14 },
 		{ kind = "banana", at = { -74,16.5,-17 } },
-		{ kind = "sign", at = { -63,14,-19 }, facing = { -1,0,0 }, text = "GALE  >  INSIDE CUT", width = 11 },
 		{ kind = "peelPop", at = { -62,14,-3 }, pop = "GaleStride", why = "Run across unmarked heartwood to cut the bend." },
 		{ kind = "part", name = "GaleBark", center = { -29,21,-4 }, size = { 54,16,2 } },
 		{ kind = "node", name = "GaleEntry", box = { -51,-51,-1.45,-1.45 }, top = 17 },

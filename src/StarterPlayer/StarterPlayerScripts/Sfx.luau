@@ -145,6 +145,23 @@ function Sfx.playBanana(n: number, total: number)
 	shot("blip", 0.2, pitch * 2, 0.02) -- octave shimmer
 end
 
+-- equal-temperament pentatonic musical scale (0, 2, 4, 7, 9, 12, 14, 16 semitones) + sparkle chord on every 8th step
+local SCALE_SEMI = { 0, 2, 4, 7, 9, 12, 14, 16 }
+function Sfx.playScale(stepIndex: number, volMul: number?)
+	local v = volMul or 1
+	local n = math.max(1, math.floor(stepIndex))
+	local idx = ((n - 1) % #SCALE_SEMI) + 1
+	local pitch = 2 ^ (SCALE_SEMI[idx] / 12)
+	shot("blip", 0.55 * v, pitch)
+	shot("blip", 0.18 * v, pitch * 2, 0.018) -- light bell shimmer
+	if n % 8 == 0 then
+		-- sparkle resolution chord on the 8th step
+		for i, semi in { 12, 16, 19, 24 } do
+			shot("blip", 0.34 * v, 2 ^ (semi / 12), i * 0.028)
+		end
+	end
+end
+
 ---------------------------------------------------------------- loops
 
 local function loop(key: string): Sound

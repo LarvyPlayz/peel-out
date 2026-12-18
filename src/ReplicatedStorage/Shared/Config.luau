@@ -169,7 +169,7 @@ local Config = {
 		EyeLagUp = 0.4,
 		EyeSnap = 12, -- a vertical jump larger than this snaps (teleport, respawn)
 		ViewmodelScale = 0.4, -- hands are drawn this fraction of their size, this fraction of the distance
-		DefaultFirstPerson = true, -- V toggles 1P / 3P
+		DefaultFirstPerson = false, -- 3rd-person default; V toggles 1P / 3P
 		ThirdPersonDist = 12, -- 3P zoom is clamped around this
 	},
 
@@ -265,7 +265,7 @@ local Config = {
 
 -- Ship run (2026-12-11): maps that are linear courses although not named Course_n (InCourse, finish pay, board title).
 -- A map only becomes runnable once it has a Start part + Bananas folder (SpeedrunService.course).
-Config.CourseMaps = { KiteRun = true } :: { [string]: boolean }
+Config.CourseMaps = { KiteRun = true } :: { [string]: any }
 
 -- Ship Builder B (2026-12-11): shop / monetization / pets config. Producer: paste above `return Config` in Config.luau.
 -- Prices from docs/ship/prices.md. Every id = 0 means "not created on Creator Hub yet": the item is hidden from
@@ -306,15 +306,15 @@ Config.Shop = {
 	MaxPets = 100, -- inventory cap; hatching / buying refuses when full
 	Rarities = shopOdds,
 	Passes = {
-		{ key = "VIP", id = 0, name = "VIP", desc = "+20% bananas, VIP trail and VIP name tag", robux = 399, multiplier = 1.2 },
-		{ key = "DoubleBananas", id = 0, name = "2x Bananas", desc = "Double every banana you earn", robux = 299, multiplier = 2 },
-		{ key = "PetSlots", id = 0, name = "+2 Pet Slots", desc = "Equip 2 more pets", robux = 149, multiplier = 1, extraSlots = 2 },
+		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
+		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
+		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
-		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 bananas", robux = 25, bananas = 300 },
-		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 bananas", robux = 49, bananas = 700 },
-		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 bananas", robux = 99, bananas = 1650 },
-		{ key = "Bananas_XL", id = 0, name = "Banana Haul", desc = "3,600 bananas", robux = 199, bananas = 3600 },
+		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 cosmetic bananas", robux = 25, bananas = 300 },
+		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 cosmetic bananas", robux = 49, bananas = 700 },
+		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 cosmetic bananas", robux = 99, bananas = 1650 },
+		{ key = "Bananas_XL", id = 0, name = "Banana Haul", desc = "3,600 cosmetic bananas", robux = 199, bananas = 3600 },
 	},
 	Trails = { -- pure cosmetic Trail on the character
 		{ id = "trail_cloud", name = "Cloud Puff", color = Color3.fromRGB(255, 244, 224), cost = 125 },
@@ -552,8 +552,98 @@ Config.PeelPops.Kinds.GaleStride = { name = "Gale Stride", duration = 14, color 
 Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, color = Color3.fromHex("FF6E40") }
 Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
 Config.WorldMap = {
-	Images = { peelhaven = "", vinewild = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+	Images = { giantroom = "", peelhaven = "", vinewild = "", starlight = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+	Flagships = {
+		{
+			id = "GiantRoom",
+			title = "THE GIANT ROOM",
+			subtitle = "Toy-Scale Collectathon Sandbox",
+			difficulty = "FEATURED",
+			camPos = Vector3.new(2400, 272, 6086),
+			camLook = Vector3.new(2400, 250, 5945),
+			lighting = "GIANTROOM",
+			goldPrefix = "GR_",
+			goldTotal = 3,
+		},
+		{
+			id = "VinewildCanopy",
+			title = "EMERALD CANOPY",
+			subtitle = "Sunlit Forest Basin Sandbox",
+			difficulty = "BEGINNER",
+			camPos = Vector3.new(6062, 262, 6695),
+			camLook = Vector3.new(5985, 224, 6755),
+			lighting = "JUNGLE",
+			goldPrefix = "VW_",
+			goldTotal = 4,
+		},
+		{
+			id = "Lobby2",
+			title = "PEELHAVEN PLAZA",
+			subtitle = "Sunlit Sky Village Hub",
+			difficulty = "HUB",
+			visit = true,
+			camPos = Vector3.new(6000, 255, 6168),
+			camLook = Vector3.new(6000, 224, 6000),
+			lighting = "LANTERN",
+			goldPrefix = "HUB_",
+			goldTotal = 3,
+		},
+		{
+			id = "StarlightPipeway",
+			title = "STARLIGHT PIPEWAY",
+			subtitle = "Pull-Stars, 2D Mural & Gravity",
+			difficulty = "ADVANCED",
+			camPos = Vector3.new(2370, 290, 8228),
+			camLook = Vector3.new(2402, 274, 8090),
+			lighting = "STARLIGHT",
+			goldPrefix = "SP_",
+			goldTotal = 3,
+		},
+	} :: {
+		{
+			id: string,
+			title: string,
+			subtitle: string,
+			difficulty: string,
+			visit: boolean?,
+			camPos: Vector3,
+			camLook: Vector3,
+			lighting: string,
+			goldPrefix: string,
+			goldTotal: number,
+		}
+	},
 }
+Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
+Config.Pipe2D = { MoveSpeed = 28, JumpSpeed = 38, RiseGravity = 84, FallGravity = 118, CamFov = 30 }
+Config.GravityFlip = { FlipTime = 0.42, RunSpeed = 30, JumpSpeed = 30, RiseGravity = 68, FallGravity = 96 }
+Config.CourseMaps.GiantRoom = {
+	name = "The Giant Room",
+	bananas = 14,
+	anyOrder = true,
+	rainbow = 65000,
+	gold = 90000,
+	silver = 125000,
+	bronze = 180000,
+	minMs = 15000,
+}
+Config.Menu.Names.GiantRoom = "The Giant Room"
+Config.MinRunMs.GiantRoom = 15000
+Config.Medals.GiantRoom = { Rainbow = 65000, Gold = 90000, Silver = 125000, Bronze = 180000 }
+table.insert(Config.Menu.Order, 1, "GiantRoom")
+Config.CourseMaps.StarlightPipeway = {
+	name = "Starlight Pipeway",
+	bananas = 15,
+	rainbow = 55000,
+	gold = 72000,
+	silver = 95000,
+	bronze = 125000,
+	minMs = 18000,
+}
+Config.Menu.Names.StarlightPipeway = "Starlight Pipeway"
+Config.MinRunMs.StarlightPipeway = 18000
+Config.Medals.StarlightPipeway = { Rainbow = 55000, Gold = 72000, Silver = 95000, Bronze = 125000 }
+table.insert(Config.Menu.Order, table.find(Config.Menu.Order, "Hub") or #Config.Menu.Order + 1, "StarlightPipeway")
 -- Provisional targets in seconds. Calibrate against recorded laps after playtesting.
 local function registerCourse(id: string, minimum: number, rainbow: number, gold: number, silver: number, bronze: number)
 	Config.CourseMaps[id] = true

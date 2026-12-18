@@ -1,7 +1,8 @@
--- Controller smoke test with synchronous UI events. Does not render or call the network.
+-- Controller smoke test for the 4-flagship live 3D StartMenu. Does not render or call the network.
 local h = require("./MapHarness")
 local env = table.clone(h.env)
 local fs, luau = require("@lune/fs"), require("@lune/luau")
+
 local function signal()
 	local callbacks = {}
 	return {
@@ -14,9 +15,12 @@ local function signal()
 		Wait = function() end,
 	}
 end
+
 local last = {}
+local createdGuis = {}
 local function instance(class)
 	local item = {
+		ClassName = class,
 		AbsoluteSize = env.Vector2.new(1366, 768),
 		Activated = signal(),
 		MouseEnter = signal(),
@@ -25,16 +29,19 @@ local function instance(class)
 		RenderStepped = signal(),
 		InputBegan = signal(),
 		ChildAdded = signal(),
+		Event = signal(),
+		Position = { X = { Offset = 0 }, Y = { Offset = 0 } },
 		changes = {},
 		attrs = {},
 	}
+	if class == "ScreenGui" then table.insert(createdGuis, item) end
 	function item:GetChildren() return {} end
 	function item:WaitForChild(name)
 		if not self[name] then self[name] = instance(name) end
 		return self[name]
 	end
 	function item:FindFirstChild(name) return self[name] end
-	function item:IsA(kind) return kind == "RemoteEvent" end
+	function item:IsA(kind) return kind == "RemoteEvent" or kind == "BindableEvent" or kind == class end
 	function item:Destroy() self.removed = true end
 	function item:ClearAllChildren() end
 	function item:GetPropertyChangedSignal() return signal() end
@@ -48,13 +55,14 @@ local function instance(class)
 		self:GetAttributeChangedSignal(name):Fire()
 	end
 	function item:FireServer(id)
-		if class == "GoToCourse" or class == "GoToRep" then
+		if class == "GoToCourse" then
 			last.remote, last.id = class, id
 			self.OnClientEvent:Fire(id)
 		end
 	end
 	return item
 end
+
 local services = instance("services")
 services.GetService = services.WaitForChild
 services:GetService("Players").LocalPlayer = instance("player")
@@ -63,7 +71,7 @@ local shared = rs:WaitForChild("Shared")
 local run = services:GetService("RunService")
 function run:BindToRenderStep(_, _, fn)
 	self.bound = fn
-	fn()
+	fn(0.1)
 end
 function run:UnbindFromRenderStep() self.bound = nil end
 services:GetService("UserInputService").GetFocusedTextBox = function() end
@@ -77,60 +85,127 @@ services:GetService("TweenService").Create = function(_, object, _, values)
 		Completed = signal(),
 	}
 end
-env.game, env.script, env.workspace = services, { Parent = instance("scripts") }, { CurrentCamera = { FieldOfView = 73 } }
+
+env.game = services
+env.script = instance("StartMenu")
+env.script.Parent = instance("scripts")
+env.workspace = { CurrentCamera = { FieldOfView = 73 } }
 env.Instance = { new = instance }
 env.task = { spawn = function(f) f() end, wait = function() end }
-env.Random = {
-	new = function()
-		return { NextNumber = function() return 0.5 end, NextInteger = function(_, n) return n end }
-	end,
-}
 env.TweenInfo = { new = function() end }
 env.last = last
+env.createdGuis = createdGuis
 env.require = function(module)
 	if module == shared.Config then return h.C end
-	if module == shared.Sets then return h.load("ReplicatedStorage/Shared/Sets") end
 	return { cue = function() end }
 end
+
 local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/StartMenu.client.luau")
 luau.load(src .. [[
+-- Initial live 3D boot checks
 assert(orbiting and gui.Enabled and Scrim.Modal and Run.bound)
-local effect=focus
-player:SetAttribute("SkipStartMenu",true)
-assert(effect.removed and not Run.bound and not gui.Enabled and workspace.CurrentCamera.CameraType==Enum.CameraType.Custom)
-Input.InputBegan:Fire({KeyCode=Enum.KeyCode.M},false)
-assert(gui.Enabled and backdrop.Visible and #nodes==6)
-nodes[4].Activated:Fire()
-launch.Activated:Fire()
-assert(not last.id)
-local state={}
-for i,w in worlds do
-	state[i]={unlocked=true, reps={}, beaten=0, setMap=w.courses[1][1]}
-	for j in Sets.Sets[i].reps do state[i].reps[j]={unlocked=true} end
+assert(Scrim.BackgroundTransparency == 1, "No opaque scrim allowed")
+assert(focus and focus.FarIntensity <= 0.08, "DepthOfField FarIntensity must stay <= 0.08")
+for _, g in createdGuis do
+	assert(g.Name ~= "WorldButton", "Standalone WorldButton ScreenGui must be removed")
 end
-remotes.SetsState.OnClientEvent:Fire({sets=state})
-remotes.MenuState.OnClientEvent:Fire({courses={{mapId="ApexGauntlet",pbMs=75430}}})
-remotes.GoldenEvent.OnClientEvent:Fire({found={"APEX_1","VW_2"}})
-for i,w in worlds do
-	nodes[i].Activated:Fire()
-	if i==1 then assert(progress.Text:find("01:15.43") and progress.Text:find("1/5")) end
-	for j,entry in w.courses do
-		assert(slot==j and allowed and courseLabel.Text==entry[2])
-		launch.Activated:Fire()
-		assert(last.id==entry[1] and last.remote==(if entry[6] then "GoToRep" else "GoToCourse"))
-		assert(not gui.Enabled)
-		worldButton.Activated:Fire()
-		nextCourse.Activated:Fire()
+assert(#flagships == 4 and #cards == 4, "Expected exactly 4 flagship cards")
+assert(flagships[1].id == "GiantRoom", "Flagship #1 must be GiantRoom")
+assert(flagships[2].id == "VinewildCanopy", "Flagship #2 must be VinewildCanopy")
+assert(flagships[3].id == "Lobby2", "Flagship #3 must be Lobby2")
+assert(flagships[4].id == "StarlightPipeway", "Flagship #4 must be StarlightPipeway")
+assert(flagships[4].goldTotal == 3, "StarlightPipeway goldTotal must be 3")
+assert(selected == 1, "Default selection must be GiantRoom (index 1)")
+
+-- Camera swoop, PreviewLighting & non-duplicated subtitle check across all 4 cards
+for i, entry in flagships do
+	cards[i].button.Activated:Fire()
+	assert(selected == i)
+	assert(camTargetPos == entry.camPos, "Camera target pos must match flagship " .. entry.id)
+	assert(camTargetLook == entry.camLook, "Camera target look must match flagship " .. entry.id)
+	assert(player:GetAttribute("PreviewLighting") == entry.lighting, "PreviewLighting mismatch for " .. entry.id)
+	assert(cardSub.Text == entry.subtitle, "Subtitle mismatch for " .. entry.id)
+	assert(not cardSub.Text:find(entry.difficulty, 1, true), "Subtitle must not duplicate difficulty badge for " .. entry.id)
+	assert(diffText.Text == entry.difficulty, "Difficulty badge mismatch for " .. entry.id)
+	Run.bound(0.5)
+	if entry.isHub then
+		assert(pbText.Text == "FREE ROAM")
+		assert(launchText.Text:find("EXPLORE"))
+	else
+		assert(launchText.Text:find("PLAY"))
 	end
 end
-Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},false)
-assert(gui.Enabled and backdrop.Visible)
-Input.InputBegan:Fire({KeyCode=Enum.KeyCode.ButtonB},true)
-assert(not gui.Enabled)
-show("title")
-Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},true)
-assert(gui.Enabled and title.Visible)
-Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},false)
-assert(not gui.Enabled)
-print("Title cleanup, M, lock, PB, goldens and 69 launch destinations: ALL PASS")
+
+-- Medals, PB & Golden counts
+remotes.MenuState.OnClientEvent:Fire({
+	courses = {
+		{ mapId = "GiantRoom", pbMs = 105430 },
+		{ mapId = "VinewildCanopy", pbMs = 39500 },
+		{ mapId = "StarlightPipeway", pbMs = 68200 },
+	},
+})
+remotes.GoldenEvent.OnClientEvent:Fire({ found = { "GR_1", "GR_2", "VW_1", "SP_1" }, total = 13 })
+
+cards[1].button.Activated:Fire()
+assert(pbText.Text == "PB 01:45.43", "Expected PB 01:45.43, got " .. tostring(pbText.Text))
+assert(goldBadge.Text == "GOLD 2/3", "Expected GOLD 2/3, got " .. tostring(goldBadge.Text))
+assert(totalGoldLabel.Text == "4 / 13", "Expected total gold 4 / 13, got " .. tostring(totalGoldLabel.Text))
+assert(medals[1].disc.BackgroundTransparency < 0.2, "GiantRoom Bronze should be lit")
+assert(medals[2].disc.BackgroundTransparency < 0.2, "GiantRoom Silver should be lit")
+assert(medals[3].disc.BackgroundTransparency > 0.5, "GiantRoom Gold should be unlit at 105.43s")
+
+cards[2].button.Activated:Fire()
+assert(pbText.Text == "PB 00:39.50", "Expected PB 00:39.50, got " .. tostring(pbText.Text))
+assert(goldBadge.Text == "GOLD 1/4", "Expected GOLD 1/4, got " .. tostring(goldBadge.Text))
+assert(medals[3].disc.BackgroundTransparency < 0.2, "Vinewild Rainbow/Gold should be lit at 39.50s")
+
+cards[4].button.Activated:Fire()
+assert(pbText.Text == "PB 01:08.20", "Expected PB 01:08.20, got " .. tostring(pbText.Text))
+assert(goldBadge.Text == "GOLD 1/3", "Expected GOLD 1/3, got " .. tostring(goldBadge.Text))
+assert(medals[3].disc.BackgroundTransparency < 0.2, "StarlightPipeway Gold should be lit at 68.20s")
+
+-- SkipStartMenu cleanup
+local effect = focus
+player:SetAttribute("SkipStartMenu", true)
+assert(effect.removed and not Run.bound and not gui.Enabled)
+assert(player:GetAttribute("TitleOrbit") == nil and player:GetAttribute("PreviewLighting") == nil)
+assert(workspace.CurrentCamera.CameraType == Enum.CameraType.Custom)
+
+-- M toggle & PLAY launch for every flagship
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.M }, false)
+assert(gui.Enabled and closeBtn.Visible)
+for i, entry in flagships do
+	cards[i].button.Activated:Fire()
+	launch.Activated:Fire()
+	assert(last.id == entry.id and last.remote == "GoToCourse", "Launch failed for " .. entry.id)
+	assert(not gui.Enabled)
+	Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.M }, false)
+	assert(gui.Enabled)
+end
+
+-- Return / Space / Escape / ButtonB gating
+last.id = nil
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Return }, true)
+assert(gui.Enabled and not last.id, "Processed Return must be ignored")
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Space }, true)
+assert(gui.Enabled and not last.id, "Processed Space must be ignored")
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape }, false)
+assert(not gui.Enabled, "Escape should close when in-game")
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.M }, false)
+assert(gui.Enabled)
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.ButtonB }, true)
+assert(not gui.Enabled, "ButtonB should close when in-game")
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.M }, false)
+cards[2].button.Activated:Fire()
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Return }, false)
+assert(last.id == "VinewildCanopy" and not gui.Enabled, "Unprocessed Return must launch selected course")
+
+-- InRound lock
+Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.M }, false)
+player:SetAttribute("InRound", true)
+last.id = nil
+launch.Activated:Fire()
+assert(not last.id and gui.Enabled, "Launch must be blocked during InRound")
+
+print("4-flagship live 3D camera swoop, DoF, medals, goldens, M toggle, SkipStartMenu, PLAY launch and key gating: ALL PASS")
 ]], { environment = env, debugName = "StartMenu" })()
