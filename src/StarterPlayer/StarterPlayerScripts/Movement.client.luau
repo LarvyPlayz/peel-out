@@ -890,6 +890,9 @@ local function onJumpPressed(s: State, now: number)
 	elseif tryWallJump(s, now) then
 		s.jumpPressedAt, s.kickPressedAt = -math.huge, -math.huge
 	else
+		if st == HState.Freefall and not s.grounded then
+			Juice.AirAction:Fire()
+		end
 		s.jumpPressedAt, s.kickPressedAt = now, now -- JumpBufferTicks: kicks on contact within 6 ticks, else jumps on landing
 	end
 end

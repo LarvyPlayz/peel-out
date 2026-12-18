@@ -250,6 +250,9 @@ end
 Kit.sign("TRAINING YARD", L(-62, 0, 0).X + 6, L(0, FLOOR, 0).Y, L(0, 0, -13).Z, deco, Vector3.new(0, 0, 1), 9)
 slab("Approach", -62, 108, -5, -16, FLOOR) -- the walk-in strip from Peelhaven's side
 
+local tideworks = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Tideworks.luau?t=" .. os.clock()))()
+tideworks(Kit, FK, map)
+
 ---------------------------------------------------------------- checks
 for _, d in map:GetDescendants() do
 	if d:IsA("BasePart") then

@@ -7,6 +7,14 @@ local Config = require(script.Parent:WaitForChild("Config") :: ModuleScript)
 
 local FeatureMath = {}
 
+-- Convert impact speed to the equivalent rising speed under asymmetric gravity.
+-- A return from the pad's own apex cannot add energy on the next bounce.
+function FeatureMath.trampoline(base: number, impact: number): number
+	local j = Config.Jump
+	local recovered = math.abs(impact) * math.sqrt(j.Gravity / j.FallGravity) * 0.96
+	return math.max(base, math.min(94, recovered))
+end
+
 -- position in a repeating cycle: 0 <= result < period (offset shifts this instance's phase)
 function FeatureMath.cycle(now: number, period: number, offset: number?): number
 	return (now + (offset or 0)) % period
@@ -139,6 +147,11 @@ function FeatureMath._selfTest(): string
 	local _, tell = FeatureMath.timedOut(T.OutTime - T.Tell / 2)
 	assert(tell, "timed plank tells before it retracts")
 	assert(math.abs(FeatureMath.timedOut(T.Period - 1e-4) - 1) < 1e-3, "timed plank extends back by the cycle end")
+	local spring = FeatureMath.trampoline
+	assert(spring(48, 0) == 48 and spring(48, -30) == 48)
+	assert(spring(48, -90) > 65 and spring(48, -200) == 94)
+	local v = spring(48, -90)
+	assert(spring(48, -v * math.sqrt(Config.Jump.FallGravity / Config.Jump.Gravity)) <= v)
 	-- geyser: tell precedes erupt
 	local G = F.Geyser
 	assert(FeatureMath.geyser(G.Period - G.Erupt - G.Tell / 2) == "tell" and FeatureMath.geyser(G.Period - G.Erupt / 2) == "erupt"

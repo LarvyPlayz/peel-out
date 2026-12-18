@@ -10,7 +10,7 @@
 --     Phase Fruit lets you through lavender ghost blocks (tag "GhostBlock"), Big Zippit smashes cracked crates (tag "BreakWall"),
 --     Rocket Pop gives one mid-air burst on a jump press;
 --   * shows a timer chip under the golden-banana counter.
--- Movement / MoveMath / Juice are untouched; launches go through Juice.BounceFired like every pad.
+-- AirAction is a fresh midair press after wall and grapple checks. Bloom Pod tosses a single-use spring.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -130,14 +130,84 @@ end
 
 ---------------------------------------------------------------- own effects
 local usedRocket = false
+local lastToken: number? = nil
+local shape: any = require(script.Parent:WaitForChild("BloomShape") :: ModuleScript)
+local bloom: Model? = nil
+local function clearBloom()
+	if bloom then bloom:Destroy() end
+	bloom = nil
+end
+
+-- A private, one-use stepping stone. Sweep the feet through its plane, never
+-- create shared collision or move the player to the target.
+local function toss(root: BasePart, hum: Humanoid, forward: Vector3)
+	clearBloom()
+	local v = root.AssemblyLinearVelocity
+	local drift = Vector3.new(v.X, 0, v.Z)
+	local dir = if drift.Magnitude > 4 then drift.Unit else forward
+	local start = root.Position
+	local feet = hum.HipHeight + root.Size.Y / 2
+	local rise = math.max(0, v.Y)
+	local t = rise / Config.Jump.Gravity + math.sqrt((rise^2 / Config.Jump.Gravity + 5) / Config.Jump.FallGravity)
+	if v.Y < 0 then t = (v.Y + math.sqrt(v.Y^2 + 5 * Config.Jump.FallGravity)) / Config.Jump.FallGravity end
+	local target = start + dir * math.clamp(drift.Magnitude * t, 2, 14) - Vector3.yAxis * (feet + 2.5)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { root.Parent :: Model }
+	params.RespectCanCollide = true
+	if workspace:Raycast(start, target - start, params) then
+		Juice.CalloutFired:Fire("BLOOM POD   •   Throw over open air")
+		return false
+	end
+	local flower = Instance.new("Model")
+	flower.Name = "BloomStep"
+	for _, data in shape do
+		local p = Instance.new("Part")
+		p.Name, p.Color, p.CFrame, p.Size = data[1], Color3.fromHex(data[2]), data[3], data[4]
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+		p.Parent = flower
+	end
+	flower.WorldPivot = CFrame.identity
+	flower:PivotTo(CFrame.new(start))
+	flower.Parent, bloom = workspace, flower
+	local born, previous = os.clock(), start
+	local connection: RBXScriptConnection
+	connection = RunService.PreSimulation:Connect(function()
+		local age = os.clock() - born
+		if bloom ~= flower or (root.Position - start).Magnitude > 55 or root.Parent ~= player.Character or hum.Health <= 0 or age > 1.6 then
+			connection:Disconnect()
+			if bloom == flower then clearBloom() end
+			return
+		end
+		local u = math.min(1, age / math.clamp(t * 0.5, 0.04, 0.18))
+		flower:PivotTo(CFrame.new(start:Lerp(target, u) + Vector3.yAxis * (4*u*(1-u))) * CFrame.Angles(0, u*math.pi, 0))
+		local pos = root.Position
+		local y = target.Y + feet
+		if previous.Y >= y and pos.Y <= y and previous.Y > pos.Y then
+			local crossing = previous:Lerp(pos, (previous.Y-y)/(previous.Y-pos.Y))
+			if (crossing - target - Vector3.yAxis * feet).Magnitude <= 3.55 then
+				local speed = root.AssemblyLinearVelocity
+				Juice.triggerBounce(Vector3.new(speed.X, 39, speed.Z), "Mushroom")
+				connection:Disconnect()
+				clearBloom()
+			end
+		end
+		previous = pos
+	end)
+	return true
+end
+player.CharacterRemoving:Connect(clearBloom)
 local lastSafe: Vector3? = nil
 local savedGoldenRadius = (Config :: any).Golden.PickupRadius
 local lastJumpReq = 0
 local ghostOff, wallsOff = false, {} :: { [Instance]: boolean }
 UserInputService.JumpRequest:Connect(function()
 	lastJumpReq = os.clock()
+end)
+Juice.AirAction.Event:Connect(function()
 	local kind = active(player)
-	if kind ~= "RocketPop" or usedRocket or player:GetAttribute("Ride") ~= nil then
+	if (kind ~= "RocketPop" and kind ~= "BloomPod") or usedRocket or player:GetAttribute("Ride") ~= nil then
 		return
 	end
 	local char = player.Character
@@ -146,10 +216,18 @@ UserInputService.JumpRequest:Connect(function()
 	if not (hum and root and root:IsA("BasePart")) or hum:GetState() ~= HState.Freefall then
 		return
 	end
-	usedRocket = true
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local f = Vector3.new(look.X, 0, look.Z)
 	f = if f.Magnitude > 0.05 then f.Unit else root.CFrame.LookVector
+	if kind == "BloomPod" then
+		if toss(root, hum, f) then
+			usedRocket = true
+			remote:FireServer("drop")
+			Sfx.cue("blip", 1.3)
+		end
+		return
+	end
+	usedRocket = true
 	local v = f * PP.RocketForward + Vector3.new(0, PP.RocketUp, 0)
 	hum:ChangeState(HState.Freefall)
 	root.AssemblyLinearVelocity = v
@@ -177,6 +255,7 @@ local function setGhosts(off: boolean)
 	end
 end
 Juice.ResetFired.Event:Connect(function()
+	clearBloom()
 	if active(player) then
 		remote:FireServer("drop")
 	end
@@ -190,7 +269,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 		updateLook(p)
 	end
 	local kind, def = active(player)
-	if kind ~= lastKind then
+	local token = player:GetAttribute("PeelPopToken")
+	if kind ~= lastKind or (kind and token ~= lastToken) then
+		lastToken = token
 		if lastKind == "BananaMagnet" then
 			(Config :: any).Golden.PickupRadius = savedGoldenRadius
 		end
@@ -221,7 +302,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if kind and def then
 		local left = (player:GetAttribute("PeelPopEndsAt") :: number) - workspace:GetServerTimeNow()
 		chip.Visible = true
-		label.Text = ("%s  %.1fs"):format(def.name, math.max(0, left))
+		local hint = if kind == "RocketPop" then "Jump again to dash" elseif kind == "BloomPod" then "Jump again to toss" else def.name
+		label.Text = ("%s  %.1fs"):format(hint, math.max(0, left))
+		chip.Size = UDim2.fromOffset(if hint == def.name then 170 else 240, 44)
 		bar.BackgroundColor3 = def.color
 		bar.Size = UDim2.fromScale(math.clamp(left / def.duration, 0, 1), 1)
 	else
@@ -241,7 +324,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			hiddenUntil[s] = nil
 			showFruit(s, true)
 		end
-		if not hiddenUntil[s] and (s:IsA("Model") or s:IsA("BasePart")) and ((s :: any):GetPivot().Position - root.Position).Magnitude < 5.5 then
+		if kind ~= s:GetAttribute("Kind") and not hiddenUntil[s] and (s:IsA("Model") or s:IsA("BasePart")) and ((s :: any):GetPivot().Position - root.Position).Magnitude < 5.5 then
 			-- short hide until the server confirms (it checks reach on ITS copy of your position, which lags a fast run-up / a
 			-- teleport); unconfirmed after 0.6 s, the fruit shows again and the next frame asks again
 			hiddenUntil[s] = now + 0.6

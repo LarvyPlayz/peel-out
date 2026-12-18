@@ -312,6 +312,15 @@ local function visualOf(pad: BasePart): BasePart?
 	return nil
 end
 
+local mathKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FeatureMath") :: ModuleScript)
+-- Touched can arrive after the solver has already cancelled the downward velocity.
+local incoming, sampledRoot = Vector3.zero, nil :: BasePart?
+RunService.PreSimulation:Connect(function()
+	local char = player.Character
+	sampledRoot = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	incoming = if sampledRoot then sampledRoot.AssemblyLinearVelocity else Vector3.zero
+end)
+
 local function hookPad(pad: Instance)
 	if not pad:IsA("BasePart") then
 		return
@@ -335,7 +344,12 @@ local function hookPad(pad: Instance)
 		local n = pad.CFrame.UpVector
 		local v = root.AssemblyLinearVelocity
 		-- reference bounce: set the speed along the pad normal, keep the rest (Config.Pad: authored Power -> same height on v6 air)
-		local launchVel = (v - n * v:Dot(n)) + n * ((pad:GetAttribute("Power") :: number?) or 90) * PAD.SpeedPerPower
+		local speed = ((pad:GetAttribute("Power") :: number?) or 90) * PAD.SpeedPerPower
+		if pad:GetAttribute("BounceStyle") == "Trampoline" and n.Y > 0.99 then
+			local impact = math.min(0, v.Y, if sampledRoot == root then incoming.Y else 0)
+			speed = mathKit.trampoline(speed, impact)
+		end
+		local launchVel = (v - n * v:Dot(n)) + n * speed
 		hum:ChangeState(Enum.HumanoidStateType.Freefall) -- otherwise the Humanoid's ground controller eats the launch
 		root.AssemblyLinearVelocity = launchVel -- Movement re-applies this capped via BounceFired
 		local style = pad:GetAttribute("BounceStyle")

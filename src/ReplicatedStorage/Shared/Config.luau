@@ -456,7 +456,7 @@ Config.Features = {
 	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
 	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
 	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
-	Geyser = { Period = 3.6, Erupt = 1.0, Tell = 0.8, Up = 62 }, -- Up 62: ~31 studs of rise
+	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8, Up = 68 }, -- crest ride after the initial launch
 	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
 }
 
@@ -512,6 +512,7 @@ Config.PeelPops = {
 		MiniZippit = { name = "Mini Zippit", duration = 10, color = Color3.fromRGB(201, 167, 232) }, -- small: fits tiny tunnels
 		BigZippit = { name = "Big Zippit", duration = 8, color = Color3.fromRGB(185, 128, 63) }, -- big and heavy: smashes cracked crates
 		PhaseFruit = { name = "Phase Fruit", duration = 8, color = Color3.fromRGB(150, 140, 230) }, -- pass through lavender ghost blocks
+		BloomPod = { name = "Bloom Pod", duration = 12, color = Color3.fromHex("6FD9AD") },
 		RocketPop = { name = "Rocket Pop", duration = 12, color = Color3.fromRGB(255, 150, 110) }, -- one mid-air burst (press jump)
 	} :: { [string]: { name: string, duration: number, color: Color3, powerup: string? } },
 	LowScale = 0.45, GlideFall = 7, MagnetRadius = 8.5, MiniScale = 0.55, BigScale = 1.5, ShieldDrop = 18,

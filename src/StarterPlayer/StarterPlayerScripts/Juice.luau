@@ -26,6 +26,7 @@ local Juice = {
 	HeatChanged = Instance.new("BindableEvent"), -- (tier: number)
 	BounceFired = Instance.new("BindableEvent"),
 	BurstFired = Instance.new("BindableEvent"), -- (kind: string, pos: Vector3) → WorldFX
+	AirAction = Instance.new("BindableEvent"), -- fresh jump after grapple, coyote and wall checks
 	ResetFired = Instance.new("BindableEvent"), -- (mapId: string) Movement did an instant reset → HUD re-arms
 	ResetRequested = Instance.new("BindableEvent"), -- HUD (fell off) → Movement performs the reset
 	BananaPull = {} :: { [Instance]: Vector3 }, -- HUD writes magnet offsets per banana hitbox, WorldFX applies them

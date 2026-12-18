@@ -72,6 +72,8 @@ local files = {
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Sway.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Sway" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Track.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Track" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Boulder.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Boulder" },
+	{ "StarterPlayer/StarterPlayerScripts/BloomShape.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, nil, "BloomShape" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Shallows.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Shallows" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/RingRun.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "RingRun" },
 	{ "StarterPlayer/StarterPlayerScripts/Features.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "Features" },
 	{ "ServerScriptService/PeelPopService.luau", "ModuleScript", game.ServerScriptService, nil, "PeelPopService" },

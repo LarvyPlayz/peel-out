@@ -18,41 +18,103 @@ local function reveal(id: string, on: boolean)
 	end
 end
 
+local best: { [string]: number } = {}
+local trials = { "BellSwing", "HighTide", "BloomLoft" }
+local function finish(id: string, elapsed: number, F: any)
+	local first = best[id] == nil
+	best[id] = math.min(best[id] or math.huge, elapsed)
+	local count = 0
+	for _, trial in trials do
+		if best[trial] then count += 1 end
+	end
+	local time = ("%.2fs   •   Best %.2fs"):format(elapsed, best[id])
+	if table.find(trials, id) then
+		F.callout(("Tideworks %d/3   •   "):format(count) .. time)
+		if first and count == #trials then
+			F.puff(F.root.Position, Color3.fromHex("6FD9AD"), 24)
+			F.sound("mushroom", F.root.Position, 1.65, 0.8)
+		end
+	else
+		F.callout("Finish   •   " .. time)
+	end
+end
+local function mark(s: any, run: any, now: number)
+	local nextIndex = if run and not run.done then run.next else 1
+	local current = s.i == nextIndex
+	local passed = run and s.i < run.next
+	local state = if current then "next" elseif passed then "hit" else "wait"
+	if state ~= s.state then
+		s.state = state
+		s.gui.Enabled = current
+		for _, p in s.m:GetChildren() do
+			if p:IsA("BasePart") and p.Name == "Ring" then
+				p.Color = Color3.fromHex(if current then "F2785C" elseif passed then "2FB8A6" else "FFF4E0")
+				p.LocalTransparencyModifier = if current then 0 elseif passed then 0.7 else 0.35
+			end
+		end
+	end
+	if current then
+		s.label.Text = if nextIndex == 1 then (if best[s.id] then ("RETRY  •  %.2fs"):format(best[s.id]) else "START  •  1/" .. s.n)
+			else ("%d/%d   %.1fs"):format(s.i, s.n, math.max(0, s.limit - (now - run.t0)))
+	end
+end
+
 return {
 	tags = { "RingGate" },
 	attach = function(m: Instance, _tag: string, F: any): any
 		local z = F.zone(m)
+		if not z then return nil end
 		local id = tostring(m:GetAttribute("ChallengeId") or "rings")
 		task.defer(reveal, id, false)
-		return if z then { m = m, zone = z, id = id, i = tonumber(m:GetAttribute("Index")) or 1, n = tonumber(m:GetAttribute("Count")) or 1,
-			limit = tonumber(m:GetAttribute("TimeLimit")) or 10, inside = false } else nil
+		local gui = Instance.new("BillboardGui")
+		gui.Name, gui.MaxDistance, gui.Size = "NextRing", 65, UDim2.fromOffset(128, 28)
+		gui.StudsOffsetWorldSpace, gui.Enabled, gui.Parent = Vector3.yAxis * 5.4, false, z
+		local label = Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+		label.Font, label.TextSize = Enum.Font.FredokaOne, 19
+		label.TextColor3, label.TextStrokeTransparency = Color3.fromHex("FFF4E0"), 0.1
+		label.TextStrokeColor3, label.Parent = Color3.fromHex("392542"), gui
+		return { m = m, zone = z, gui = gui, label = label, id = id,
+			i = tonumber(m:GetAttribute("Index")) or 1, n = tonumber(m:GetAttribute("Count")) or 1,
+			limit = tonumber(m:GetAttribute("TimeLimit")) or 10 }
 	end,
 	step = function(s: any, now: number, _dt: number, F: any)
 		local root = F.root
-		local inside = root ~= nil and F.inside(s.zone, root.Position)
-		local entered = inside and not s.inside
-		s.inside = inside
-		local run = runs[s.id]
-		if run and now - run.t0 > s.limit and not run.done then
+		if not root then return end
+		if s.character ~= root.Parent then
+			s.character, s.previous = root.Parent, nil
 			runs[s.id] = nil
-			F.callout("RING RUN: out of time")
-			run = nil
 		end
-		if not entered then
-			return
+		local run = runs[s.id]
+		if run and not run.done and now - run.t0 > s.limit then
+			runs[s.id], run = nil, nil
+			F.callout("Time up! Return to the first ring")
 		end
-		if s.i == 1 then
-			runs[s.id] = { t0 = now, next = 2, done = false }
-			F.sound("blip", root.Position, 1.0, 0.6)
-			F.callout(("RING RUN: %d rings, %d s!"):format(s.n, s.limit))
-		elseif run and run.next == s.i then
-			run.next += 1
-			F.sound("blip", root.Position, 1 + s.i * 0.08, 0.6)
-			if s.i == s.n then
-				run.done = true
-				F.callout(("RING RUN %.1f s! A golden banana appeared"):format(now - run.t0))
-				reveal(s.id, true)
+		local q = s.zone.CFrame:PointToObjectSpace(root.Position)
+		local old = s.previous
+		s.previous = q
+		local crossed = old and old.Z > 0 and q.Z <= 0 and (old-q).Magnitude < 12
+		if crossed then
+			local hit = old:Lerp(q, old.Z / (old.Z-q.Z))
+			if hit.X^2 + hit.Y^2 <= 4.2^2 then
+				if s.i == 1 then
+					run = {t0 = now, next = 1, done = false}
+					runs[s.id] = run
+				end
+				if run and not run.done and s.i == run.next then
+					run.next += 1
+					F.sound("blip", root.Position, 1 + s.i * 0.1, 0.6)
+					if s.i == s.n then
+						run.done = true
+						local elapsed = now - run.t0
+						finish(s.id, elapsed, F)
+						reveal(s.id, true)
+					end
+				elseif not run or not run.done then
+					F.callout("Follow the coral ring   •   " .. (if run then run.next else 1) .. "/" .. s.n)
+				end
 			end
 		end
+		mark(s, run, now)
 	end,
 }
