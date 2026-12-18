@@ -730,7 +730,7 @@ local function sweep(r: RunState, from: Vector3, to: Vector3)
 		return
 	end
 	for _, b in folder:GetChildren() do
-		if b:IsA("BasePart") and not r.got[b.Name] then
+		if b:IsA("BasePart") and not r.got[b.Name] and not b:GetAttribute("Locked") then
 			local d = segDist(from, to, b.Position)
 			if d <= COLLECT_R then
 				pickup(r, b)

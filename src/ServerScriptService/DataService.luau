@@ -38,6 +38,7 @@ export type Profile = {
 	index: Flags,
 	skins: Flags,
 	equippedSkin: string,
+	finders: number, -- Banana Finders in the pocket (RewardService)
 	trails: Flags,
 	equippedTrail: string,
 	hats: Flags,
@@ -155,8 +156,9 @@ local function profileWithDefaults(raw: any): Profile
 		pets = {},
 		equippedPets = {},
 		index = {},
-		skins = { Caramel = true },
-		equippedSkin = "Caramel",
+		skins = {},
+		equippedSkin = "",
+		finders = 1,
 		trails = {},
 		equippedTrail = "",
 		hats = {},
@@ -381,6 +383,10 @@ function DataService.SpendBananas(player: Player, n: number): boolean
 	end
 	profile.bananas -= n
 	return true
+end
+
+function DataService.HasFinished(profile: Profile, mapId: string): boolean
+	return profile.pbs[DataService.MapKey(mapId)] ~= nil
 end
 
 function DataService.GetPB(player: Player, mapId: string): number?
@@ -715,7 +721,7 @@ function DataService._selfTest()
 	})
 	assert(legacy.v == 2 and legacy.bananas == 91 and legacy.bananasEarned == 91, "v1 migration")
 	assert(legacy.xp == 27 and legacy.level == 4 and legacy.pbs.Course_1 == 30000, "v1 fields kept")
-	assert(legacy.streakDays == 3 and legacy.lastLoginDay == 12 and legacy.skins.Caramel, "v1 defaults")
+	assert(legacy.streakDays == 3 and legacy.lastLoginDay == 12 and legacy.finders == 1, "v1 defaults")
 	assert(legacy.boardBan == false and next(legacy.pbSplits) == nil and legacy.finishes.day == 0, "new defaults")
 	legacy.bananas = 40
 	legacy.pass.claimedFree["1"] = true

@@ -22,6 +22,7 @@ for _, name in
 		"ComboReport",
 		"ReturnToHub",
 		"TagEvent",
+		"BodyMode",
 	}
 do
 	local r = Instance.new("RemoteEvent")
@@ -36,6 +37,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local RunGuard = require(script.Parent.RunGuard)
 local SpeedrunService = require(script.Parent.SpeedrunService)
 local RoundService = require(script.Parent.RoundService)
+local RewardService = require(script.Parent.RewardService)
 
 if RunService:IsStudio() then
 	local MoveMath = require(ReplicatedStorage.Shared.MoveMath)
@@ -44,6 +46,7 @@ if RunService:IsStudio() then
 			DataService = DataService._selfTest,
 			EconomyService = EconomyService._selfTest,
 			RunGuard = RunGuard._selfTest,
+			RewardService = RewardService._selfTest,
 			MoveMath = function()
 				return MoveMath.selfTest(Config) -- movement fairness: wiggle, air strafe, turns, ice, startup, carry
 			end,
@@ -145,6 +148,7 @@ end
 EconomyService.Init(remotes)
 SpeedrunService.Init(remotes, sendProfile, allow)
 RoundService.Init(remotes, sendProfile)
+RewardService.Init(remotes)
 -- Back to the Hub from anywhere (course HUD button / course-end pad). Not an escape hatch from a live tag round.
 local returnToHub = remotes.ReturnToHub :: RemoteEvent
 returnToHub.OnServerEvent:Connect(function(player)
@@ -157,6 +161,16 @@ returnToHub.OnServerEvent:Connect(function(player)
 	if pos then
 		SpeedrunService.Teleport(player, pos)
 	end
+end)
+-- What a player's body is doing right now (wall run, swing...), so every other client can pose it (PeelBody.client).
+local BODY_MODES = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, ball = true, soak = true, cheer = true, field = true, fieldair = true }
+local bodyMode = remotes.BodyMode :: RemoteEvent
+bodyMode.OnServerEvent:Connect(function(player, mode: any, data: any)
+	if not allow(player, "BodyMode", 20) then
+		return
+	end
+	player:SetAttribute("BodyMode", if type(mode) == "string" and BODY_MODES[mode] then mode else nil)
+	player:SetAttribute("BodyData", if typeof(data) == "Vector3" or (type(data) == "number" and data == data) then data else nil)
 end)
 -- Combo quests were removed (they trusted a client-reported count). HUD still fires ComboReport: drain it so the
 -- server never queues unhandled events.

@@ -6,7 +6,7 @@
 local Players = game:GetService("Players")
 local SpeedrunService = require(script.Parent:WaitForChild("SpeedrunService"))
 
-local O = Vector3.new(6000, 200, 6000) -- Lobby2 origin (docs/art-revamp2/HANDOFF.md)
+local O = require(game:GetService("ReplicatedStorage").Shared.Config).LobbyOrigin
 local FALL_Y = O.Y - 70 -- below the island's keel: nobody is standing on anything here
 local LOBBY_R = 420 -- same radius WorldFX uses for the LANTERN preset
 

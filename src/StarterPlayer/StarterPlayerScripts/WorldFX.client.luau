@@ -97,12 +97,12 @@ local function biomeSky(side: string, up: string, dn: string, stars: number): { 
 	return { SkyboxBk = s, SkyboxDn = d, SkyboxFt = s, SkyboxLf = s, SkyboxRt = s, SkyboxUp = u, StarCount = stars }
 end
 local JUNGLE: Preset = { -- Set 2 Vinewild: Ocarina-of-Time sunlit god-ray forest canopy with emerald-gold haze
-	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(82, 114, 96),
-		OutdoorAmbient = Color3.fromRGB(142, 174, 138), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
+	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(106, 120, 112),
+		OutdoorAmbient = Color3.fromRGB(160, 174, 158), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
 		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.24 },
 	Atmosphere = { Density = 0.24, Offset = 0.22, Color = Color3.fromRGB(196, 232, 186), Decay = Color3.fromRGB(132, 178, 136), Glare = 0.35, Haze = 1.2 },
 	BloomEffect = { Intensity = 0.26, Size = 32, Threshold = 1.44 },
-	ColorCorrectionEffect = { Brightness = 0.03, Contrast = 0.09, Saturation = 0.14, TintColor = Color3.fromRGB(252, 255, 240) },
+	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.07, Saturation = 0.02, TintColor = Color3.fromRGB(255, 252, 240) },
 	SunRaysEffect = { Intensity = 0.28, Spread = 0.85 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 250, 224) },
 	Sky = biomeSky("76555150161659", "79909782902650", "108337207291769", 0),
@@ -163,8 +163,8 @@ local WEAVE: Preset = { -- Set 6 Flickerweave: luminous indigo twilight loom, ze
 	Sky = biomeSky("138557533239398", "119815473778779", "117402319400376", 0),
 }
 local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox with oak bounce and soft window rays
-	Lighting = { ClockTime = 15.2, Brightness = 2.4, ExposureCompensation = 0.02, GeographicLatitude = 36, Ambient = Color3.fromRGB(134, 108, 86),
-		OutdoorAmbient = Color3.fromRGB(178, 146, 114), ColorShift_Top = Color3.fromRGB(255, 228, 174), ColorShift_Bottom = Color3.fromRGB(138, 112, 92),
+	Lighting = { ClockTime = 14.1, Brightness = 2.6, ExposureCompensation = 0.12, GeographicLatitude = 12, Ambient = Color3.fromRGB(176, 160, 150),
+		OutdoorAmbient = Color3.fromRGB(190, 176, 164), ColorShift_Top = Color3.fromRGB(255, 226, 180), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
 		EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.42, ShadowSoftness = 0.28 },
 	Atmosphere = { Density = 0.16, Offset = 0.2, Color = Color3.fromRGB(255, 234, 196), Decay = Color3.fromRGB(224, 186, 148), Glare = 0.3, Haze = 0.6 },
 	BloomEffect = { Intensity = 0.26, Size = 30, Threshold = 1.48 },
@@ -241,7 +241,7 @@ local function presetFor(mapId: string): Preset
 end
 
 -- Peelhaven (Lobby2) has no portal / arena attribute: within LOBBY2_R of its origin it is LANTERN, whatever the attributes say
-local LOBBY2_O, LOBBY2_R = Vector3.new(6000, 200, 6000), 420
+local LOBBY2_O, LOBBY2_R = require(game:GetService("ReplicatedStorage").Shared.Config).LobbyOrigin, 420
 local nearLobby2 = false
 
 -- Peelhaven, else a course you portalled into, else the tag arena you were teleported to, else the Hub

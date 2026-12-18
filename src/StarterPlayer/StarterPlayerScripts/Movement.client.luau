@@ -237,7 +237,7 @@ local function powerupActive(kind: string): boolean
 end
 
 local function speedMult(): number
-	return if powerupActive("Speed") then P.SpeedMult else 1
+	return (if powerupActive("Speed") then P.SpeedMult else 1) * (if player:GetAttribute("Soaked") then 0.72 else 1) -- Soaked: HydroWater
 end
 
 local function isWall(result: RaycastResult?): BasePart?

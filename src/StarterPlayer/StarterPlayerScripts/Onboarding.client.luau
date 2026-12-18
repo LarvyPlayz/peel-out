@@ -169,6 +169,7 @@ hintState.OnClientEvent:Connect(function(state: any)
 		end
 	end
 	seen = s
+	player:SetAttribute("IntroSeen", s.intro == true) -- Intro.client waits for this
 end)
 
 speedrunEvent.OnClientEvent:Connect(function(e: any)

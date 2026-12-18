@@ -30,8 +30,8 @@ local FALLBACK_FLAGSHIPS = {
 		subtitle = "Toy-Scale Collectathon Sandbox",
 		difficulty = "FEATURED",
 		isHub = false,
-		camPos = Vector3.new(2400, 272, 6086),
-		camLook = Vector3.new(2400, 250, 5945),
+		camPos = Vector3.new(2250, 372, 6140),
+		camLook = Vector3.new(2430, 262, 5950),
 		lighting = "GIANTROOM",
 		accent = "D98E45",
 		accentTop = "FFE29E",
@@ -46,8 +46,8 @@ local FALLBACK_FLAGSHIPS = {
 		subtitle = "Sunlit Forest Basin Sandbox",
 		difficulty = "BEGINNER",
 		isHub = false,
-		camPos = Vector3.new(6062, 262, 6695),
-		camLook = Vector3.new(5985, 224, 6755),
+		camPos = Vector3.new(9010, 222, 6166),
+		camLook = Vector3.new(9000, 268, 6000),
 		lighting = "JUNGLE",
 		accent = "35A879",
 		accentTop = "B4E97D",
@@ -62,8 +62,8 @@ local FALLBACK_FLAGSHIPS = {
 		subtitle = "Sunlit Sky Village Hub",
 		difficulty = "HUB",
 		isHub = true,
-		camPos = Vector3.new(6000, 255, 6168),
-		camLook = Vector3.new(6000, 224, 6000),
+		camPos = Vector3.new(6000, 232, 2866),
+		camLook = Vector3.new(6000, 218, 2600),
 		lighting = "LANTERN",
 		accent = "63C7A9",
 		accentTop = "FFE29E",
@@ -78,8 +78,8 @@ local FALLBACK_FLAGSHIPS = {
 		subtitle = "Pull-Stars, 2D Mural & Gravity",
 		difficulty = "ADVANCED",
 		isHub = false,
-		camPos = Vector3.new(2370, 290, 8228),
-		camLook = Vector3.new(2402, 274, 8090),
+		camPos = Vector3.new(2500, 330, 11190),
+		camLook = Vector3.new(2395, 318, 10990),
 		lighting = "STARLIGHT",
 		accent = "4E5EC7",
 		accentTop = "A6DCFF",
@@ -462,6 +462,7 @@ local function logoLine(word, y, rot, size)
 end
 logoLine("PEEL", 40, -4, 68)
 logoLine("OUT", 92, -3, 62)
+local logoScale = new("UIScale", logo, { Scale = 1 })
 
 -- Top-right single frosted-glass pill: golden bananas + settings gear (+ close button when already in-game).
 local topPill = new("Frame", root, {
@@ -1062,6 +1063,14 @@ local function setVisible(open)
 		layout()
 		startOrbit()
 		selectFlagship(selected, true)
+		if not player:GetAttribute("SetReducedMotion") then
+			logoScale.Scale = 0.4
+			ease(logoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+			for i, c in cards do
+				ease(c.button, 0, { Position = xy(c.cx, 420) }) -- a tween, so it cancels the one select just started
+				task.delay(0.07 * i, function() ease(c.button, 0.5, { Position = xy(c.cx, if i == selected then 148 else 154) }, Enum.EasingStyle.Back) end)
+			end
+		end
 	else
 		stopOrbit()
 		for item in hidden do
@@ -1079,7 +1088,7 @@ local function dismiss()
 end
 
 local function openMenu()
-	if busy then return end
+	if busy or player:GetAttribute("Intro") then return end
 	setVisible(true)
 end
 
@@ -1229,13 +1238,11 @@ Input.InputBegan:Connect(function(key, processed)
 	end
 end)
 
--- Boot straight into the live 3D flagship showcase unless SkipStartMenu is set.
-if player:GetAttribute("SkipStartMenu") == true then
+-- Intro.client decides how this visit starts (BootDone): "menu" = the live 3D showcase, "play" = already dropped into a world.
+local bootAt = os.clock()
+while player:GetAttribute("BootDone") == nil and os.clock() - bootAt < 60 do task.wait(0.05) end
+if player:GetAttribute("BootDone") == "play" or player:GetAttribute("SkipStartMenu") == true then
 	dismiss()
 else
 	setVisible(true)
-	if not player:GetAttribute("SetReducedMotion") then
-		infoCard.Position = xy(infoCard.Position.X.Offset, 540)
-		ease(infoCard, 0.45, { Position = xy(infoCard.Position.X.Offset, 514) }, Enum.EasingStyle.Back)
-	end
 end

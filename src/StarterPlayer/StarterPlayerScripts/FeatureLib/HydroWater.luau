@@ -1,8 +1,6 @@
 --!strict
--- HydroWater: joyful speed-gated water skimming + fair slow-drop sink penalty.
--- Fast skim (flatSpeed >= MinSpeed and v.Y <= 4): buoyant aqua skip, spray wake, rising chime, Keep = 0.96.
--- Slow drop (< MinSpeed): heavy drag, splash bubbles, and after 0.55s submersion upright respawn at lastSafePos + (0, 2.5, 0)
--- preserving run timer and collected bananas.
+-- HydroWater. Fast (flat speed >= MinSpeed): you skip across like a stone. Slow: SPLASH. You go under, the current rolls you along and
+-- spits you out where you last stood, and you are SOAKED for a while: heavier, slower, dripping, combo gone.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -11,8 +9,55 @@ local Juice = require(script.Parent.Parent:WaitForChild("Juice"))
 local Body = require(script.Parent.Parent:WaitForChild("RideBody"))
 
 local UP = Vector3.yAxis
-local SINK_DRAG = 3.4
-local SINK_LIMIT = 0.55
+local SWEPT, SOAKED = 1.5, 5 -- s under water, s of wet socks afterwards
+local TweenService = game:GetService("TweenService")
+local Sfx = require(script.Parent.Parent:WaitForChild("Sfx")) :: any
+local me = Players.LocalPlayer
+
+-- the water closes over the screen, then opens again
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder, gui.Enabled = "PeelSplash", false, true, 40, false
+gui.Parent = me:WaitForChild("PlayerGui")
+local deep = Instance.new("Frame")
+deep.Size, deep.Position, deep.BackgroundColor3, deep.BorderSizePixel = UDim2.fromScale(1, 1.3), UDim2.fromScale(0, 1), Color3.fromHex("1497C9"), 0
+deep.Parent = gui
+local tint = Instance.new("UIGradient")
+tint.Rotation, tint.Color, tint.Transparency, tint.Parent = 90, ColorSequence.new(Color3.fromHex("7FF0FF"), Color3.fromHex("0B5FA8")), NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(1, 0) }), deep
+local foam = {}
+for i = 1, 12 do
+	local b = Instance.new("Frame")
+	b.AnchorPoint, b.Size = Vector2.new(0.5, 0.5), UDim2.new(0.13, 0, 0.13, 0)
+	b.Position, b.BackgroundColor3, b.BorderSizePixel = UDim2.fromScale((i - 0.5) / 12, 0.0), Color3.fromHex("E9FDFF"), 0
+	local r, c = Instance.new("UIAspectRatioConstraint"), Instance.new("UICorner")
+	r.Parent, c.CornerRadius, c.Parent = b, UDim.new(1, 0), b
+	b.Parent = deep
+	foam[i] = b
+end
+for i = 1, 22 do
+	local b = Instance.new("Frame")
+	b.AnchorPoint, b.Size, b.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(8 + i % 5 * 7, 8 + i % 5 * 7), UDim2.fromScale((i * 0.37) % 1, 0.15 + (i * 0.23) % 0.8)
+	b.BackgroundColor3, b.BackgroundTransparency, b.BorderSizePixel = Color3.new(1, 1, 1), 0.55, 0
+	local c = Instance.new("UICorner")
+	c.CornerRadius, c.Parent = UDim.new(1, 0), b
+	b.Parent = deep
+end
+
+local soakToken = 0
+local function soaked(root: BasePart)
+	soakToken += 1
+	local my = soakToken
+	me:SetAttribute("Soaked", true) -- Movement: slower until it dries
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Texture, e.Color = "Drips", "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromHex("8FE9FF"))
+	e.Rate, e.Lifetime, e.Speed, e.Acceleration = 26, NumberRange.new(0.5, 0.8), NumberRange.new(0.5, 2), Vector3.new(0, -34, 0)
+	e.Size, e.SpreadAngle, e.Parent = NumberSequence.new(0.28, 0.1), Vector2.new(180, 180), root
+	task.delay(SOAKED, function()
+		e.Enabled = false
+		game:GetService("Debris"):AddItem(e, 1)
+		if soakToken == my then me:SetAttribute("Soaked", nil) end
+	end)
+end
+
 local jumpAt = -math.huge
 
 Body.onJump(function()
@@ -43,6 +88,55 @@ local function isWaterFloor(floor: BasePart?): boolean
 end
 
 local function step(s: any, now: number, dt: number, F: any)
+	local under = s.under
+	if under then
+		local body = under.body
+		if Body.lost(body) then
+			Body.stop(body, nil)
+			s.under, s.keepAlive = nil, false
+			TweenService:Create(deep, TweenInfo.new(0.3), { Position = UDim2.fromScale(0, 1) }):Play()
+			return
+		end
+		under.t += dt
+		local u = under.t / SWEPT
+		-- rolled along by the current, down and round
+		local v = under.dir * (20 - 12 * u) + Vector3.new(math.sin(now * 7) * 5, if u < 0.25 then -9 else 1.5 * math.sin(now * 9), math.cos(now * 6) * 5)
+		Body.driveCF(body, v, CFrame.Angles(0, now * 5, 0), dt, 10)
+		if now > (s.wake or 0) then
+			F.puff(body.root.Position + UP * 2, Color3.fromHex("C4FFF4"), 5)
+			s.wake = now + 0.1
+		end
+		if not under.wiped and u > 0.45 then
+			under.wiped = true
+			gui.Enabled = true
+			deep.Position = UDim2.fromScale(0, 1.1)
+			TweenService:Create(deep, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, -0.12) }):Play()
+		end
+		if u >= 1 then
+			local root = body.root
+			local back = under.back + UP * 3
+			-- straight back in the water (the pad you stood on sank)? then the start of the course, not round and round
+			local last = F.shared.waterLast
+			local maps, id = workspace:FindFirstChild("Maps"), me:GetAttribute("InCourse")
+			local start = maps and typeof(id) == "string" and maps:FindFirstChild(id) and maps[id]:FindFirstChild("Start")
+			if last and start and now - last.t < SWEPT + 2.5 and (last.at - back).Magnitude < 8 then back = start.Position + UP * 5 end
+			F.shared.waterLast = { t = now, at = back }
+			Body.stop(body, nil)
+			s.under, s.keepAlive, s.wet = nil, false, false
+			F.shared.waterAnyWet, F.shared.waterSkips, F.shared.waterLock = false, 0, now + 0.5
+			root.CFrame = CFrame.new(back) * CFrame.Angles(0, math.atan2(-root.CFrame.LookVector.X, -root.CFrame.LookVector.Z), 0)
+			root.AssemblyLinearVelocity = UP * 24 -- spat out
+			Juice.BounceFired:Fire(UP * 24)
+			soaked(root)
+			Sfx.cue("splash", 1.25)
+			F.puff(back, Color3.fromHex("BFF8FF"), 20)
+			F.callout("SOAKED! SLOW FOR 5s", Color3.fromHex("7FD8FF"))
+			local out = TweenService:Create(deep, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0, -1.5) })
+			out.Completed:Once(function() gui.Enabled = false end)
+			out:Play()
+		end
+		return
+	end
 	local root: BasePart? = F.root
 	local hum: Humanoid? = F.hum
 	local p: BasePart = s.part
@@ -64,8 +158,8 @@ local function step(s: any, now: number, dt: number, F: any)
 	if not inWater then
 		s.wet = false
 		s.sinkTime = 0
-		-- Track last safe dry-land position when firmly grounded off any water surface.
-		if hum.FloorMaterial ~= Enum.Material.Air and not isWaterFloor(F.floor) and not F.shared.waterAnyWet then
+		-- the last dry place you stood: solid ground, never a sinking pad
+		if F.floor and F.floor.Anchored and not (F.floor.Parent and CollectionService:HasTag(F.floor.Parent, "Sink")) and not isWaterFloor(F.floor) and not F.shared.waterAnyWet then
 			local safeTick = F.shared.waterSafeTick or 0
 			if now - safeTick >= 0.08 then
 				F.shared.waterSafeTick = now
@@ -108,7 +202,7 @@ local function step(s: any, now: number, dt: number, F: any)
 		splash(F, point, 0.93)
 	end
 
-	-- Allow immediate hop-out rescue before sink penalty completes.
+	-- a jump pressed right as you hit the surface still saves you
 	if os.clock() - jumpAt < 0.14 then
 		s.wet, s.sinkTime, jumpAt, F.shared.waterLock = false, 0, -math.huge, now + 0.2
 		F.shared.waterAnyWet = false
@@ -118,32 +212,17 @@ local function step(s: any, now: number, dt: number, F: any)
 		return
 	end
 
-	-- Slow-drop sink penalty: heavy drag, rising splash bubbles, respawn on dry land after 0.55s.
 	if flat.Magnitude < minSpeed then
-		s.sinkTime = (s.sinkTime or 0) + dt
-		if now > (s.wake or 0) then
-			F.puff(point, Color3.fromHex("C4FFF4"), 5)
-			s.wake = now + 0.11
-		end
-		local dragFlat = flat * math.exp(-SINK_DRAG * dt)
-		local sinkY = math.clamp(-2.8 + depth * 1.2, -5, -1.2)
-		root.AssemblyLinearVelocity = dragFlat + UP * sinkY
-
-		local safePos: Vector3? = F.shared.waterSafePos
-		if s.sinkTime >= SINK_LIMIT and safePos then
-			s.wet = false
-			s.sinkTime = 0
-			F.shared.waterAnyWet = false
-			F.shared.waterSkips = 0
-			F.shared.waterLock = now + 0.35
-			local respawnPos = safePos + Vector3.new(0, 2.5, 0)
-			root.CFrame = CFrame.new(respawnPos) * root.CFrame.Rotation
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.AssemblyAngularVelocity = Vector3.zero
-			hum:ChangeState(Enum.HumanoidStateType.Freefall)
-			F.sound("splash", point, 0.72, 0.7)
-			F.puff(respawnPos, Color3.fromHex("7FF0E0"), 12)
-			F.callout("SANK! KEEP SPEED TO SKIM", Color3.fromHex("FF8A7A"))
+		local back: Vector3? = F.shared.waterSafePos
+		if back then
+			local dir = if flat.Magnitude > 3 then flat.Unit else Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+			Sfx.cue("splash", 0.9)
+			Juice.bump(0.6)
+			Juice.unbindCombo()
+			local body = Body.start(hum, root, "Soak", dir)
+			body.maxStepDist = 120
+			s.under = { body = body, t = 0, dir = dir, back = back }
+			s.keepAlive = true
 		end
 		return
 	end

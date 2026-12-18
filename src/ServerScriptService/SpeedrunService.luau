@@ -501,11 +501,14 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		end
 		local r = root(player)
 		local muralOk = r ~= nil and nearMuralWall(m, r.Position, b.Position)
-		if not RunGuard.CheckPickup(player, b.Position, if muralOk then MURAL_PICKUP_RADIUS else PICKUP_RADIUS) then
+		-- a banana that rides about on the client (toy train): judge it by where the player is, within its range
+		local where, roam = b.Position, b:GetAttribute("Roam")
+		if type(roam) == "number" and r and (r.Position - where).Magnitude < roam then where = r.Position end
+		if not RunGuard.CheckPickup(player, where, if muralOk then MURAL_PICKUP_RADIUS else PICKUP_RADIUS) then
 			fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
 			return
 		end
-		if not RunGuard.CheckLeg(player, b.Position, t) then
+		if not RunGuard.CheckLeg(player, where, t) then
 			SpeedrunService.Cancel(player, "sync")
 			return
 		end

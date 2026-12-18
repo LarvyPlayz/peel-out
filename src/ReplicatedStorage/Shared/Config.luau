@@ -170,7 +170,8 @@ local Config = {
 		EyeSnap = 12, -- a vertical jump larger than this snaps (teleport, respawn)
 		ViewmodelScale = 0.4, -- hands are drawn this fraction of their size, this fraction of the distance
 		DefaultFirstPerson = false, -- 3rd-person default; V toggles 1P / 3P
-		ThirdPersonDist = 12, -- 3P zoom is clamped around this
+		ThirdPersonDist = 13, -- 3P zoom is clamped around this
+		ThirdPersonFOV = 0.74, -- share of BaseFOV (and of the FOV setting) used in third person: a longer lens, so you see the character
 	},
 
 	Combo = {
@@ -308,9 +309,11 @@ Config.Shop = {
 	Passes = {
 		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
 		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
+		{ key = "Drip", id = 0, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
 		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
+		{ key = "Finder", id = 0, name = "Banana Finder", desc = "Shows every banana in the world for 90 seconds", robux = 15, bananas = 0, finders = 1 }, -- also what a rewarded video ad pays
 		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 cosmetic bananas", robux = 25, bananas = 300 },
 		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 cosmetic bananas", robux = 49, bananas = 700 },
 		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 cosmetic bananas", robux = 99, bananas = 1650 },
@@ -390,6 +393,7 @@ Config.Hints = {
 	ScanInterval = 0.25, -- s between proximity checks
 	HintSeenGap = 0.5, -- s: server rate limit on HintSeen per player
 	List = {
+		{ id = "intro", name = "Intro", text = "" }, -- never shown as a card: Intro.client marks its film as seen here
 		{ id = "sprint", name = "Sprint", text = "{sprint} to sprint" },
 		{ id = "jump", name = "Jump", text = "Press {jump} to jump" },
 		{ id = "slide", name = "Slide", text = "Hold {slide} while running to slide" },
@@ -557,21 +561,21 @@ Config.WorldMap = {
 		{
 			id = "GiantRoom",
 			title = "THE GIANT ROOM",
-			subtitle = "Toy-Scale Collectathon Sandbox",
+			subtitle = "A bedroom, and you are 5 cm tall",
 			difficulty = "FEATURED",
-			camPos = Vector3.new(2400, 272, 6086),
-			camLook = Vector3.new(2400, 250, 5945),
+			camPos = Vector3.new(2250, 372, 6140),
+			camLook = Vector3.new(2430, 262, 5950),
 			lighting = "GIANTROOM",
 			goldPrefix = "GR_",
-			goldTotal = 3,
+			goldTotal = 4,
 		},
 		{
 			id = "VinewildCanopy",
 			title = "EMERALD CANOPY",
-			subtitle = "Sunlit Forest Basin Sandbox",
+			subtitle = "Climb the great hollow tree",
 			difficulty = "BEGINNER",
-			camPos = Vector3.new(6062, 262, 6695),
-			camLook = Vector3.new(5985, 224, 6755),
+			camPos = Vector3.new(9010, 222, 6166),
+			camLook = Vector3.new(9000, 268, 6000),
 			lighting = "JUNGLE",
 			goldPrefix = "VW_",
 			goldTotal = 4,
@@ -582,19 +586,19 @@ Config.WorldMap = {
 			subtitle = "Sunlit Sky Village Hub",
 			difficulty = "HUB",
 			visit = true,
-			camPos = Vector3.new(6000, 255, 6168),
-			camLook = Vector3.new(6000, 224, 6000),
+			camPos = Vector3.new(6000, 232, 2866),
+			camLook = Vector3.new(6000, 218, 2600),
 			lighting = "LANTERN",
-			goldPrefix = "HUB_",
-			goldTotal = 3,
+			goldPrefix = "PH",
+			goldTotal = 24,
 		},
 		{
 			id = "StarlightPipeway",
 			title = "STARLIGHT PIPEWAY",
-			subtitle = "Pull-Stars, 2D Mural & Gravity",
+			subtitle = "Run around planets. Wake the moon.",
 			difficulty = "ADVANCED",
-			camPos = Vector3.new(2370, 290, 8228),
-			camLook = Vector3.new(2402, 274, 8090),
+			camPos = Vector3.new(2346, 296, 11074),
+			camLook = Vector3.new(2410, 318, 10785),
 			lighting = "STARLIGHT",
 			goldPrefix = "SP_",
 			goldTotal = 3,
@@ -614,9 +618,10 @@ Config.WorldMap = {
 		}
 	},
 }
+Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
-Config.Pipe2D = { MoveSpeed = 28, JumpSpeed = 38, RiseGravity = 84, FallGravity = 118, CamFov = 30 }
-Config.GravityFlip = { FlipTime = 0.42, RunSpeed = 30, JumpSpeed = 30, RiseGravity = 68, FallGravity = 96 }
+Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8 } -- FeatureLib/Stage2D, stage units
+Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
 	bananas = 14,
@@ -656,5 +661,21 @@ registerCourse("VinewildCanopy", 12, 42, 58, 80, 120)
 registerCourse("Stormkeep", 25, 140, 185, 250, 360)
 registerCourse("Frostpeel", 25, 150, 200, 270, 390)
 registerCourse("Flickerweave", 25, 165, 220, 300, 420)
+
+-- World rework (2026-12-18): new routes, so old times no longer count. shortcut: medal times are route estimates, retune from real laps.
+for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway" } do Config.MapVersion[id] = 3 end
+Config.Medals.GiantRoom = { Rainbow = 150000, Gold = 210000, Silver = 300000, Bronze = 480000 }
+Config.Medals.VinewildCanopy = { Rainbow = 110000, Gold = 150000, Silver = 210000, Bronze = 360000 }
+Config.Medals.StarlightPipeway = { Rainbow = 130000, Gold = 180000, Silver = 250000, Bronze = 420000 }
+(Config.Medals :: any).RooftopDash, (Config.MinRunMs :: any).RooftopDash = nil, nil -- its roofs went with the old plaza
+
+-- Reasons to come back (RewardService, Rewards.client). Times in seconds of this visit; the six gifts start over every GiftRound.
+Config.Rewards = {
+	CollectGoal = 1500, -- bananas earned in total that unlock Peel
+	CrateFinders = 1, -- in every daily crate, next to the calendar's bananas
+	FinderCost = 150, FinderTime = 90,
+	GiftRound = 3600,
+	Gifts = { { at = 120, bananas = 60 }, { at = 420, finders = 1 }, { at = 900, bananas = 150 }, { at = 1500, finders = 1, bananas = 80 }, { at = 2400, bananas = 320 }, { at = 3300, finders = 2, bananas = 600 } },
+} :: { [string]: any }
 
 return Config

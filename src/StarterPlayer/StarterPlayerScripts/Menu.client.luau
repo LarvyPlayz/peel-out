@@ -648,6 +648,7 @@ local function open(name: string)
 	local wasOpen = current ~= nil
 	current = name
 	lastPanel = name
+	player:SetAttribute("MenuOpen", true)
 	title.Text = ICONS[name] .. "  " .. TITLES[name]
 	paintTabs()
 	visualToken += 1
@@ -672,6 +673,7 @@ end
 close = function()
 	local wasOpen = current ~= nil
 	current = nil
+	player:SetAttribute("MenuOpen", nil)
 	paintTabs()
 	openContext.Enabled = false
 	setHud(true)
@@ -734,6 +736,16 @@ local function openWorldMap()
 	end
 end
 
+local function popPanel(name: string) -- skins, free stuff: Rewards.client's own panels
+	setDrawer(false)
+	close()
+	local r = script.Parent:FindFirstChild("Rewards")
+	local cmd = r and r:FindFirstChild("PanelCommand")
+	if cmd and cmd:IsA("BindableEvent") then
+		cmd:Fire(name)
+	end
+end
+
 local function toggle(name: string?)
 	if player:GetAttribute("WorldMenuOpen") then return end
 	setDrawer(false)
@@ -788,6 +800,8 @@ do
 		{ key = "world", label = "WORLD MAP", fn = openWorldMap },
 		{ key = "shop", label = "SHOP", fn = function() toggle("shop") end },
 		{ key = "quests", label = "QUESTS", fn = function() toggle("quests") end },
+		{ key = "skins", label = "SKINS", fn = function() popPanel("Skins") end },
+		{ key = "free", label = "FREE", fn = function() popPanel("Free") end },
 		{ key = "settings", label = "\u{2699}", fn = function() toggle("settings") end },
 	}
 	for _, item in lobbyItems do
@@ -799,8 +813,8 @@ do
 			btn.TextColor3 = GLASS_AQUA
 		end
 		tabs[item.key] = btn
-		if item.key == "quests" then
-			dot = new("Frame", {
+		if item.key == "quests" or item.key == "skins" or item.key == "free" then
+			local d = new("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(1, -3, 0, 5),
@@ -809,8 +823,24 @@ do
 				Visible = false,
 				ZIndex = 7,
 			}, btn)
-			round(dot, 5)
-			new("UIStroke", { Color = WHITE, Thickness = 1.5 }, dot)
+			round(d, 5)
+			new("UIStroke", { Color = WHITE, Thickness = 1.5 }, d)
+			if item.key == "quests" then
+				dot = d
+			else -- Rewards.client says when there is something to take
+				local attr = if item.key == "skins" then "SkinReady" else "FreeReady"
+				local function show()
+					local on = player:GetAttribute(attr) == true
+					if on and not d.Visible then -- a hop, so you look
+						btn.Position = UDim2.fromOffset(0, 0)
+						btn.Rotation = -8
+						TweenService:Create(btn, TweenInfo.new(0.6, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+					end
+					d.Visible = on
+				end
+				player:GetAttributeChangedSignal(attr):Connect(show)
+				show()
+			end
 		end
 	end
 
@@ -844,6 +874,8 @@ do
 	round(drawerDot, 5)
 	new("UIStroke", { Color = WHITE, Thickness = 1.5 }, drawerDot)
 	addDrawerItem("Shop", "SHOP", nil, function() toggle("shop") end)
+	addDrawerItem("Skins", "SKINS", nil, function() popPanel("Skins") end)
+	addDrawerItem("Free", "FREE STUFF", nil, function() popPanel("Free") end)
 	addDrawerItem("Settings", "SETTINGS", nil, function() toggle("settings") end)
 end
 paintTabs()

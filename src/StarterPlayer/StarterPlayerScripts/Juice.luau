@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Skins = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skins"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Cam = Config.Camera
 local ComboCfg = Config.Combo
@@ -23,6 +24,8 @@ local Juice = {
 	RefreshAirAction = Instance.new("BindableEvent"),
 	SlideChanged = Instance.new("BindableEvent"),
 	slideHeld = false,
+	wallSide = 1, -- WallRun: 1 = the wall is on the body's right
+	gravityGrounded = false, -- GravityField: feet on the surface
 	Combo = 0,
 	Heat = 0, -- 0..4: combo tiers at 5 / 10 / 15 / 20
 	ComboChanged = Instance.new("BindableEvent"),
@@ -89,7 +92,7 @@ local function setAvatarArmsHidden(hide: boolean)
 		return
 	end
 	for _, d in char:GetDescendants() do
-		if d:IsA("BasePart") and ARM_NAMES[d.Name] then
+		if d:IsA("BasePart") and d.Parent and (ARM_NAMES[d.Name] or ARM_NAMES[d.Parent.Name]) then
 			d.LocalTransparencyModifier = if hide then 1 else 0
 		end
 	end
@@ -97,6 +100,7 @@ end
 
 function Juice.setExternalCamera(owner: string?)
 	externalCameraOwner = owner
+	if firstPerson then setAvatarArmsHidden(owner == nil) end -- those cameras look at the body from outside
 end
 
 function Juice.getExternalCamera(): string?
@@ -171,6 +175,10 @@ function Juice.toggleCameraMode()
 	applyCameraMode()
 end
 
+function Juice.baseFov(): number
+	return if firstPerson then Cam.BaseFOV else Cam.BaseFOV * Cam.ThirdPersonFOV
+end
+
 function Juice.isFirstPerson(): boolean
 	return firstPerson
 end
@@ -235,6 +243,10 @@ local function dropCombo(silent: boolean)
 		Sfx.cue("comboDrop")
 	end
 	setCombo(0)
+end
+
+function Juice.unbindCombo() -- something ended the streak (fell in the water)
+	dropCombo(false)
 end
 
 ---------------------------------------------------------------- wall-kick roll + hand pulses
@@ -364,13 +376,22 @@ function Juice.setGrapple(target: Attachment?, rootAtt: Attachment?)
 	elseif not target and ropeTarget then
 		Sfx.cue("grappleRelease")
 	end
-	ropeTarget, ropeRoot = target, rootAtt
+	local fist = root and root.Parent and root.Parent:FindFirstChild("RightHand")
+	ropeTarget, ropeRoot = target, (fist and fist:FindFirstChild("Grip") :: Attachment?) or rootAtt
 	ropeBeam.Attachment1 = target
 	ropeBeam.Enabled = target ~= nil
 end
 
+-- where the swing hangs from, nil when not swinging (PeelBody poses the body along the rope)
+function Juice.getGrapplePoint(): Vector3?
+	return if ropeTarget then ropeTarget.WorldPosition else nil
+end
+
 function Juice.bind(h: Humanoid, r: BasePart)
 	hum, root = h, r
+	local char = r.Parent :: Model
+	task.defer(Juice.cutArms)
+	char:GetAttributeChangedSignal("Skin"):Connect(function() task.delay(0.2, Juice.cutArms) end) -- after the new pieces arrive
 	crouching, crouchOffset, dip, dipTarget = false, 0, 0, 0
 	eyeY = r.Position.Y
 	vmParams.FilterDescendantsInstances = { r.Parent :: Instance }
@@ -386,6 +407,18 @@ function Juice.bind(h: Humanoid, r: BasePart)
 	end
 	r.ChildAdded:Connect(mute) -- dies with the character
 end
+
+-- arriving somewhere (world travel, restart): look where the body looks, from behind it
+local function lookAhead()
+	task.wait(0.12)
+	local r, cam = root, workspace.CurrentCamera
+	if r and externalCameraOwner == nil and cam.CameraType == Enum.CameraType.Custom then
+		local f = r.CFrame.LookVector
+		cam.CFrame = CFrame.lookAt(r.Position - f * 13 + Vector3.yAxis * 4, r.Position + f * 6)
+	end
+end
+player:GetAttributeChangedSignal("InCourse"):Connect(function() task.spawn(lookAhead) end)
+Juice.ResetFired.Event:Connect(function() task.spawn(lookAhead) end)
 
 function Juice.unbind()
 	hum, root = nil, nil
@@ -453,6 +486,9 @@ end
 function Juice.setCrouch(on: boolean)
 	crouching = on
 end
+function Juice.isCrouching(): boolean
+	return crouching
+end
 
 -- HUD: the run clock just started (stepping off the pad); a slide within 0.25 s either side = PERFECT START
 function Juice.markRunStart()
@@ -503,7 +539,7 @@ function Juice.onReset(mapId: string)
 	bank = 0
 	Juice.setMeteorSlam(false)
 	fovSnapUntil = os.clock() + 0.08
-	workspace.CurrentCamera.FieldOfView = Cam.BaseFOV - 10
+	workspace.CurrentCamera.FieldOfView = Juice.baseFov() - 10
 	fovKick, roll, rollTarget, dip, dipTarget, shake = 0, 0, 0, 0, 0, 0
 	kickPulse, bouncePulse, landPulse, kickChain = 0, 0, 0, 0
 	Sfx.cue("reset")
@@ -600,7 +636,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	fovKick *= math.exp(-6 * dt)
 	if externalCameraOwner == nil and os.clock() >= fovSnapUntil then
 		local t = math.clamp((speed - Cam.FOVSpeedMin) / (Cam.FOVSpeedMax - Cam.FOVSpeedMin), 0, 1)
-		local target = Cam.BaseFOV + Cam.MaxFOVBoost * t + fovKick
+		local target = Juice.baseFov() + Cam.MaxFOVBoost * t + fovKick
 		camera.FieldOfView += (target - camera.FieldOfView) * (1 - math.exp(-Cam.FOVLerp * dt))
 	end
 
@@ -630,48 +666,63 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 end)
 
----------------------------------------------------------------- first-person mitt hands + rope beam + camera roll
+---------------------------------------------------------------- first-person arms + rope beam + camera roll
 
-local MITT = Vector3.new(0.44, 0.38, 0.52) -- rounder cartoon mitt (aspect 1.37), full-size units; drawn at vmScale
-local vmScale = Cam.ViewmodelScale -- hands are drawn this fraction of size AND distance: same pixels, cannot reach walls
+-- The arms you see are the character's own forearm and hand meshes (ReplicatedStorage.Assets.PeelRig), open or gripping.
+local ARM_SIZE = 0.98 -- of life size, at full distance
+local vmScale = Cam.ViewmodelScale -- arms are drawn this fraction of size AND distance: same pixels, cannot reach walls
 
 local hands = Instance.new("Model")
 hands.Name = "PeelHands"
-local trim: { [BasePart]: { BasePart } } = {}
-local function makeHand(name: string): BasePart
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
-	p.Massless = true
-	p.Material = Enum.Material.SmoothPlastic
-	p.Color = Color3.fromHex("FFE8C5")
-	p.Size = MITT * Cam.ViewmodelScale -- resized every frame by vmScale
-	local mesh = Instance.new("SpecialMesh") -- ellipsoid = rounded pill
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	local wrist, band, thumb = p:Clone(), p:Clone(), p:Clone()
-	wrist.Name, wrist.Color = "Fur", Color3.fromHex("D9945F")
-	band.Name, band.Color, band.Material = "Cuff", HEAT_COLORS[0], Enum.Material.SmoothPlastic
-	band.Transparency, thumb.Name = 0.08, "Thumb"
-	wrist.Parent, band.Parent, thumb.Parent = hands, hands, hands
-	trim[p] = { wrist, band, thumb }
-	-- trail (heat >= 2) between the knuckle and wrist ends
+type Arm = { name: string, parts: { { p: BasePart, size: Vector3, rel: CFrame, grip: boolean? } } }
+local function makeArm(side: string): Arm
+	local anchor = Instance.new("Part") -- carries the heat trail and the rope's end; also the arm's pose
+	anchor.Name = side
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch, anchor.CastShadow = true, false, false, false, false
+	anchor.Transparency, anchor.Size = 1, Vector3.one * 0.05
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Name, a1.Name = "Tip", "Wrist"
-	a0.Position, a1.Position = Vector3.new(0, 0, -0.26 * Cam.ViewmodelScale), Vector3.new(0, 0, 0.26 * Cam.ViewmodelScale)
-	a0.Parent, a1.Parent = p, p
+	a0.Position, a1.Position = Vector3.new(0, 0, -0.1), Vector3.new(0, 0, 0.1)
+	a0.Parent, a1.Parent = anchor, anchor
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Lifetime = 0.14
-	trail.LightEmission = 0.35
+	trail.Lifetime, trail.LightEmission = 0.14, 0.35
 	trail.Transparency = NumberSequence.new(0.72, 1)
 	trail.Enabled = false
-	trail.Parent = p
-	p.Parent = hands
-	return p
+	trail.Parent = anchor
+	anchor.Parent = hands
+	local arm: Arm = { name = side, parts = {} }
+	return arm
 end
-local leftHand, rightHand = makeHand("Left"), makeHand("Right")
+-- (re)cut the arms from the skin being worn
+local function fillArm(arm: Arm, char: Model)
+	for _, a in arm.parts do a.p:Destroy() end
+	arm.parts = {}
+	local s = if arm.name == "Left" then -1 else 1
+	local pivot = CFrame.new(0.78 * s, 1.72, 0) -- the wrist, feet at the origin (tools/w3/Peel.luau)
+	local turn = CFrame.Angles(0, 0, s * math.rad(52)) * CFrame.Angles(math.rad(90), 0, 0) -- fingers forward, palm half down
+	for _, n in { "LowerArm", "Hand" } do
+		local part = char:FindFirstChild(arm.name .. n)
+		for _, src in (if part then part:GetChildren() else {}) do
+			local w = src:FindFirstChildOfClass("Weld")
+			if not (src:IsA("BasePart") and w) then continue end
+			local c = src:Clone()
+			for _, d in c:GetChildren() do d:Destroy() end
+			c.Anchored, c.CastShadow, c.LocalTransparencyModifier, c.Transparency = true, false, 0, 0
+			c.Parent = hands
+			table.insert(arm.parts, { p = c, size = src.Size, rel = turn * pivot:ToObjectSpace(CFrame.new((Skins.REST :: any)[arm.name .. n]) * w.C0), grip = if n == "Hand" then src.Name == "Fist" else nil })
+		end
+	end
+end
+local leftArm, rightArm = makeArm("Left"), makeArm("Right")
+local function cutArms()
+	local char = player.Character
+	if char then
+		fillArm(leftArm, char)
+		fillArm(rightArm, char)
+	end
+end
+local leftHand, rightHand = hands:FindFirstChild("Left") :: BasePart, hands:FindFirstChild("Right") :: BasePart
 local outline = Instance.new("Highlight")
 outline.FillTransparency = 1
 outline.OutlineColor = Color3.fromRGB(40, 30, 35)
@@ -680,10 +731,6 @@ outline.Parent = hands
 
 Juice.HeatChanged.Event:Connect(function(tier: number)
 	for _, hand in { leftHand, rightHand } do
-		local band = trim[hand][2]
-		band.Color = HEAT_COLORS[tier]
-		band.Material = if tier >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		band.Transparency = if tier >= 3 then 0.14 else 0.08
 		local trail = hand:FindFirstChildOfClass("Trail")
 		if trail then
 			trail.Enabled = tier >= 2
@@ -756,7 +803,6 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		vm = math.max(math.min(vm, wallHit.Distance / 2.2), nearMin) -- nose against a wall: pull the hands in further
 	end
 	vmScale += (vm - vmScale) * (1 - math.exp(-30 * dt))
-	local mittSize = MITT * vmScale
 	-- where the rope goes, in camera space (clamped in front so the gripping hand never leaves the view)
 	local ropeDir = Vector3.new(0.35, 0.55, -1).Unit
 	local target = ropeTarget
@@ -790,20 +836,18 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir)
 			handCF = handCF:Lerp(gripCF, grip)
 		end
-		if hand.Size ~= mittSize then
-			hand.Size = mittSize
-		end
 		hand.CFrame = handCF
-		local wrist, band, thumb = table.unpack(trim[hand])
-		wrist.Size = Vector3.new(0.34, 0.32, 0.72) * vmScale
-		band.Size = Vector3.new(0.395, 0.365, 0.095) * vmScale
-		thumb.Size = Vector3.new(0.17, 0.19, 0.28) * vmScale
-		wrist.CFrame = handCF * CFrame.new(0, 0, 0.49 * vmScale)
-		band.CFrame = handCF * CFrame.new(0, 0, 0.18 * vmScale)
-		thumb.CFrame = handCF * CFrame.new(Vector3.new(-side * 0.17, 0.035, 0) * vmScale) * CFrame.Angles(0.3, 0, 0)
+		local k2 = vmScale * ARM_SIZE
+		local gripping = grip > 0.5 or lift > 0.5
+		for _, a in (if side < 0 then leftArm else rightArm).parts do
+			a.p.Size = a.size * k2
+			a.p.CFrame = handCF * CFrame.new(0, 0, 0.16 * vmScale) * CFrame.new(a.rel.Position * k2) * a.rel.Rotation
+			if a.grip ~= nil then a.p.Transparency = if a.grip == gripping then 0 else 1 end
+		end
 	end
 end)
 
 applyCameraMode()
+Juice.cutArms = cutArms
 
 return Juice

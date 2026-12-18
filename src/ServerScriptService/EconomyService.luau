@@ -61,23 +61,10 @@ end
 local dailies = {
 	quest("collect_20", "Collect 20 bananas", "banana_collected", 20, 40, 20),
 	quest("collect_40", "Collect 40 bananas", "banana_collected", 40, 65, 30),
-	quest("hunt_1", "Finish a Banana Hunt", "hunt_finished", 1, 45, 20),
-	quest("hunt_2", "Finish 2 Banana Hunts", "hunt_finished", 2, 80, 40),
 	quest("course_2_runs", "Finish 2 course runs", "course_finished", 2, 60, 30),
-	quest(
-		"course_1_silver",
-		"Earn Silver or better on Course 1",
-		"course_finished",
-		1,
-		80,
-		40,
-		{ mapId = "Course_1", medal = "Silver" }
-	),
+	quest("course_1", "Clear any world", "course_finished", 1, 60, 30),
+	quest("course_silver", "Earn Silver or better in a world", "course_finished", 1, 80, 40, { medal = "Silver" }),
 	quest("course_gold", "Earn Gold or better on a course", "course_finished", 1, 100, 50, { medal = "Gold" }),
-	quest("tag_2", "Play 2 tag rounds", "tag_round_played", 2, 45, 20),
-	quest("tag_4", "Play 4 tag rounds", "tag_round_played", 4, 75, 35),
-	quest("tag_win", "Win a tag round", "tag_round_won", 1, 60, 30),
-	quest("bomb_win", "Win a Banana Bomb round", "tag_round_won", 1, 90, 45, { mode = "BananaBomb" }),
 	quest("golden_3", "Find 3 golden bananas", "golden_found", 3, 60, 30), -- GoldenService
 	quest("rep_5", "Finish 5 reps", "rep_finished", 5, 60, 30), -- SetService
 	quest("rep_gold", "Earn Gold or better on a rep", "rep_finished", 1, 90, 45, { medal = "Gold" }), -- SetService
@@ -85,7 +72,6 @@ local dailies = {
 }
 local weeklies = {
 	quest("week_collect", "Collect 250 bananas", "banana_collected", 250, 300, 150),
-	quest("week_hunt", "Finish 8 Banana Hunts", "hunt_finished", 8, 300, 150),
 	quest("week_course", "Finish 12 course runs", "course_finished", 12, 300, 150),
 	quest(
 		"week_silver",
@@ -96,7 +82,6 @@ local weeklies = {
 		150,
 		{ medal = "Silver" }
 	),
-	quest("week_tag", "Win 5 tag rounds", "tag_round_won", 5, 300, 150),
 	quest("week_set", "Finish a whole set", "set_finished", 1, 300, 150), -- SetService: the last rep of any set
 }
 
@@ -348,31 +333,40 @@ local function claimQuest(player: Player, index: any, weekly: any, ...: any)
 	end
 end
 
-local function claimDaily(player: Player, ...: any)
-	if select("#", ...) ~= 0 then
-		return
-	end
+-- Today's calendar reward: which day it is (1..7) and what it paid, or nil if it was already taken. The client opens it as the crate.
+function EconomyService.ClaimDaily(player: Player): (number?, number?)
 	local profile = DataService.Get(player)
 	if not profile then
-		return
+		return nil, nil
 	end
 	local day = today()
-	local changed = refreshQuests(profile, player.UserId, day)
+	refreshQuests(profile, player.UserId, day)
 	local calendar = profile.calendar
 	local index, canClaim = calendarDay(calendar.streakIndex, calendar.lastClaimDay, day)
-	if canClaim then
-		local reward = calendarRewards[index]
-		calendar.streakIndex = index
-		calendar.lastClaimDay = day
-		if reward.item then
-			profile.hats[reward.item] = true
-		end
-		DataService.AddBananas(player, reward.bananas)
-		changedEvent:Fire(player, reward.bananas, "daily", profile.bananas)
-		changed = true
+	if not canClaim then
+		return nil, nil
 	end
-	if changed then
-		push(player, profile, day)
+	local reward = calendarRewards[index]
+	calendar.streakIndex = index
+	calendar.lastClaimDay = day
+	if reward.item then
+		profile.hats[reward.item] = true
+	end
+	DataService.AddBananas(player, reward.bananas)
+	push(player, profile, day)
+	changedEvent:Fire(player, reward.bananas, "daily", profile.bananas)
+	return index, reward.bananas
+end
+function EconomyService.Calendar(player: Player): (number, boolean)
+	local profile = DataService.Get(player)
+	if not profile then
+		return 1, false
+	end
+	return calendarDay(profile.calendar.streakIndex, profile.calendar.lastClaimDay, today())
+end
+local function claimDaily(player: Player, ...: any)
+	if select("#", ...) == 0 then
+		EconomyService.ClaimDaily(player)
 	end
 end
 
