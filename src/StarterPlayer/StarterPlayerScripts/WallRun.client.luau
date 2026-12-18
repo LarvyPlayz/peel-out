@@ -6,7 +6,6 @@ local WallRunMath = require(Shared:WaitForChild("WallRunMath"))
 local Body = require(script.Parent:WaitForChild("RideBody"))
 local Juice = require(script.Parent:WaitForChild("Juice"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
-print(WallRunMath.selfTest(Config))
 
 local c = (Config :: any).WallRun or WallRunMath.defaults
 local up = Vector3.yAxis
@@ -120,7 +119,10 @@ game:GetService("RunService").PreSimulation:Connect(function(dt: number)
 	local velocity, speed = WallRunMath.computeRunVelocity(a.tangent, a.entry, age, boosted, c)
 	a.speed = speed
 	Body.drive(a.body, velocity + a.normal * (1.55 - hit.Distance) * 9, a.tangent, dt, speed)
-	Juice.setCameraTilt(-workspace.CurrentCamera.CFrame.RightVector:Dot(a.normal) * c.Tilt)
+	local cam = workspace.CurrentCamera
+	if cam then
+		Juice.setCameraTilt(-cam.CFrame.RightVector:Dot(a.normal) * c.Tilt)
+	end
 	if now - a.lastStep > 4.6 / speed then
 		a.lastStep = now
 		Sfx.cue("step", 1.25, 0.65)

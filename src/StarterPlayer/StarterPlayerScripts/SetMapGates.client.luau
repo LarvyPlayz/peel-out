@@ -61,6 +61,10 @@ events.OnClientEvent:Connect(function(e)
 	elseif e.kind == "banana" then
 		got[e.name] = tonumber(e.layer) or 0
 	elseif e.kind == "cancelled" or e.kind == "finished" then
+		if added then
+			added:Disconnect()
+			added = nil
+		end
 		active = nil
 		if e.kind == "cancelled" then table.clear(got) end
 	else

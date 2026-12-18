@@ -62,7 +62,7 @@ local worlds = {
 		y = 151,
 		tint = "737FA8",
 		top = "B4B8D9",
-		icon = "\u{3df}",
+		icon = "\u{2666}",
 		tags = "DRAWBRIDGE    /    CRUSHER",
 		courses = {
 			{ "Stormkeep", "Stormkeep Spire Castle \u{2014} Exterior to Summit", 4, "SK_", 3 },
@@ -220,8 +220,8 @@ local function emblem(parent, x, y, scale)
 	shade(enamel, hex("FFFFFF"), hex("F8C496"))
 	local word = label(base, "PEEL   OUT", 270, 62, 524, 104, 91, hex("FF8161"))
 	word.TextStrokeTransparency, word.TextStrokeColor3 = 0, plum
-	local fruit = label(base, "\u{263d}", 279, 61, 80, 104, 93, hex("F8B440"))
-	fruit.Rotation, fruit.TextStrokeTransparency, fruit.TextStrokeColor3 = -32, 0, plum
+	local fruit = label(base, "\u{2605}", 278, 61, 80, 104, 62, hex("F8B440"))
+	fruit.Rotation, fruit.TextStrokeTransparency, fruit.TextStrokeColor3 = -14, 0, plum
 end
 emblem(title, 320, 104, 1)
 local pick = button(title, "WORLD MAP", 320, 267, 386, 72, true)
@@ -363,7 +363,7 @@ stroke(marker, cream, 3)
 local tip = box(marker, 24, 43, 21, 21, coral, 3)
 tip.Rotation = 45
 local jewel = box(marker, 24, 23, 34, 34, hex("269A9E"), 17)
-label(jewel, "\u{263d}", 17, 16, 33, 33, 29, cream)
+label(jewel, "\u{2605}", 17, 16, 30, 30, 22, cream)
 local banner = box(card, 184, 98, 336, 164, Color3.new(1, 1, 1), 23)
 local badge = box(card, 184, 180, 125, 31, coral, 16)
 local number = label(badge, "", 62, 15, 122, 30, 18, cream)
@@ -468,7 +468,7 @@ end
 prev.Activated:Connect(function() selectWorld(selected, (slot - 2) % #worlds[selected].courses + 1) end)
 nextCourse.Activated:Connect(function() selectWorld(selected, slot % #worlds[selected].courses + 1) end)
 local origin = Vector3.new(6000, 200, 6000)
-local orbiting, busy = false, false
+local orbiting, busy, skipPending = false, false, false
 local focus, oldFov
 local function stopOrbit()
 	if not orbiting then return end
@@ -539,7 +539,10 @@ local function show(mode)
 	end
 end
 local function dismiss()
-	if not busy then show("closed") end
+	if not busy then
+		skipPending = false
+		show("closed")
+	end
 end
 local function toggle()
 	if busy then return end
@@ -575,7 +578,7 @@ local function travel(id, rep)
 	end
 	ease(wipe, 0.44, { Size = xy(1, 1) }, Enum.EasingStyle.Quart).Completed:Wait()
 	wipe.Visible, busy = false, false
-	if arrived == id then dismiss() end
+	if arrived == id or skipPending then dismiss() end
 end
 pick.Activated:Connect(toggle)
 worldButton.Activated:Connect(toggle)
@@ -624,14 +627,24 @@ for _, name in { "GoToCourse", "GoToRep" } do
 end
 player:GetAttributeChangedSignal("InRound"):Connect(update)
 player:GetAttributeChangedSignal("SkipStartMenu"):Connect(function()
-	if player:GetAttribute("SkipStartMenu") == true then dismiss() end
+	if player:GetAttribute("SkipStartMenu") == true then
+		if busy then
+			skipPending = true
+		else
+			dismiss()
+		end
+	end
 end)
 Input.InputBegan:Connect(function(key, processed)
 	if Input:GetFocusedTextBox() or busy then return end
 	local k = key.KeyCode
 	if
 		gui.Enabled
-		and (k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.KeypadEnter or k == Enum.KeyCode.ButtonB)
+		and (
+			k == Enum.KeyCode.ButtonB
+			or (not processed and k == Enum.KeyCode.Escape)
+			or (title.Visible and not processed and (k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.KeypadEnter))
+		)
 	then
 		dismiss()
 	elseif not processed and k == Enum.KeyCode.M then

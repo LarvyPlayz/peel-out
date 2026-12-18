@@ -123,7 +123,14 @@ for i,w in worlds do
 		nextCourse.Activated:Fire()
 	end
 end
+Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},false)
+assert(gui.Enabled and backdrop.Visible)
+Input.InputBegan:Fire({KeyCode=Enum.KeyCode.ButtonB},true)
+assert(not gui.Enabled)
+show("title")
 Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},true)
+assert(gui.Enabled and title.Visible)
+Input.InputBegan:Fire({KeyCode=Enum.KeyCode.Return},false)
 assert(not gui.Enabled)
 print("Title cleanup, M, lock, PB, goldens and 69 launch destinations: ALL PASS")
 ]], { environment = env, debugName = "StartMenu" })()

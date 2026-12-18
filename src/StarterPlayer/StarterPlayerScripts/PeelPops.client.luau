@@ -43,6 +43,15 @@ end
 
 ---------------------------------------------------------------- the look, on every player
 local looks: { [Player]: any } = {}
+Players.PlayerRemoving:Connect(function(p: Player)
+	local cur = looks[p]
+	if cur then
+		cur.hl:Destroy()
+		cur.aura:Destroy()
+		for _, clear in cur.ribbons do clear() end
+		looks[p] = nil
+	end
+end)
 local function scaleChar(char: Model, s: number)
 	pcall(function()
 		char:ScaleTo(s)
@@ -302,7 +311,10 @@ local function lash(root: BasePart, look: Vector3): boolean
 			local hit = workspace:Raycast(pos + up * y, flat.Unit * 38, params)
 			if hit and math.abs(hit.Normal.Y) < 0.3 then
 				local part = hit.Instance
-				local lip = hit.Position + up * (part.Size.Y / 2 - part.CFrame:PointToObjectSpace(hit.Position).Y)
+				if not part:IsA("BasePart") or part:IsA("Terrain") or part.Transparency >= 0.9 then continue end
+				local cf, sz = part.CFrame, part.Size
+				local halfY = (math.abs(cf.RightVector.Y) * sz.X + math.abs(cf.UpVector.Y) * sz.Y + math.abs(cf.LookVector.Y) * sz.Z) * 0.5
+				local lip = Vector3.new(hit.Position.X, cf.Position.Y + halfY, hit.Position.Z)
 				consider(lip + up * 2, part)
 			end
 		end
@@ -380,7 +392,9 @@ local function fire()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not char or not root or not root:IsA("BasePart") then return end
-	local aim = workspace.CurrentCamera.CFrame.LookVector
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local aim = cam.CFrame.LookVector
 	shots, fireAt = shots - 1, os.clock() + 0.35
 	local orb = Instance.new("Part")
 	orb.Name, orb.Shape, orb.Size = "FlareCitrus", Enum.PartType.Ball, Vector3.one * 1.12
@@ -414,7 +428,7 @@ local function simulateShots(dt: number)
 		state.velocity -= up * 75 * dt
 		local delta = state.velocity * dt
 		local hit = workspace:Spherecast(pos, 0.52, delta, state.params)
-		local stop = if hit then pos + delta.Unit * hit.Distance else pos + delta
+		local stop = if hit and delta.Magnitude > 1e-4 then pos + delta.Unit * hit.Distance else pos + delta
 		local target = flareTarget(pos, stop)
 		local done = os.clock() >= state.ends
 		if target then
@@ -453,7 +467,8 @@ Juice.AirAction.Event:Connect(function()
 	if not (hum and root and root:IsA("BasePart")) or hum:GetState() ~= HState.Freefall then
 		return
 	end
-	local look = workspace.CurrentCamera.CFrame.LookVector
+	local cam = workspace.CurrentCamera
+	local look = if cam then cam.CFrame.LookVector else root.CFrame.LookVector
 	local f = Vector3.new(look.X, 0, look.Z)
 	f = if f.Magnitude > 0.05 then f.Unit else root.CFrame.LookVector
 	if kind == "AnchorLash" then
@@ -506,6 +521,7 @@ end)
 local lastKind: string? = nil
 local pendingStand: Instance? = nil
 local pendingKind: any = nil
+local pendingToken: any = nil
 RunService.PreSimulation:Connect(function(dt: number)
 	simulateShots(dt)
 	for _, p in Players:GetPlayers() do
@@ -569,20 +585,23 @@ RunService.PreSimulation:Connect(function(dt: number)
 		if until_ and now > until_ then
 			hiddenUntil[s] = nil
 			showFruit(s, true)
+			if pendingStand == s then
+				pendingStand, pendingKind, pendingToken = nil, nil, nil
+			end
 		end
-		if kind ~= s:GetAttribute("Kind") and not hiddenUntil[s] and (s:IsA("Model") or s:IsA("BasePart")) and ((s :: any):GetPivot().Position - root.Position).Magnitude < 5.5 then
+		if not hiddenUntil[s] and (s:IsA("Model") or s:IsA("BasePart")) and ((s :: any):GetPivot().Position - root.Position).Magnitude < 5.5 then
 			-- short hide until the server confirms (it checks reach on ITS copy of your position, which lags a fast run-up / a
 			-- teleport); unconfirmed after 0.6 s, the fruit shows again and the next frame asks again
 			hiddenUntil[s] = now + 0.6
-			pendingStand, pendingKind = s, s:GetAttribute("Kind")
+			pendingStand, pendingKind, pendingToken = s, s:GetAttribute("Kind"), token
 			showFruit(s, false)
 			remote:FireServer("take", pendingKind)
 		end
 	end
-	if pendingStand and kind ~= nil and kind == pendingKind then -- confirmed: the stand regrows after Respawn
+	if pendingStand and kind ~= nil and kind == pendingKind and token ~= pendingToken then -- confirmed: the stand regrows after Respawn
 		hiddenUntil[pendingStand] = now + (PP.Respawn or 8)
 		Sfx.cue("mushroom", 1.8)
-		pendingStand, pendingKind = nil, nil
+		pendingStand, pendingKind, pendingToken = nil, nil, nil
 	end
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air and hum:GetState() ~= HState.Freefall
 	if slamTrail then

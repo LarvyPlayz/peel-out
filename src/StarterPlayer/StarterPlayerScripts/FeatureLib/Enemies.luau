@@ -9,7 +9,6 @@ local function ringBell(s: any, now: number, F: any)
 	local id = tostring(s.m:GetAttribute("GateId"))
 	F.shared.gates = F.shared.gates or {}
 	F.shared.gates[id] = now + 8
-	F.shared["gate_" .. id] = now + 8
 	s.untilTime = now + 0.65
 	s.body.Material, s.body.Color = Enum.Material.Neon, peach
 	F.sound("blip", s.body.Position, 1.55, 1)

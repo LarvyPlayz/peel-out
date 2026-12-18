@@ -1,7 +1,10 @@
 --!strict
 local Body = require(script.Parent.Parent:WaitForChild("RideBody"))
+local Juice = require(script.Parent.Parent:WaitForChild("Juice"))
 local input = game:GetService("UserInputService")
 local pressAt = -math.huge
+local resetGen = 0
+Juice.ResetFired.Event:Connect(function() resetGen += 1 end)
 local function press()
 	pressAt = os.clock()
 end
@@ -22,13 +25,16 @@ gui.DescendantAdded:Connect(bindJump)
 for _, button in gui:GetDescendants() do bindJump(button) end
 
 local function steer(forward: Vector3, hum: Humanoid): Vector3
-	local right = forward:Cross(Vector3.yAxis)
-	local look = workspace.CurrentCamera.CFrame.LookVector
+	local flat = Vector3.new(forward.X, 0, forward.Z)
+	local fwd = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+	local right = fwd:Cross(Vector3.yAxis)
+	local cam = workspace.CurrentCamera
+	local look = if cam then cam.CFrame.LookVector else fwd
 	local side = hum.MoveDirection:Dot(right)
 	if input:IsKeyDown(Enum.KeyCode.A) then side = -1 elseif input:IsKeyDown(Enum.KeyCode.D) then side = 1 end
 	local limit = math.rad(18)
-	local yaw = if math.abs(side) > 0.2 then side * limit else math.clamp(math.atan2(look:Dot(right), look:Dot(forward)), -limit, limit)
-	return forward * math.cos(yaw) + right * math.sin(yaw)
+	local yaw = if math.abs(side) > 0.2 then side * limit else math.clamp(math.atan2(look:Dot(right), look:Dot(fwd)), -limit, limit)
+	return fwd * math.cos(yaw) + right * math.sin(yaw)
 end
 
 local function moveRing(s: any, cf: CFrame)
@@ -56,6 +62,7 @@ return {
 		if not root or not hum or hum.Health <= 0 or not Body.free() or hum:GetState() == Enum.HumanoidStateType.Physics
 			or os.clock() < s.cooldown or (root.Position - s.home.Position).Magnitude > 4.5 then return end
 		local start = root.Position
+		local myGen = resetGen
 		local b = Body.start(hum, root, "sling", s.aim)
 		local tickIndex = -1
 		local connection: RBXScriptConnection
@@ -65,7 +72,7 @@ return {
 			local u = math.clamp(age / math.max(0.1, s.duration), 0, 1)
 			local inputCharge = (pressAt - b.caughtAt) / math.max(0.1, s.duration)
 			local sweet = inputCharge >= 0.55 and inputCharge <= 0.90
-			local lost = Body.lost(b) or not s.ring:IsDescendantOf(workspace) or (root.Position - start).Magnitude > 18
+			local lost = resetGen ~= myGen or Body.lost(b) or not s.ring:IsDescendantOf(workspace) or (root.Position - start).Magnitude > 18
 			local aim = steer(s.aim, hum)
 			if lost or sweet or u >= 1 then
 				connection:Disconnect()

@@ -111,4 +111,61 @@ for i = 4, 6 do
 	local state = service.State(runner).sets[i]
 	assert(state.unlocked and state.setMap == id and not state.finaleDone)
 end
+-- Replay SetMapGates.client with confirmed, duplicate, rejected and stale pickups.
+local r = require("@lune/roblox")
+local connections = 0
+r.implementProperty("Instance", "DescendantAdded", function()
+	return {
+		Connect = function()
+			connections += 1
+			return {
+				Disconnect = function() connections -= 1 end,
+			}
+		end,
+	}
+end)
+local receive
+local gateEnv = table.clone(harness.env)
+local events = { OnClientEvent = { Connect = function(_, handler) receive = handler end } }
+local remotes = { WaitForChild = function(_, name) assert(name == "SpeedrunEvent") return events end }
+gateEnv.game = {
+	GetService = function(_, key)
+		assert(key == "ReplicatedStorage", key)
+		return { WaitForChild = function(_, name) assert(name == "Remotes") return remotes end }
+	end,
+}
+gateEnv.workspace = { WaitForChild = function(_, name) assert(name == "Maps") return harness.world.Maps end }
+gateEnv.task = { defer = function(fn, ...) fn(...) end }
+require("@lune/luau").load(
+	require("@lune/fs").readFile("src/StarterPlayer/StarterPlayerScripts/SetMapGates.client.luau"),
+	{ environment = gateEnv, debugName = "SetMapGates" }
+)()
+for _, mapId in { "Stormkeep", "Frostpeel", "Flickerweave" } do
+	local castle = harness.world.Maps[mapId]
+	local function fire(kind, name, run, layer)
+		receive({ kind = kind, name = name, mapId = mapId, runId = run or 1, layer = layer })
+	end
+	fire("started")
+	for layer = 1, 4 do
+		local gate = castle["LayerGate_" .. layer]
+		local prefix = "B" .. layer
+		fire("banana", prefix .. "4", 1, layer)
+		fire("banana", prefix .. "1", 1, nil)
+		fire("banana", prefix .. "4", 1, layer)
+		fire("rejected", prefix .. "2", 1, layer)
+		fire("banana", prefix .. "2", 0, layer)
+		assert(gate.CanCollide and gate.Transparency < 1)
+		fire("banana", prefix .. "3", 1, layer)
+		assert(not gate.CanCollide and gate.Transparency == 1)
+		assert(gate.Quota:FindFirstChildWhichIsA("TextLabel", true).Text == "UP  /  3 OF 5")
+	end
+	fire("cancelled")
+	assert(connections == 0)
+	for i = 1, 4 do assert(castle["LayerGate_" .. i].CanCollide) end
+	fire("started", nil, 2)
+	fire("banana", "B15", 1, 1)
+	assert(castle.LayerGate_1.CanCollide)
+	fire("cancelled", nil, 2)
+	assert(connections == 0)
+end
 print("S4, S5, S6: ALL PASS")

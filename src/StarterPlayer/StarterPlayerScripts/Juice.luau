@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -170,6 +171,9 @@ task.spawn(function()
 	end
 	slide.Pressed:Connect(function() changed(true) end)
 	slide.Released:Connect(function() changed(false) end)
+	UserInputService.WindowFocusReleased:Connect(function()
+		if Juice.slideHeld then changed(false) end
+	end)
 end)
 
 function Juice.windRibbon(part: BasePart, x: number): () -> ()

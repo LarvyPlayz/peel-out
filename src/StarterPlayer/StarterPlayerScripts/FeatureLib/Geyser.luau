@@ -21,7 +21,7 @@ return {
 			s.jet.LocalTransparencyModifier = if active then 0 else 1
 			if s.bubbles then
 				s.bubbles.Enabled = phase ~= "idle"
-				if s.bubbles.Parent:IsA("Attachment") then
+				if s.bubbles.Parent and s.bubbles.Parent:IsA("Attachment") then
 					s.bubbles.Parent.WorldPosition = s.base + Vector3.yAxis * 0.5
 				end
 			end
@@ -35,7 +35,7 @@ return {
 		local h = math.max(0.1, (s.height + 0.65 * math.sin(age*5)) * math.min(1, age/0.65, remaining/0.38))
 		s.jet.Size = Vector3.new(h, 5, 5)
 		s.jet.Position = s.base + Vector3.yAxis * h/2
-		if s.bubbles and s.bubbles.Parent:IsA("Attachment") then
+		if s.bubbles and s.bubbles.Parent and s.bubbles.Parent:IsA("Attachment") then
 			s.bubbles.Parent.WorldPosition = s.base + Vector3.yAxis * h
 		end
 		if not root or not F.hum or remaining < 0.38 then return end

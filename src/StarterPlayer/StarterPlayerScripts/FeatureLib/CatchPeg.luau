@@ -1,7 +1,10 @@
 --!strict
 local Body = require(script.Parent.Parent:WaitForChild("RideBody"))
+local Juice = require(script.Parent.Parent:WaitForChild("Juice"))
 local jumpAt = -math.huge
+local resetGen = 0
 Body.onJump(function() jumpAt = os.clock() end)
+Juice.ResetFired.Event:Connect(function() resetGen += 1 end)
 local up = Vector3.yAxis
 
 return {
@@ -23,6 +26,7 @@ return {
 			if d <= nearest then index, nearest = i, d end
 		end
 		if index == 0 then return end
+		local myGen = resetGen
 		local b = Body.start(hum, root, "peg", s.look)
 		local caught, chain, flight = b.caughtAt, 1, false
 		local connection: RBXScriptConnection
@@ -34,7 +38,7 @@ return {
 		F.sound("blip", root.Position, 1, 0.55)
 		connection = game:GetService("RunService").PreSimulation:Connect(function(dt)
 			local rung = s.rungs[index]
-			if Body.lost(b) or not rung:IsDescendantOf(workspace) or (root.Position - rung.Position).Magnitude > 20 then
+			if resetGen ~= myGen or Body.lost(b) or not rung:IsDescendantOf(workspace) or (root.Position - rung.Position).Magnitude > 20 then
 				finish(nil)
 				return
 			end

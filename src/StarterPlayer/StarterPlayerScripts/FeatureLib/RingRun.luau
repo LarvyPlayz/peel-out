@@ -65,7 +65,9 @@ return {
 		local z = F.zone(m)
 		if not z then return nil end
 		local id = tostring(m:GetAttribute("ChallengeId") or "rings")
-		task.defer(reveal, id, false)
+		task.defer(function()
+			if not best[id] then reveal(id, false) end
+		end)
 		local gui = Instance.new("BillboardGui")
 		gui.Name, gui.MaxDistance, gui.Size = "NextRing", 65, UDim2.fromOffset(128, 28)
 		gui.StudsOffsetWorldSpace, gui.Enabled, gui.Parent = Vector3.yAxis * 5.4, false, z
@@ -83,7 +85,10 @@ return {
 		if not root then return end
 		if s.character ~= root.Parent then
 			s.character, s.previous = root.Parent, nil
-			runs[s.id] = nil
+			local existing = runs[s.id]
+			if existing and existing.character ~= root.Parent then
+				runs[s.id] = nil
+			end
 		end
 		local run = runs[s.id]
 		if run and not run.done and now - run.t0 > s.limit then
@@ -98,7 +103,7 @@ return {
 			local hit = old:Lerp(q, old.Z / (old.Z-q.Z))
 			if hit.X^2 + hit.Y^2 <= 4.2^2 then
 				if s.i == 1 then
-					run = {t0 = now, next = 1, done = false}
+					run = {t0 = now, next = 1, done = false, character = root.Parent}
 					runs[s.id] = run
 				end
 				if run and not run.done and s.i == run.next then
