@@ -18,6 +18,7 @@ local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local new, C = Pop.new, Config.Rewards
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local buyRemote = remotes:WaitForChild("ShopBuy") :: RemoteEvent
 local send, recv = remotes:WaitForChild("Rewards") :: RemoteEvent, remotes:WaitForChild("RewardState") :: RemoteEvent
 
 local S: any = nil -- last state
@@ -152,6 +153,13 @@ local lineText = Pop.text(left, "", 16, { Position = UDim2.new(0, 14, 1, -120), 
 local buy = Pop.button(left, { name = "Buy", text = " ", size = UDim2.new(1, -28, 0, 52), textSize = 22, props = { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14) }, onClick = function()
 	send:FireServer("skin", chosen)
 end })
+-- some skins also come with a pass: Robux on the right, bananas on the left
+local passOf: { [string]: any } = {}
+for _, p in Config.Shop.Passes do if p.id > 0 then passOf[p.key] = p end end
+local robuxBuy = Pop.button(left, { name = "BuyRobux", text = " ", size = UDim2.new(0.5, -18, 0, 52), textSize = 20, props = { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), Visible = false }, onClick = function()
+	local s = Skins.ById[chosen]
+	if s.pass then buyRemote:FireServer("pass", s.pass) end
+end })
 local grid = new("ScrollingFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(316, 0), Size = UDim2.new(1, -316, 1, 0), ScrollBarThickness = 6, ScrollBarImageColor3 = Pop.EDGE, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, skinPanel.body)
 new("UIGridLayout", { CellSize = UDim2.fromOffset(154, 190), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6) }, grid)
@@ -178,6 +186,11 @@ local function showSkin(id: string)
 		buy.Text = "🍌 " .. commas(s.cost or 0)
 		Pop.paint(buy, if S.bananas >= (s.cost or 0) then "success" else "secondary")
 	end
+	local pass = if mine or not s.pass then nil else passOf[s.pass]
+	robuxBuy.Visible = pass ~= nil
+	buy.Size = if pass then UDim2.new(0.5, -18, 0, 52) else UDim2.new(1, -28, 0, 52)
+	buy.AnchorPoint, buy.Position = if pass then Vector2.new(0, 1) else Vector2.new(0.5, 1), if pass then UDim2.new(0, 14, 1, -14) else UDim2.new(0.5, 0, 1, -14)
+	if pass then robuxBuy.Text = "R$ " .. pass.robux end
 	for k, c in cards do c.stroke.Color, c.stroke.Thickness = if k == id then Pop.AQUA else Pop.EDGE, if k == id then 3 else 1.5 end
 end
 for i, s in Skins.List do
@@ -265,7 +278,7 @@ local function bananas(): { BasePart }
 	end
 	return out
 end
-local shop = Pop.panel("Finder", "BANANA FINDER", Vector2.new(560, 360))
+local shop = Pop.panel("Finder", "BANANA FINDER", Vector2.new(560, 390))
 local finderBtn = new("TextButton", { Name = "Finder", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 118), Size = UDim2.fromOffset(104, 38), Visible = false }, hud)
 Pop.glass(finderBtn, 19, 0.24)
 UI.feel(finderBtn)
@@ -278,7 +291,12 @@ finderBtn.Activated:Connect(useFinder)
 Pop.icon(shop.body, "Finder", UDim2.fromOffset(150, 150), { Position = UDim2.fromOffset(4, 4), Rotation = -8 })
 Pop.text(shop.body, "Can't find one? See every banana in this world through the walls for 90 seconds, golden ones too.", 19, { Position = UDim2.fromOffset(170, 14), Size = UDim2.new(1, -176, 0, 120), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 Pop.button(shop.body, { name = "BuyFinder", text = "🍌 " .. C.FinderCost, size = UDim2.new(0.48, 0, 0, 56), textSize = 22, props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1) }, onClick = function() send:FireServer("buyFinder") end })
-local adBtn = Pop.button(shop.body, { name = "Ad", text = "WATCH AD: 1 FINDER", style = "success", size = UDim2.new(0.48, 0, 0, 56), textSize = 17, props = { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Visible = false }, onClick = function()
+for _, p in Config.Shop.Products do
+	if p.finders and p.id > 0 then
+		Pop.button(shop.body, { name = "BuyFinderRobux", text = "R$ " .. p.robux, size = UDim2.new(0.48, 0, 0, 56), textSize = 22, props = { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1) }, onClick = function() buyRemote:FireServer("product", p.key) end })
+	end
+end
+local adBtn = Pop.button(shop.body, { name = "Ad", text = "WATCH AD: 1 FINDER", style = "success", size = UDim2.new(1, 0, 0, 52), textSize = 18, props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -66), Visible = false }, onClick = function()
 	shop.close()
 	send:FireServer("ad")
 end })
@@ -316,10 +334,17 @@ local function paint()
 	finderLabel()
 end
 recv.OnClientEvent:Connect(function(s: any)
+	local had = if S then S.finders else s.finders
 	S = s
 	paint()
 	local e = s.event
-	if not e then return end
+	if not e then
+		if s.finders > had and shop.isOpen then -- one bought with Robux (or an ad) just landed
+			shop.close()
+			Sfx.cue("shower")
+		end
+		return
+	end
 	if e.kind == "poor" then
 		Sfx.cue("nope")
 		local l = Pop.text(hud, ("You need %s bananas"):format(commas(e.need or 0)), 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), TextColor3 = Pop.CORAL }, true)

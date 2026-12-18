@@ -309,11 +309,11 @@ Config.Shop = {
 	Passes = {
 		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
 		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
-		{ key = "Drip", id = 0, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
+		{ key = "Drip", id = 2129123047, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
 		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
-		{ key = "Finder", id = 0, name = "Banana Finder", desc = "Shows every banana in the world for 90 seconds", robux = 15, bananas = 0, finders = 1 }, -- also what a rewarded video ad pays
+		{ key = "Finder", id = 3747764008, name = "Banana Finder", desc = "Shows every banana in the world for 90 seconds", robux = 15, bananas = 0, finders = 1 }, -- also what a rewarded video ad pays
 		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 cosmetic bananas", robux = 25, bananas = 300 },
 		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 cosmetic bananas", robux = 49, bananas = 700 },
 		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 cosmetic bananas", robux = 99, bananas = 1650 },

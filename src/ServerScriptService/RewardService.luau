@@ -4,6 +4,7 @@
 -- Every clock and every price is checked here; the client only draws. Nothing sold touches speed, jumps or times. Rewarded ads grant the
 -- Finder developer product through ShopService's ProcessReceipt, so an ad and a purchase take the same, saved path.
 local AdService = game:GetService("AdService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -176,6 +177,22 @@ function RewardService.Init(remotes: Folder)
 	for _, p in Players:GetPlayers() do onPlayer(p) end
 	Players.PlayerRemoving:Connect(function(p) session[p] = nil end)
 	EconomyService.Changed:Connect(function(player: Player) task.defer(push, player) end)
+	-- a pass that brings a skin: put it on at once (deferred, so ShopService has written the pass down first)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, bought: boolean)
+		for _, pass in if bought then Config.Shop.Passes else {} do
+			for _, skin in Skins.List do
+				if pass.id == passId and skin.pass == pass.key then
+					task.defer(function()
+						local p = DataService.Get(player)
+						if not p or not owned(p, skin) then return end
+						p.equippedSkin = skin.id
+						dress(player)
+						push(player, { kind = "skin", id = skin.id })
+					end)
+				end
+			end
+		end
+	end)
 end
 
 function RewardService._selfTest(): string

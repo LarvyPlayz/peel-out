@@ -303,7 +303,7 @@ local function pushState(player: Player)
 	end
 	for _, p in Shop.Products do
 		if p.id > 0 then
-			table.insert(products, { key = p.key, name = p.name, desc = p.desc, robux = p.robux, bananas = p.bananas })
+			table.insert(products, { key = p.key, name = p.name, desc = p.desc, robux = p.robux, bananas = p.bananas, finders = p.finders })
 		end
 	end
 	for _, t in Shop.Trails do

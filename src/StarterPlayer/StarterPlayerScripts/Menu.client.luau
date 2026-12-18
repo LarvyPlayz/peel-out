@@ -34,7 +34,7 @@ local PRIMARY, SECONDARY, SUCCESS = "primary", "secondary", "success"
 local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local ICONS: { [string]: string } = { play = "🏁", sets = "🗺️", quests = "📜", shop = "🛍️", settings = "⚙️" }
-local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾" }
+local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾", Drip = "😎" }
 local MEDALS = { "Bronze", "Silver", "Gold", "Rainbow" }
 local MEDAL_ICON: { [string]: string } = { Bronze = "🥉", Silver = "🥈", Gold = "🥇", Rainbow = "🌈" }
 
@@ -1225,13 +1225,15 @@ renderers.shop = function(root)
 			end)
 	end
 	if #(shop.products or {}) > 0 then
-		section(root, "BANANA BUNDLES")
+		section(root, "EXTRAS")
 	end
 	for _, p in shop.products or {} do
-		local f = row(root, p.name, nil, nil, function(c) -- the banana amount is the description
-			emojiTile(c, "🍌")
+		local f = row(root, p.name, if p.finders then p.desc else nil, nil, function(c) -- a bundle's banana amount is its description
+			emojiTile(c, if p.finders then "🔍" else "🍌")
 		end)
-		bananas(f, tonumber(p.bananas) or 0, 18, { Position = UDim2.fromOffset(ICON + 18, 36), Size = UDim2.fromOffset(140, 22) })
+		if not p.finders then
+			bananas(f, tonumber(p.bananas) or 0, 18, { Position = UDim2.fromOffset(ICON + 18, 36), Size = UDim2.fromOffset(140, 22) })
+		end
 		rightButton(f, robux(p.robux), PRIMARY, function()
 			fire("ShopBuy", "product", p.key)
 		end)
