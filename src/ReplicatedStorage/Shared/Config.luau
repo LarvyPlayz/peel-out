@@ -310,6 +310,9 @@ Config.Shop = {
 		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
 		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
 		{ key = "Drip", id = 2129123047, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
+		{ key = "King", id = 0, name = "King Kevin", desc = "Crown, cape, no responsibilities. Looks only", robux = 199, multiplier = 1 },
+		{ key = "PartySmash", id = 0, name = "Party Smash", desc = "Everything you break goes off like a party popper. Looks and noise only", robux = 129, multiplier = 1 },
+		{ key = "Radio", id = 0, name = "Banana Radio", desc = "Play any stage's music in any stage", robux = 79, multiplier = 1 },
 		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
@@ -373,8 +376,13 @@ Config.Badges = {
 Config.Music = {
 	Lobby = 1841083941, -- "Fun Times" (APMOfficial)  TODO owner: audition; swap if the mood is wrong
 	Run = 1842314760, -- "All the Good Times (a)" (APMOfficial, "warm, optimistic activity")  TODO owner: audition
+	Maps = { -- a track of its own for each stage, from the moment you arrive (all APMOfficial, free to use on Roblox)
+		GiantRoom = 9039543444, -- "Playing it Straight (c)": pizzicato strings, mallets and vibes, up to no good
+		VinewildCanopy = 1847430117, -- "African Encounter": three balaphones in conversation, light and bouncy
+		StarlightPipeway = 1839930857, -- "Sparkle Breeze (b)": carefree synth pop, glowing textures
+	},
 	Volume = 0.5,
-	Fade = 1.5, -- s: crossfade between lobby and run tracks
+	Fade = 1.5, -- s: crossfade between tracks
 }
 
 -- Player-list Friends/Global leaderboard: ONE OrderedDataStore, key tostring(UserId), value = lifetime XP
@@ -400,6 +408,8 @@ Config.Hints = {
 		{ id = "wallkick", name = "Wall kick", text = "In the air by a wall? Press {jump} to kick off it" },
 		{ id = "grapple", name = "Grapple", tag = "GrapplePoint", text = "Hold {grapple} near a ringed point to swing, let go to fling" },
 		{ id = "bounce", name = "Bounce pad", tag = "BouncePad", text = "Land on a bounce pad to launch up" },
+		{ id = "smash", name = "Smash", tag = "Smash", text = "Slide ({slide}) or charge into things that look breakable" },
+		{ id = "dive", name = "Dive", tag = "DiveWater", text = "Dive in! Swim where you look, {jump} to rise, {slide} to dash. Bubbles are air" },
 		{ id = "hoop", name = "Launch hoop", tag = "LaunchHoop", text = "Fly through a hoop for a big boost" },
 		{ id = "bar", name = "Monkey bars", tag = "MonkeyBar", text = "Fly into monkey bars to hop across" },
 		{ id = "zip", name = "Kite Line", tag = "ZipLine", text = "Jump onto the line to ride it, {jump} to let go" },
@@ -567,7 +577,7 @@ Config.WorldMap = {
 			camLook = Vector3.new(2430, 262, 5950),
 			lighting = "GIANTROOM",
 			goldPrefix = "GR_",
-			goldTotal = 4,
+			goldTotal = 5,
 		},
 		{
 			id = "VinewildCanopy",
@@ -621,10 +631,12 @@ Config.WorldMap = {
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
 Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8 } -- FeatureLib/Stage2D, stage units
+Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
+Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
-	bananas = 14,
+	bananas = 15,
 	anyOrder = true,
 	rainbow = 65000,
 	gold = 90000,
@@ -638,7 +650,7 @@ Config.Medals.GiantRoom = { Rainbow = 65000, Gold = 90000, Silver = 125000, Bron
 table.insert(Config.Menu.Order, 1, "GiantRoom")
 Config.CourseMaps.StarlightPipeway = {
 	name = "Starlight Pipeway",
-	bananas = 15,
+	bananas = 16,
 	rainbow = 55000,
 	gold = 72000,
 	silver = 95000,

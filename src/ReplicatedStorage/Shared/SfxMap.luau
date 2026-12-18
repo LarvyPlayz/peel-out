@@ -1,7 +1,7 @@
 --!strict
 -- Written by src/art/sfx.py: where each cue sits inside the one sound file.
 return {
-	Id = "rbxassetid://128187778587779",
+	Id = "rbxassetid://113643409790514",
 	Regions = {
 		xylo = NumberRange.new(0.15, 1.25),
 		grab = NumberRange.new(1.4, 2.065),
@@ -24,5 +24,13 @@ return {
 		nope = NumberRange.new(16.5755, 17.0255),
 		claps = NumberRange.new(17.1755, 18.1774),
 		tick = NumberRange.new(18.3274, 18.3774),
+		smash = NumberRange.new(18.5274, 19.5149),
+		cups = NumberRange.new(19.6649, 20.1953),
+		bricks = NumberRange.new(20.3453, 21.2256),
+		unlock = NumberRange.new(21.3756, 22.8756),
+		chomp = NumberRange.new(23.0256, 23.2056),
+		bubble = NumberRange.new(23.3556, 23.6656),
+		dive = NumberRange.new(23.8156, 24.4156),
+		key = NumberRange.new(24.5656, 24.6556),
 	} :: { [string]: NumberRange },
 }

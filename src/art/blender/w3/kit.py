@@ -317,10 +317,10 @@ def grid(fn, nu, nv, thick=0.0, closed_u=False):
     return bm
 
 
-def text(s, size, depth):
+def text(s, size, depth, res=2):
     cu = bpy.data.curves.new("t", "FONT")
     cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = s, size, depth / 2, "CENTER", "CENTER"
-    cu.bevel_depth, cu.resolution_u = min(size * .02, depth * .3), 2
+    cu.bevel_depth, cu.resolution_u = min(size * .02, depth * .3), res
     ob = bpy.data.objects.new("t", cu)
     bpy.context.scene.collection.objects.link(ob)
     me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))

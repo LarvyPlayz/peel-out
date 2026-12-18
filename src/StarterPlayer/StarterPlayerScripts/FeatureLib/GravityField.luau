@@ -34,6 +34,17 @@ UserInputService.TouchMoved:Connect(function(touch: InputObject, gpe: boolean)
 	if not gpe and active then touchLook += Vector2.new(touch.Delta.X, touch.Delta.Y) end
 end)
 
+-- the usual camera scripts are asleep while this one drives, so holding the right button has to lock the mouse here (that is "look around")
+UserInputService.InputBegan:Connect(function(i: InputObject, gpe: boolean)
+	if active and not gpe and i.UserInputType == Enum.UserInputType.MouseButton2 then UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition end
+end)
+local function letGo()
+	if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCurrentPosition then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
+end
+UserInputService.InputEnded:Connect(function(i: InputObject)
+	if active and i.UserInputType == Enum.UserInputType.MouseButton2 then letGo() end
+end)
+
 -- up at p, height above the surface, and whether the field reaches p; angle = how far round a loop (0 = floor)
 local function read(f: Field, p: Vector3): (Vector3, number, boolean, number)
 	if f.planet then
@@ -69,6 +80,7 @@ local function stop(keepSpeed: boolean)
 	RideBody.hold = nil
 	a.f.keepAlive = false
 	a.f.cooldown = os.clock() + 0.35
+	letGo()
 	Juice.gravityGrounded = false
 	local cam = workspace.CurrentCamera
 	leaving = { from = cam.CFrame, t = 0 }
@@ -124,7 +136,7 @@ RunService:BindToRenderStep("PeelGravityCam", Enum.RenderPriority.Camera.Value +
 			end
 		end
 		a.look = CFrame.fromAxisAngle(a.camUp, -turn.X):VectorToWorldSpace(a.look)
-		a.pitch = math.clamp(a.pitch - turn.Y, -1.15, 0.6)
+		a.pitch = math.clamp(a.pitch - turn.Y, -1.35, 0.9)
 		local rot = CFrame.lookAlong(Vector3.zero, a.look, a.camUp) * CFrame.Angles(a.pitch, 0, 0)
 		local goal = CFrame.new(a.body.root.Position + a.camUp * 2.2) * rot * CFrame.new(0, 0, Config.Camera.ThirdPersonDist + 2)
 		a.camT = math.min(1, a.camT + dt / 0.45)

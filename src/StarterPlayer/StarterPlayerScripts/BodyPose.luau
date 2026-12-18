@@ -220,6 +220,25 @@ function BodyPose.solve(mode: string, P: Params): (Pose, Vector3)
 			a[side .. "Shoulder"], a[side .. "Elbow"] = V(2.3 + 0.8 * sin(t * 13 + q), 0, q * 0.75), V(0.6 + 0.4 * cos(t * 13 + q), 0, 0)
 			a[side .. "Hip"], a[side .. "Knee"] = V(0.3 + 0.6 * sin(t * 11 + q * 1.5), 0, q * 0.1), V(-0.8, 0, 0)
 		end
+	elseif mode == "swim" then -- belly down, arms sweep wide and the legs kick after them; hanging still, it treads water
+		local w = clamp((speed - 4) / 12, 0, 1)
+		local fast = clamp((speed - 34) / 10, 0, 1) -- dolphin dash: an arrow
+		local q = t * (3.2 + 4.5 * w)
+		local pull = 0.5 + 0.5 * sin(q)
+		a.Root = V(-1.36 * w + 0.12 * sin(q) * w, 0, 0.1 * sin(t * 1.3))
+		a.Waist, a.Neck = V(0.16 * w - 0.1 * sin(q) * w, 0, 0), V(0.72 * w, 0.12 * sin(t * 0.9), 0)
+		for _, s in { -1, 1 } do
+			local side = if s < 0 then "Left" else "Right"
+			local tread = V(0.5 + 0.25 * sin(t * 4 + s), 0, s * (1.15 + 0.3 * sin(t * 4)))
+			local stroke = V(2.75 - 1.5 * pull, 0, s * (0.12 + 1.25 * sin(pull * pi)))
+			a[side .. "Shoulder"] = tread:Lerp(stroke, w):Lerp(V(2.95, 0, -s * 0.08), fast)
+			a[side .. "Elbow"] = V(0.35 + 0.7 * pull * w, 0, 0):Lerp(V(0.05, 0, 0), fast)
+			local kick = sin(t * (6 + 8 * w) + s * pi / 2)
+			a[side .. "Hip"] = V(0.28 * (1 - w) + kick * 0.34, 0, s * 0.1)
+			a[side .. "Knee"] = V(-0.32 - 0.3 * math.max(kick, 0), 0, 0)
+			a[side .. "Ankle"] = V(-0.75 * w, 0, 0)
+		end
+		tailUp, tailWag = 0.2, 0.45
 	elseif mode == "cheer" then -- banana held high, hopping
 		local h = math.abs(sin(t * 6))
 		root = V(0, h * 0.75, 0)

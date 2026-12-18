@@ -163,7 +163,7 @@ returnToHub.OnServerEvent:Connect(function(player)
 	end
 end)
 -- What a player's body is doing right now (wall run, swing...), so every other client can pose it (PeelBody.client).
-local BODY_MODES = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, ball = true, soak = true, cheer = true, field = true, fieldair = true }
+local BODY_MODES = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true }
 local bodyMode = remotes.BodyMode :: RemoteEvent
 bodyMode.OnServerEvent:Connect(function(player, mode: any, data: any)
 	if not allow(player, "BodyMode", 20) then

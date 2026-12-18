@@ -82,10 +82,10 @@ local LANTERN: Preset = { -- Lobby2 "Peelhaven": warm golden afternoon, sunlit s
 	Lighting = { ClockTime = 15.65, Brightness = 2.05, ExposureCompensation = 0, GeographicLatitude = 69.75, Ambient = Color3.fromRGB(98, 96, 138),
 		OutdoorAmbient = Color3.fromRGB(156, 144, 188), ColorShift_Top = Color3.fromRGB(255, 208, 148), ColorShift_Bottom = Color3.fromRGB(126, 138, 208),
 		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.35, ShadowSoftness = 0.24 },
-	Atmosphere = { Density = 0.16, Offset = 0.18, Color = Color3.fromRGB(255, 218, 182), Decay = Color3.fromRGB(196, 186, 228), Glare = 0.32, Haze = 0.45 },
+	Atmosphere = { Density = 0.16, Offset = 0.18, Color = Color3.fromRGB(255, 218, 182), Decay = Color3.fromRGB(196, 186, 228), Glare = 0.1, Haze = 0.45 },
 	BloomEffect = { Intensity = 0.28, Size = 34, Threshold = 1.46 },
 	ColorCorrectionEffect = { Brightness = 0.03, Contrast = 0.09, Saturation = 0.08, TintColor = Color3.fromRGB(255, 249, 240) },
-	SunRaysEffect = { Intensity = 0.18, Spread = 0.68 },
+	SunRaysEffect = { Intensity = 0.06, Spread = 0.68 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 224, 198) },
 	Sky = { -- warm golden afternoon sky gradient
 		SkyboxBk = "rbxassetid://119180934820202", SkyboxDn = "rbxassetid://126484121340170", SkyboxFt = "rbxassetid://119180934820202",
@@ -108,13 +108,13 @@ local JUNGLE: Preset = { -- Set 2 Vinewild: Ocarina-of-Time sunlit god-ray fores
 	Sky = biomeSky("76555150161659", "79909782902650", "108337207291769", 0),
 }
 local STARLIGHT: Preset = { -- StarlightPipeway: vibrant celestial golden-azure sky, never black void
-	Lighting = { ClockTime = 17.6, Brightness = 1.75, ExposureCompensation = 0.14, GeographicLatitude = 48, Ambient = Color3.fromRGB(108, 128, 184),
+	Lighting = { ClockTime = 17.6, Brightness = 1.6, ExposureCompensation = 0.02, GeographicLatitude = 48, Ambient = Color3.fromRGB(108, 128, 184),
 		OutdoorAmbient = Color3.fromRGB(144, 168, 222), ColorShift_Top = Color3.fromRGB(255, 222, 152), ColorShift_Bottom = Color3.fromRGB(82, 138, 218),
 		EnvironmentDiffuseScale = 0.6, EnvironmentSpecularScale = 0.45, ShadowSoftness = 0.25 },
 	Atmosphere = { Density = 0.2, Offset = 0.28, Color = Color3.fromRGB(148, 194, 248), Decay = Color3.fromRGB(246, 206, 158), Glare = 0.38, Haze = 0.9 },
-	BloomEffect = { Intensity = 0.34, Size = 36, Threshold = 1.46 },
-	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.1, Saturation = 0.14, TintColor = Color3.fromRGB(248, 250, 255) },
-	SunRaysEffect = { Intensity = 0.2, Spread = 0.72 },
+	BloomEffect = { Intensity = 0.22, Size = 30, Threshold = 1.9 }, -- stars and furnace glow, the ground does not
+	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.14, TintColor = Color3.fromRGB(248, 250, 255) },
+	SunRaysEffect = { Intensity = 0.07, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 232, 196) },
 	Sky = biomeSky("105236063328601", "94188906169445", "118518904749486", 1200),
 }
@@ -171,6 +171,16 @@ local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.09, Saturation = 0.1, TintColor = Color3.fromRGB(255, 248, 236) },
 	SunRaysEffect = { Intensity = 0.24, Spread = 0.72 },
 	Clouds = { Cover = 0.3, Density = 0.22, Color = Color3.fromRGB(255, 244, 222) },
+}
+local BEDTIME: Preset = { -- the Giant Room with the bedside lamp pulled: moonlight, still readable (FeatureLib/LampCord)
+	Lighting = { ClockTime = 0.4, Brightness = 0.9, ExposureCompensation = 0.25, GeographicLatitude = 12, Ambient = Color3.fromRGB(98, 106, 150),
+		OutdoorAmbient = Color3.fromRGB(88, 98, 146), ColorShift_Top = Color3.fromRGB(150, 176, 255), ColorShift_Bottom = Color3.fromRGB(60, 66, 120),
+		EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.3, ShadowSoftness = 0.4 },
+	Atmosphere = { Density = 0.18, Offset = 0.1, Color = Color3.fromRGB(96, 112, 180), Decay = Color3.fromRGB(60, 60, 120), Glare = 0, Haze = 0.6 },
+	BloomEffect = { Intensity = 0.3, Size = 24, Threshold = 1.3 },
+	ColorCorrectionEffect = { Brightness = 0.01, Contrast = 0.1, Saturation = 0.04, TintColor = Color3.fromRGB(222, 230, 255) },
+	SunRaysEffect = { Intensity = 0, Spread = 0.5 },
+	Clouds = { Cover = 0.2, Density = 0.2, Color = Color3.fromRGB(120, 130, 190) },
 }
 local ZONE: { [string]: Preset } = { Course_0 = SUNRISE, Course_2 = TWILIGHT, Course_3 = NEON_DUSK, StarlightPipeway = STARLIGHT, GiantRoom = GIANTROOM } -- everything else is SKY
 -- a map can override with a LightingPreset attribute naming one of these
@@ -251,6 +261,10 @@ local function updateZone()
 		applyPreset(PRESETS[preview])
 		return
 	end
+	if player:GetAttribute("LightsOut") then
+		applyPreset(BEDTIME)
+		return
+	end
 	if nearLobby2 or player:GetAttribute("TitleOrbit") then
 		applyPreset(LANTERN)
 		return
@@ -261,6 +275,7 @@ local function updateZone()
 end
 player:GetAttributeChangedSignal("PreviewLighting"):Connect(updateZone)
 player:GetAttributeChangedSignal("InCourse"):Connect(updateZone)
+player:GetAttributeChangedSignal("LightsOut"):Connect(updateZone)
 player:GetAttributeChangedSignal("TitleOrbit"):Connect(updateZone)
 player:GetAttributeChangedSignal("InArena"):Connect(updateZone)
 updateZone()
@@ -500,7 +515,7 @@ watch("Spin", function(inst)
 	end
 end)
 
--- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds, random phase, lights flicker +/-8%.
+-- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds (the bottom with attribute Rooted), random phase, lights flicker +/-8%.
 type Sway = { inst: PVInstance, hinge: CFrame, rel: CFrame, amp: number, w: number, phase: number, lights: { { light: Light, b: number } } }
 local sways: { Sway } = {}
 watch("Sway", function(inst)
@@ -513,7 +528,7 @@ watch("Sway", function(inst)
 		return
 	end
 	local pv = inst :: PVInstance
-	local hinge = cf * CFrame.new(0, size.Y / 2, 0)
+	local hinge = cf * CFrame.new(0, if inst:GetAttribute("Rooted") then -size.Y / 2 else size.Y / 2, 0)
 	local lights = {}
 	for _, d in inst:GetDescendants() do
 		if d:IsA("Light") then

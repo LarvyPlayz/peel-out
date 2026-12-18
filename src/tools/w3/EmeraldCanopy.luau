@@ -1,6 +1,9 @@
 -- Emerald Canopy, rebuilt as one place: a hollow giant tree standing in a river glade, walled in by forest cliffs.
 -- The route is the tree itself. Bracket fungi grow out of its bark and wind up it, its roots are ramps, its limbs are roads, and the
 -- nest in its crown is the goal you can see from the first step. Lily pads lie only on the still pond, toadstools only in a fairy ring.
+-- Two waters, and you can tell them apart: the green pond bites (piranhas, a warning sign), the blue plunge pool under the waterfall is
+-- deep, clear and yours. What lives here gives you things to do: rotten boards in the log, bulb plants that spit you across the glade, a
+-- ring that only counts if you never touch the grass, a rockfall on the pool floor with something behind it.
 -- Map id stays VinewildCanopy (save data, menu and boards use it).
 return function(W, _fetch)
 	local V, hex = Vector3.new, W.hex
@@ -9,7 +12,7 @@ return function(W, _fetch)
 	local terrain = workspace.Terrain
 	local O = V(9000, 200, 6000)
 	W.map("VinewildCanopy", O, { DisplayName = "Emerald Canopy", Biome = "Vinewild", LightingPreset = "JUNGLE", FinishLast = false,
-		Goal = "Climb the great tree and find all 12 bananas" })
+		Goal = "Climb the great tree and find all 13 bananas" })
 	local rng = Random.new(7)
 	local PI = math.pi
 
@@ -30,6 +33,8 @@ return function(W, _fetch)
 		local t = math.clamp((x - a) / (b - a), 0, 1)
 		return t * t * (3 - 2 * t)
 	end
+	-- the plunge pool at the foot of the fall, and a drowned grotto under the cliff beside it
+	local POOL, CAVE = { x = -70, z = -144, r = 27, deep = -44 }, { x = -22, z = -158, r = 17, y = -33 }
 	local path = { V(0, 0, 168), V(6, 0, 146), V(-2, 0, 131) } -- trodden earth from the start to the pond
 	local function pathDist(x: number, z: number): number
 		local best = 1e9
@@ -53,11 +58,14 @@ return function(W, _fetch)
 		local pond = math.sqrt(((x + 12) / 1.15) ^ 2 + (z - 96) ^ 2)
 		local d = math.min(segDist(x, z) - 3 + 2.5 * math.noise(x * 0.05, z * 0.05, 1), pond - 30)
 		local bed = smooth(13, 1, d)
-		return h * (1 - bed) + -11 * bed
+		h = h * (1 - bed) + -11 * bed
+		local q = math.sqrt((x - POOL.x) ^ 2 + (z - POOL.z) ^ 2) + 3 * math.noise(x * 0.07, z * 0.07, 7)
+		local bowl = smooth(POOL.r + 5, POOL.r - 9, q)
+		return math.min(h, h * (1 - bowl) + (POOL.deep + 3 * math.noise(x * 0.09, z * 0.09, 2)) * bowl)
 	end
 	do
-		local RES, SX, SY = 4, 464, 168
-		local base = O + V(-SX / 2, -40, -SX / 2)
+		local RES, SX, SY = 4, 464, 200
+		local base = O + V(-SX / 2, -72, -SX / 2)
 		base = V(math.floor(base.X / 4) * 4, math.floor(base.Y / 4) * 4, math.floor(base.Z / 4) * 4)
 		local MAT = Enum.Material
 		for slot = 2, 22 do
@@ -86,6 +94,15 @@ return function(W, _fetch)
 					for j = 1, ny do
 						local y = base.Y - O.Y + (j - 1) * RES
 						local o = math.clamp((h - y) / RES, 0, 1)
+						-- the grotto and the way into it are dug out of the rock
+						local wy = y + RES / 2
+						if wy < -12 then
+							local c = math.sqrt((wx - CAVE.x) ^ 2 + ((wy - CAVE.y) * 1.35) ^ 2 + (wz - CAVE.z) ^ 2) - CAVE.r - 2 * math.noise(wx * 0.1, wy * 0.1, wz * 0.1)
+							local u = math.clamp((wx - POOL.x) / (CAVE.x - POOL.x), 0, 1)
+							local tz, ty = POOL.z + (CAVE.z - POOL.z) * u, -34 + 1.5 * u
+							local t = math.max(math.sqrt((wz - tz) ^ 2 + (wy - ty) ^ 2) - 7, POOL.x - wx, wx - CAVE.x)
+							o = math.min(o, math.clamp(math.min(c, t) / RES + 0.5, 0, 1))
+						end
 						occ[i][j][k] = o
 						mats[i][j][k] = if o <= 0 then MAT.Air elseif h - y > 9 then MAT.Rock else top
 					end
@@ -95,11 +112,58 @@ return function(W, _fetch)
 			task.wait()
 		end
 	end
-	W.FK.hydroWater(CFrame.new(L(0, WATER - 2, 0)), V(440, 4, 440), W.geo)
+	W.FK.hydroWater(CFrame.new(L(0, WATER - 2, 0)), V(440, 4, 440), W.geo):SetAttribute("Biter", "Piranha")
 	for _, d in W.geo:GetDescendants() do
 		if d.Name == "Water" and d:IsA("BasePart") then
 			d.Material, d.Color, d.Transparency, d.Reflectance = Enum.Material.Glass, hex("3FB7B0"), 0.32, 0.12
 		end
+	end
+
+	---------------------------------------------------------------- the plunge pool: dive in
+	do
+		local function floor(x, z) return ground(x, z) end
+		local function sea(asset, x, z, scale, yaw, opts)
+			local o = opts or {}
+			o.solo, o.scale = true, scale
+			if o.ghost == nil then o.ghost = true end
+			return put(asset, cf(x, (o.y or floor(x, z)) - 0.6, z, yaw), o)
+		end
+		local P = POOL
+		W.FK.diveBox(CFrame.new(L(P.x + 24, WATER - 24, P.z - 4)), V(112, 48, 74), W.geo, { L(P.x - 10, -34, P.z + 8), L(P.x + 14, -38, P.z - 8), L(CAVE.x - 6, CAVE.y - 6, CAVE.z + 7) }, false)
+		part("PoolShine", CFrame.new(L(P.x, WATER + 0.08, P.z)) * CFrame.Angles(0, 0, PI / 2), V(0.12, P.r * 2 - 4, P.r * 2 - 4), "7FEFFF", Enum.Material.Glass, { Shape = Enum.PartType.Cylinder, Transparency = 0.55, CanCollide = false, CanQuery = false, CastShadow = false })
+		for i, c in { { "C5_Branch", -14, 6, 1.5 }, { "C5_Fan", -19, -7, 1.6 }, { "C5_Tube", 8, 16, 1.5 }, { "C5_Brain", -4, -15, 1.5 }, { "C5_Anemone", 3, 9, 1.4 }, { "C5_Branch", 16, 10, 1.2 }, { "C5_Fan", 12, -17, 1.3 }, { "C5_Anemone", -9, -4, 1.2 }, { "C5_Tube", -20, 10, 1.1 }, { "C5_Brain", 10, 2, 0.9 } } do
+			sea(c[1], P.x + c[2], P.z + c[3], c[4], i * 67, { ghost = c[1] ~= "C5_Brain" })
+		end
+		for i = 0, 8 do
+			local a = i * 0.72 + 0.4
+			sea("C5_Kelp", P.x + 21 * math.cos(a), P.z + 21 * math.sin(a), 1.05 + (i % 3) * 0.25, i * 80, { tag = "Sway", attrs = { AngleDeg = 3, Period = 4.5 + i % 3, Rooted = true } })
+		end
+		W.FK.fish("Angel", 6, CFrame.new(L(P.x, -18, P.z)), V(40, 14, 38), W.deco, 1.1, 6)
+		W.FK.fish("Clown", 7, CFrame.new(L(P.x - 4, -33, P.z + 2)), V(34, 9, 30), W.deco, 0.9, 6)
+		W.FK.fish("Tang", 8, CFrame.new(L(P.x + 4, -25, P.z)), V(42, 10, 40), W.deco, 1, 8)
+		W.FK.fish("Jelly", 5, CFrame.new(L(CAVE.x, CAVE.y + 5, CAVE.z)), V(24, 10, 22), W.deco, 0.9, 1.5)
+		for i = 0, 4 do
+			local a = i * 1.3
+			W.FK.shaft(L(P.x + 12 * math.cos(a), WATER, P.z + 12 * math.sin(a)), L(P.x + 12 * math.cos(a) - 9, -42, P.z + 12 * math.sin(a) + 5), 5, 15, W.deco)
+		end
+		W.light(part("PoolLight", cf(P.x, -20, P.z), V(1, 1, 1), "BFF6FF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "9FEFFF", 46, 1.5)
+		-- the way into the grotto has fallen in: dash at it
+		local mouth = L(P.x + 25.5, -34, P.z - 7)
+		local fallen = W.FK.smash("Rockfall", CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0), W.geo, { Sound = "brick", Wet = true })
+		for i, r in { { "A", 0, -6, -5 }, { "B", 1, -6, 4 }, { "A", -1, 0.4, 3.6 }, { "B", 0.6, 0.6, -4.4 }, { "C", -0.6, 6, 0.6 }, { "C", 1, 5.4, -6 }, { "C", 0, 5.2, 6.4 } } do
+			put("S5_Rock" .. r[1], CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0) * CFrame.new(r[2], r[3], r[4]) * CFrame.Angles(i, i * 2, 0), { solo = true, parent = fallen, scale = 1.12 })
+		end
+		-- inside: someone's treasure, glowing fungus, jellyfish asleep under the roof
+		local cy = CAVE.y - CAVE.r / 1.35 + 1.6
+		put("C5_Chest", cf(CAVE.x + 6, cy, CAVE.z - 2, -70), { solo = true, scale = 1.2 })
+		put("C5_ChestLid", cf(CAVE.x + 6, cy, CAVE.z - 2, -70) * CFrame.new(0, 4.8, -3.2) * CFrame.Angles(math.rad(62), 0, 0) * CFrame.Angles(0, PI, 0), { solo = true, ghost = true, scale = 1.2 })
+		for i, g in { { -8, -8, 1.1 }, { 9, 9, 0.9 }, { -4, 11, 0.8 } } do
+			local s = put("F_Glow", cf(CAVE.x + g[1], cy - 0.6, CAVE.z + g[2], i * 90), { ghost = true, solo = true, scale = g[3] })
+			W.light(s:FindFirstChild("Glow") :: BasePart, "7FF2DC", 26, 1.1)
+		end
+		sea("C5_Fan", CAVE.x - 9, CAVE.z + 4, 1.1, 30, { y = cy })
+		sea("C5_Anemone", CAVE.x + 1, CAVE.z + 9, 1.1, 0, { y = cy })
+		put("S5_SignDive", cf(P.x + 18, ground(P.x + 18, P.z + 34) - 0.2, P.z + 34, 28), { solo = true, scale = 1.1 })
 	end
 
 	---------------------------------------------------------------- the Mother Tree
@@ -214,7 +278,7 @@ return function(W, _fetch)
 		toad(r * math.cos(t), G + 63.5, r * math.sin(t), G + 59.8, 0.55, 34)
 	end
 	-- the fairy ring, on the open grass between the pond and the south-east root
-	local ring = V(84, 0, 34)
+	local ring, caps = V(84, 0, 34), {}
 	for i = 0, 7 do
 		local t = i * PI / 4 + 0.35
 		local r = 17 + (i % 3) * 1.2
@@ -222,7 +286,10 @@ return function(W, _fetch)
 		local g = ground(x, z)
 		local s = ({ 0.62, 0.5, 0.8, 0.55, 0.7, 0.95, 0.58, 0.74 })[i + 1]
 		toad(x, g + 5 + s * 4, z, g - 1, s, 14 + s * 16)
+		table.insert(caps, { cf = cf(x, g + 5 + s * 4, z), size = V(13 * s, 2.4, 13 * s), color = hex("F6E7A8") })
 	end
+	-- the old rule about fairy rings: go round on the caps and do not touch the grass
+	W.FK.puzzle("FairyRing", cf(ring.X, ground(ring.X, ring.Z), ring.Z), { Kind = "All", Need = 5, AirOnly = true, Banana = "B4", Done = "THE RING WAKES UP!" }, caps, W.geo)
 	put("T_Flowers", cf(ring.X, ground(ring.X, ring.Z), ring.Z), { ghost = true, solo = true, scale = 1.5 })
 
 	---------------------------------------------------------------- pond: one patch of lily pads, the way they really spread
@@ -241,7 +308,38 @@ return function(W, _fetch)
 	---------------------------------------------------------------- the fallen log bridges the river east of the pond
 	local lz, lx = 100, 62
 	put("T_Log", cf(lx, 2.2, lz, 84, 0, -2))
-	for _, r in { { "C", -70, -150, 1.2, 20 }, { "C", -38, -162, 1, 130 }, { "A", 30, 128, 1, 40 }, { "B", -40, 128, 1.1, 10 }, { "A", -52, 46, 1.1, 200 }, { "B", 40, 66, 1, 80 }, { "A", 118, 112, 1.2, 10 },
+	do -- both ends boarded up long ago, and rotten since
+		for s = -1, 1, 2 do
+			local at = CFrame.new(L(lx, 2.2, lz)) * CFrame.Angles(0, math.rad(84), 0) * CFrame.new(s * 30.5, 7, 0) * CFrame.Angles(0, PI / 2, 0)
+			local m = W.FK.smash(if s < 0 then "LogBoards" else "LogBoardsFar", at, W.geo, { Sound = "wood" })
+			for i = 0, 2 do put("S5_Plank", at * CFrame.new(0.3 * (i - 1), (i - 1) * 4, i * 0.1) * CFrame.Angles(0, 0, math.rad((i - 1) * 7 + 3)), { solo = true, parent = m, scale = 0.8 }) end
+		end
+	end
+	-- the pond bites: whoever crosses the pads has company
+	for i, c in { { 20, 116, -34, 112 }, { 26, 91, -38, 86 }, { 18, 74, -26, 78 } } do W.FK.chomper(L(c[1], WATER, c[2]), L(c[3], WATER, c[4]), 13, 3.8, i * 1.3, W.geo) end
+	put("S5_SignFish", cf(17, ground(17, 136) - 0.2, 136, -22), { solo = true, scale = 1.1 })
+	W.FK.fish("Piranha", 9, CFrame.new(L(-8, WATER - 4.5, 96)), V(54, 2, 50), W.deco, 0.8, 9)
+	-- bulb plants: hop in, get spat out. One by the plunge pool up to the treehouse, one in the meadow up to the east limb
+	local function spitter(x: number, z: number, target: Vector3, apex: number)
+		local g = ground(x, z)
+		local flat = V(target.X - x, 0, target.Z - z).Unit
+		local at = CFrame.lookAlong(L(x, g - 0.5, z), flat)
+		local m = Instance.new("Model")
+		m.Name, m.WorldPivot = "BulbPlant", at
+		m:SetAttribute("Target", L(target.X, target.Y, target.Z))
+		m:SetAttribute("Apex", apex)
+		m:SetAttribute("Style", "Plant")
+		m.Parent = W.geo
+		local bulb = put("P5_Spitter", at, { ghost = true, solo = true, parent = m })
+		bulb.Name = "Bulb"
+		local zone = part("Zone", at * CFrame.new(0, 8, 0), V(6.5, 9, 6.5), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+		local mouthPart = part("Mouth", at * CFrame.new(0, 8.5, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+		zone.Parent, mouthPart.Parent = m, m
+		part("BulbBody", at * CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, PI / 2), V(7.2, 7.4, 7.4), "B3261E", nil, { Shape = Enum.PartType.Cylinder, Transparency = 1, CastShadow = false })
+		for a = 0, 3 do part("LeafStep", at * CFrame.Angles(0, a * PI / 2, 0) * CFrame.new(0, 1.8, 5.8), V(6, 3.6, 4), "2F7A35", nil, { Transparency = 1, CastShadow = false }) end -- its leaves are steps up to the lips
+		CS:AddTag(m, "Cannon")
+	end
+	for _, r in { { "C", -38, -162, 1, 130 }, { "A", 30, 128, 1, 40 }, { "B", -40, 128, 1.1, 10 }, { "A", -52, 46, 1.1, 200 }, { "B", 40, 66, 1, 80 }, { "A", 118, 112, 1.2, 10 },
 		{ "B", 96, 104, 0.9, 60 }, { "A", -140, 40, 1.2, 300 }, { "C", 140, -30, 1, 240 }, { "B", 124, -50, 1.2, 33 }, { "A", -70, -92, 1, 70 }, { "B", 64, -78, 1.3, 170 } } do
 		put("T_Rock_" .. r[1], cf(r[2], ground(r[2], r[3]) - 2.5 * r[4], r[3], r[5]), { scale = r[4] })
 	end
@@ -266,6 +364,10 @@ return function(W, _fetch)
 	-- cabin on the deck's back edge, a ladder of deck round it
 	put("T_Hut", cf(E.X - 25, DK - 0.6, E.Z - 14, 60), { scale = 0.82, solo = true })
 	put("T_Deck", cf(E.X - 25, DK - 0.6, E.Z - 14), { scale = 0.6, solo = true })
+	for i, q in { { 9, 12 }, { 12.5, 10 }, { -13, 8 }, { -10.5, 12.5 }, { 4, -15 } } do -- the old picker's jars
+		local at = cf(E.X + q[1], DK, E.Z + q[2], i * 50)
+		put("S5_Pot", at, { solo = true, scale = 0.9 - (i % 2) * 0.15, parent = W.FK.smash("Jar" .. i, at, W.geo, { Light = true, Sound = "pot" }) })
+	end
 	part("HutFloor", cf(E.X - 25, DK - 1.2, E.Z - 14) * CFrame.Angles(0, 0, PI / 2), V(1, 14, 14), "B98556", Enum.Material.Wood, { Shape = Enum.PartType.Cylinder })
 	-- vine ring: swing from the west limb to the treehouse
 	local function vineRing(x: number, y: number, z: number, topY: number)
@@ -331,7 +433,7 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- forest: trees on the cliffs and at the glade's edge, undergrowth
 	local function clear(x: number, z: number, river_: number): boolean
-		return segDist(x, z) > river_ and (x + 12) ^ 2 + (z - 96) ^ 2 > 44 ^ 2 and pathDist(x, z) > 10 and (x - ring.X) ^ 2 + (z - ring.Z) ^ 2 > 30 ^ 2
+		return segDist(x, z) > river_ and (x + 12) ^ 2 + (z - 96) ^ 2 > 44 ^ 2 and (x - POOL.x) ^ 2 + (z - POOL.z) ^ 2 > 38 ^ 2 and pathDist(x, z) > 10 and (x - ring.X) ^ 2 + (z - ring.Z) ^ 2 > 30 ^ 2
 	end
 	local kinds = { "A", "B", "C" }
 	for i = 0, 33 do
@@ -361,6 +463,10 @@ return function(W, _fetch)
 	W.zone("FireflyZone", L(-100, 12, -40), 20)
 
 	---------------------------------------------------------------- start, checkpoints, bananas
+	-- targets read off the limbs, so they can only be set down here
+	local tl = limb("E", 4, LIMB.E[5] + 1)
+	spitter(110, -4, V(tl.X, G + tl.Y, tl.Z), 16)
+	spitter(-36, -118, V(E.X + 15, DK + 1, E.Z - 9), 22)
 	W.start(0, 4.2, 160, V(0, 0, -1))
 	W.Kit.checkpoint(1, L(limb("W", 2, 0).X, G + limb("W", 2, 6.4).Y, limb("W", 2, 0).Z), W.M.Checkpoints)
 	W.Kit.checkpoint(2, L(E.X + 12, DK + 0.1, E.Z + 9), W.M.Checkpoints)
@@ -371,8 +477,8 @@ return function(W, _fetch)
 	end
 	W.banana(0, 8, 136, "Follow the path to the pond")
 	W.banana(-10, WATER + 5, 89, "Cross the lily pads before they sink")
-	W.banana(62, 9.4, 100, "Slide through the fallen log")
-	W.banana(ring.X, ground(ring.X, ring.Z) + 20, ring.Z, "Bounce round the fairy ring")
+	W.banana(62, 9.4, 100, "Slide into the rotten boards and through the log")
+	W.banana(ring.X, ground(ring.X, ring.Z) + 20, ring.Z, "Bounce round the fairy ring: 5 caps, never touch the grass")
 	W.banana(21, G + 49, -22.6, "Run up the root and follow the fungus")
 	W.banana(0, G + 34, 0, "Climb inside the hollow tree")
 	on("W", 4, "Run out along the west limb")
@@ -381,14 +487,17 @@ return function(W, _fetch)
 	on("E", 4, "Swing over the glade to the east limb")
 	on("S", 2, "Follow the fungus round to the south limb")
 	W.banana(0, NY + 5, 4, "Bounce into the nest at the top")
+	W.banana(CAVE.x + 1, CAVE.y - 1, CAVE.z, "Dive into the blue pool by the waterfall and dash through the rocks")
 	W.golden("VW_", limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z) -- tip of the west limb
 	W.golden("VW_", E.X - 25, DK + 4, E.Z - 14) -- inside the cabin
 	W.golden("VW_", 53, G + 103, -70) -- at the bottom of the second swing: you only pass it hanging from the ring
 	W.golden("VW_", wx, WATER + 6, wz - 12) -- behind the waterfall
 	W.finish(0, NY + 5, 4, V(10, 10, 10))
+	W.board(cf(21, 10, 166, 66), V(11, 14, 0.8), "C99A63", "FFF6E0", Enum.Material.WoodPlanks)
+	for _, s in { -4.6, 4.6 } do part("BoardPost", cf(21, 6.5, 166, 66) * CFrame.new(s, 0, 0.8), V(1, 13, 1), "7A5132", Enum.Material.Wood) end
 	W.portal("Lobby2", cf(-26, 9, 176), V(8, 10, 2))
 	for _, s in { -1, 1 } do part("PortalPost", cf(-26 + s * 5.2, 9, 176), V(2, 12, 2), "8A6248", Enum.Material.Wood) end
 	part("PortalBeam", cf(-26, 15.6, 176), V(14, 2, 2.4), "A87C5A", Enum.Material.Wood)
 	part("PortalGlow", cf(-26, 9, 176), V(8.4, 11, 0.4), "8FE6D2", Enum.Material.Neon, { Transparency = 0.45, CanCollide = false, CanQuery = false })
-	return W.done({ bananas = 12, goldens = 4 })
+	return W.done({ bananas = 13, goldens = 4 })
 end

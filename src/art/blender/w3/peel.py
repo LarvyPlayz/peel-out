@@ -170,22 +170,40 @@ def lids(a):
     starelids(a, zface, EYES[0], EYES[1], EYES[2], "Skin")
 
 
+def shirt(x, y):
+    """Front of the shirt at x, y (the back is its mirror): printing sits on this."""
+    h = float(np.interp(y, [2.05, 2.4, 2.7, 3.0, 3.25], [.565, .55, .53, .46, .34]))
+    w = float(np.interp(y, [2.05, 2.4, 2.7, 3.0, 3.25], [.71, .68, .645, .6, .5]))
+    return h * math.sqrt(max(.05, 1 - (x / w) ** 2))
+
+
+def print_(a, txt, size, y, back, mat="Trim"):
+    """Lettering that wraps round the body instead of floating on it as a slab."""
+    bm = text(txt, size, .05, 7)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > size * .22], cuts=1)
+    s = 1 if back else -1
+    for v in bm.verts:
+        x, yy, d = v.co.x, v.co.y, v.co.z
+        wx = x if back else -x
+        v.co = V((wx, y + yy, s * (shirt(wx, y + yy) + .012 + d) + .0))
+    a.add(bm, mat, W, sharp=30, grad=0)
+
+
 def uppertorso(a):
     base(a)
     a.ao_amt = .3
-    add(a, blend([ell((0, 2.95, .02), (.6, .5, .44)), ell((0, 2.62, -.04), (.62, .42, .5)), ell((.4, 3.12, 0), (.26, .2, .28)), ell((-.4, 3.12, 0), (.26, .2, .28))], .055, 4), "Top")
-    def hem(u, v):                                   # boxy shirt, hangs off the belly
-        t = 2 * math.pi * u
-        r = 1 + .1 * v + .035 * math.sin(t * 6) * v
-        return (.645 * r * math.cos(t), 2.66 - .62 * v, -.02 + .51 * r * math.sin(t))
-    add(a, grid(hem, 44, 8, .05, closed_u=True), "Top", sharp=70)
-    add(a, tube([(.71 * math.cos(t) * (1 + .035 * math.sin(t * 6)), 2.05, -.02 + .562 * math.sin(t) * (1 + .035 * math.sin(t * 6))) for t in [2 * math.pi * k / 44 for k in range(44)]], .035, 7, closed=True), "Trim", grad=0)
-    add(a, tube([(.3 * math.cos(t), 3.36 - .07 * math.sin(-t), .02 + .3 * math.sin(t)) for t in [2 * math.pi * k / 26 for k in range(26)]], .05, 8, closed=True), "Trim", grad=0)
-    for s in (-1, 1):
-        add(a, tube([(s * .6, 3.2, -.1), (s * .645, 2.8, -.02), (s * .7, 2.1, -.02)], [.02, .05, .05], 7, flat=1.6), "Trim", grad=0)
-    # his name and his score, where the camera can read them
-    for txt, size, y, z, yaw in (("KEVIN", .3, 3.02, .475, 0), ("0", .72, 2.6, .52, 0), ("0", .42, 2.76, -.515, 180)):
-        add(a, text(txt, size, .05), "Trim", m=T((0, y, z), (4 if yaw == 0 else -4, yaw, 0)), sharp=30, grad=0)
+    body = lathe([(0, 2.03), (.69, 2.03), (.725, 2.08), (.69, 2.36), (.645, 2.7), (.585, 3.02), (.42, 3.28), (.28, 3.38), (0, 3.4)], 44)
+    for v in body.verts:                             # boxy shirt: hangs off the belly, flares and folds a little at the hem
+        t, k = math.atan2(v.co.z, v.co.x), max(0, 1 - (v.co.y - 2.03) / .6)
+        f = 1 + .03 * k * math.sin(t * 6 + .5)
+        v.co = V((v.co.x * f, v.co.y, v.co.z * .79 * f))
+    add(a, blend([body, ell((.42, 3.1, 0), (.27, .2, .28)), ell((-.42, 3.1, 0), (.27, .2, .28))], .045, 4), "Top")
+    add(a, tube([(.715 * math.cos(t) * (1 + .03 * math.sin(t * 6 + .5)), 2.06, .565 * math.sin(t) * (1 + .03 * math.sin(t * 6 + .5))) for t in [2 * math.pi * k / 44 for k in range(44)]], .035, 7, closed=True), "Trim", grad=0)
+    add(a, tube([(.3 * math.cos(t), 3.37 - .07 * math.sin(-t), .02 + .3 * math.sin(t)) for t in [2 * math.pi * k / 26 for k in range(26)]], .05, 8, closed=True), "Trim", grad=0)
+    print_(a, "KEVIN", .27, 3.02, True)              # his name and his score, where the camera can read them
+    print_(a, "0", .74, 2.56, True)
+    print_(a, "0", .46, 2.74, False)
 
 
 def lowertorso(a):
@@ -256,6 +274,79 @@ def limb(s):
     return upperarm, lowerarm, hand, lambda a: hand(a, True), upperleg, lowerleg, foot
 
 
+def scuba(a):
+    """Mask and snorkel. He cannot swim."""
+    base(a)
+    rim = [(.62 * math.copysign(abs(math.cos(t)) ** .55, math.cos(t)), 4.52 + .36 * math.copysign(abs(math.sin(t)) ** .55, math.sin(t))) for t in [2 * math.pi * k / 40 for k in range(40)]]
+    add(a, tube([(x, y, -.98 + .34 * x * x) for x, y in rim], .085, 9, closed=True), "Trim", sharp=70)
+    a.add(grid(lambda u, v: (1.16 * (u - .5), 4.2 + .64 * v, -1.06 + .34 * (1.16 * (u - .5)) ** 2), 14, 6, .03), "Ice", W, sharp=80, grad=0)
+    add(a, tube([(1.02 * math.cos(t), 4.52 + .05 * math.sin(t * 2), .06 + .93 * math.sin(t)) for t in [math.pi * (-.2 + 1.4 * k / 24) for k in range(25)]], .06, 8, flat=1.8), "Trim", sharp=70)
+    P = spline([(.35, 3.72, -1.15), (.75, 3.7, -.95), (1.12, 4.1, -.4), (1.16, 5.0, -.16), (1.1, 6.0, .02)], 24)
+    add(a, tube(P, .095, 12), "Trim")
+    add(a, tube(P[-5:], .125, 12), "Jacket")
+
+
+def duck(a):
+    """Inflatable duck, worn at the waist, for confidence."""
+    base(a)
+    a.add(tube([(.98 * math.cos(t), 2.2 + .03 * math.sin(3 * t), .9 * math.sin(t)) for t in [2 * math.pi * k / 40 for k in range(40)]], .3, 14, closed=True), "Plain", lambda co, n: rgb("#FFD43F") * (.92 + .08 * n.y), sharp=80)
+    a.add(blend([ell((0, 2.62, -1.22), (.2, .34, .2)), ell((0, 3.02, -1.3), (.33, .31, .33))], .045, 3), "Plain", "#FFD43F", sharp=80)
+    a.add(ell((0, 2.96, -1.64), (.19, .065, .17)), "Plain", "#FF8A28", sharp=80)
+    for s in (-1, 1):
+        a.ball((s * .2, 3.1, -1.53), (.055, .07, .05), "Plain", DARK, sub=2)
+        a.ball((s * .215, 3.125, -1.572), (.016, .02, .015), "Plain", EYE, sub=1)
+    a.add(ell((0, 2.52, 1.2), (.14, .22, .13), (-30, 0, 0)), "Plain", "#FFD43F", sharp=80)
+
+
+def flipper(s):
+    X = .33 * s
+    def f(a):
+        base(a)
+        def web(u, v):
+            w = .2 + .34 * u ** .8
+            return (X + s * .1 * u + (v - .5) * 2 * w, .16 + .05 * math.cos((v - .5) * 9.4) - .06 * u, -.35 - 1.5 * u - .12 * math.cos((v - .5) * math.pi) * u)
+        add(a, grid(web, 14, 16, .07), "Trim", lambda co, n: np.array([1, 1, 1]) * (.82 + .18 * math.cos((co.x - X) * 24)), sharp=50)
+        add(a, blend([ell((X, .34, -.28), (.31, .24, .42)), ell((X, .36, .08), (.27, .25, .26))], .05, 3), "Trim")
+    return f
+
+
+def crown(a):
+    """Cut a size too big; held up by the haircut."""
+    base(a)
+    n = 40
+    def wall(u, v):
+        t = 2 * math.pi * u
+        up = .34 + .36 * (.5 + .5 * math.cos(5 * t + math.pi / 2)) ** 1.5
+        r = .66 + .1 * v
+        return (r * math.cos(t), 5.42 + up * v, -.1 + r * math.sin(t))
+    add(a, grid(wall, n * 2, 8, .07, closed_u=True), "Gold", sharp=50, grad=.15)
+    add(a, tube([(.675 * math.cos(t), 5.44, -.1 + .675 * math.sin(t)) for t in [2 * math.pi * k / n for k in range(n)]], .065, 8, closed=True), "Gold", sharp=70)
+    for k in range(5):
+        t = 2 * math.pi * (k - .25) / 5
+        a.ball((.78 * math.cos(t), 6.16, -.1 + .78 * math.sin(t)), .085, "Plain", WHITE, sub=2)
+        a.ball((.73 * math.cos(t + .63), 5.62, -.1 + .73 * math.sin(t + .63)), (.085, .085, .085), "Plain", ["#FF3B5C", "#2F8BFF", "#35C46A", "#FF3B5C", "#B45CFF"][k], sub=2)
+
+
+def cape(a):
+    base(a)
+    def cloth(u, v):
+        t = math.pi * (.04 + .92 * u)
+        r = .62 + .5 * v ** 1.2
+        fold = .06 * v * math.sin(t * 11)
+        return ((r + fold) * math.cos(t) * (1 - .12 * v), 3.36 - 2.5 * v, .1 + (.5 + .62 * v ** 1.1 + fold) * math.sin(t))
+    add(a, grid(cloth, 60, 20, .05), "Cape", lambda co, n: np.array([1, 1, 1]) * (.82 + .18 * math.sin(math.atan2(co.z, co.x) * 11)), sharp=70)
+    rng = random.Random(5)
+    fur = []
+    for k in range(34):
+        t = 2 * math.pi * k / 34
+        fur.append(ell((.5 * math.cos(t), 3.36 + .05 * math.sin(t), .02 + .45 * math.sin(t)), rng.uniform(.13, .17), sub=2))
+    for k in range(46):
+        u = k / 45
+        p = cloth(u, 1)
+        fur.append(ell((p[0], p[1], p[2]), rng.uniform(.085, .115), sub=2))
+    a.add(blend(fur, .05, 1), "Plain", lambda co, n: rgb("#FFF8EC") * (.25 if abs(noise.noise(co * 3.1)) > .42 else 1), sharp=70)
+
+
 TAIL = [(0, 2.08, .36), (0, 1.86, .74), (0, 1.86, 1.16), (0, 2.16, 1.46), (0, 2.58, 1.5), (0, 2.88, 1.28), (0, 2.82, 1.0)]
 
 
@@ -277,7 +368,8 @@ for s, n in ((-1, "Left"), (1, "Right")):
         B["P_" + n + k] = f
 for i in range(6):
     B["P_Tail%d" % (i + 1)] = tail(i)
-TINT = {"Fur": "#8A5230", "Skin": "#FFCF9E", "Hair": "#4A2A1A", "Top": "#FF3B30", "Pants": "#1E2233", "Shoe": "#1E2233", "Sole": "#FFFFFF", "Trim": "#FFFFFF", "Sock": "#FFFFFF"}
+B.update({"X_Scuba": scuba, "X_Duck": duck, "X_FlipperLeft": flipper(-1), "X_FlipperRight": flipper(1), "X_Crown": crown, "X_Cape": cape})
+TINT = {"Cape": "#C2203A", "Gold": "#FFC93C", "Ice": "#BFF0FF", "Jacket": "#FF8A28", "Fur": "#8A5230", "Skin": "#FFCF9E", "Hair": "#4A2A1A", "Top": "#FF3B30", "Pants": "#1E2233", "Shoe": "#1E2233", "Sole": "#FFFFFF", "Trim": "#FFFFFF", "Sock": "#FFFFFF"}
 CAMS = [(.45, 1, .1), (0, 1, .02), (1, .12, .08), (-.5, -1, .3)]
 
 
@@ -299,12 +391,12 @@ def tints(pal):
             o.data.materials.append(m)
 
 
-def portrait(path, cams):
+def portrait(path, cams, hide=("X_",)):
     """All pieces together, from the given camera directions."""
     sc = bpy.context.scene
     for o in sc.objects:
         if o.type == "MESH":
-            o.hide_render = "__" not in o.name or "Lids" in o.name or "Fist" in o.name
+            o.hide_render = "__" not in o.name or any(k in o.name for k in ("Lids", "Fist") + tuple(hide))
     cam = sc.camera
     cam.data.lens = 70
     sun = next(o for o in sc.objects if o.type == "LIGHT")
@@ -331,3 +423,5 @@ if __name__ == "__main__":
     pack("W4_Peel", B, cols=8)
     tints(TINT)
     portrait(os.path.join(SHOTS, "W4_Peel_portrait.png"), CAMS)
+    portrait(os.path.join(SHOTS, "W4_Peel_scuba.png"), CAMS, ("X_Crown", "X_Cape"))
+    portrait(os.path.join(SHOTS, "W4_Peel_king.png"), CAMS, ("X_Scuba", "X_Duck", "X_Flipper"))

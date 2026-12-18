@@ -75,6 +75,16 @@ CUES = {
     "nope": mix((0, .7 * np.tanh(3 * np.sin(2 * np.pi * 196 * t(.14))) * dec(t(.14), .1)), (.15, .7 * np.tanh(3 * np.sin(2 * np.pi * 147 * t(.3))) * dec(t(.3), .14))),
     "claps": mix(*[(abs(rng.normal(.35, .3)), rng.uniform(.3, .9) * clap()) for _ in range(150)]),
     "tick": .5 * bar(1760, .05),
+    # things that break: a crack, then the bits landing
+    "smash": room(mix((0, np.tanh(3 * band(noise(.16), 180, 4200) * dec(t(.16), .03))), (0, .8 * sweep(70 + 130 * dec(t(.3), .03)) * dec(t(.3), .08)),
+                      *[(.07 + .06 * i + rng.uniform(0, .03), rng.uniform(.25, .6) * bar(rng.uniform(190, 420), .12)) for i in range(8)]), .35, .18),
+    "cups": mix(*[(.035 * i + rng.uniform(0, .02), rng.uniform(.35, .9) * mix((0, bar(rng.uniform(620, 1150), .07)), (0, .7 * band(noise(.035), 900, 5200) * dec(t(.035), .008)))) for i in range(14)]),
+    "bricks": room(mix((0, .8 * np.tanh(2 * band(noise(.1), 300, 5000) * dec(t(.1), .02))), *[(.03 + .045 * i + rng.uniform(0, .02), rng.uniform(.3, .8) * bar(rng.uniform(820, 1700), .06)) for i in range(13)]), .25, .12),
+    "unlock": room(mix(*[(.075 * i, .6 * bar(C5 * 2 ** (n / 12), .7)) for i, n in enumerate((7, 12, 16, 19, 24))]), .5, .2),
+    "chomp": mix((0, .9 * np.tanh(3 * band(noise(.05), 400, 3800) * dec(t(.05), .012))), (.02, .6 * bar(310, .07)), (.085, .9 * np.tanh(3 * band(noise(.05), 300, 3000) * dec(t(.05), .014))), (.1, .6 * bar(230, .08))),
+    "bubble": mix(*[(.055 * i, (.9 - .12 * i) * sweep((340 + 130 * i) * (1 + 1.1 * t(.09) / .09)) * np.sin(np.pi * t(.09) / .09) ** .7) for i in range(5)]),
+    "dive": mix((0, band(noise(.6), 120, 1300) * np.sin(np.pi * t(.6) / .6) ** 2), *[(.12 + .08 * i, .3 * sweep((260 + 90 * i) * (1 + t(.08) / .08)) * np.sin(np.pi * t(.08) / .08)) for i in range(4)]),
+    "key": mix((0, .8 * clap(.02)), (0, .7 * bar(520, .09)), (.06, .35 * clap(.02))),
 }
 
 if __name__ == "__main__":

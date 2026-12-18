@@ -1,6 +1,7 @@
 --!strict
 -- HydroWater. Fast (flat speed >= MinSpeed): you skip across like a stone. Slow: SPLASH. You go under, the current rolls you along and
 -- spits you out where you last stood, and you are SOAKED for a while: heavier, slower, dripping, combo gone.
+-- Attribute Biter = a fish from Assets.Fish: that is who lives down there, and a school of them finds you. DiveWater pools are left alone.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -70,6 +71,29 @@ local function splash(F: any, point: Vector3, pitch: number)
 	Juice.burst("rebound", point)
 end
 
+-- a school of teeth round whoever just fell in
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local function school(kind: string): { Model }
+	local lib = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Fish")
+	local out = {}
+	for i = 1, 6 do
+		local f = (lib:FindFirstChild(kind) :: Model):Clone()
+		f:ScaleTo(0.75 + (i % 3) * 0.15)
+		for _, d in f:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
+		f.Parent = workspace
+		out[i] = f
+	end
+	return out
+end
+local function swarm(fish: { Model }, at: Vector3, u: number, now: number)
+	for i, f in fish do
+		local a = now * (6 + i % 3) + i * 1.05
+		local r = 3 + 8 * math.max(0, 1 - u * 4) + math.sin(now * 13 + i * 2) * 1.2
+		local p = at + Vector3.new(math.cos(a) * r, math.sin(now * 5 + i) * 1.6, math.sin(a) * r)
+		f:PivotTo(CFrame.lookAt(p, at) * CFrame.Angles(0, math.sin(now * 30 + i) * 0.3, 0))
+	end
+end
+
 local function isWaterFloor(floor: BasePart?): boolean
 	if not floor then
 		return false
@@ -93,6 +117,7 @@ local function step(s: any, now: number, dt: number, F: any)
 		local body = under.body
 		if Body.lost(body) then
 			Body.stop(body, nil)
+			for _, f in under.fish do f:Destroy() end
 			s.under, s.keepAlive = nil, false
 			TweenService:Create(deep, TweenInfo.new(0.3), { Position = UDim2.fromScale(0, 1) }):Play()
 			return
@@ -102,6 +127,12 @@ local function step(s: any, now: number, dt: number, F: any)
 		-- rolled along by the current, down and round
 		local v = under.dir * (20 - 12 * u) + Vector3.new(math.sin(now * 7) * 5, if u < 0.25 then -9 else 1.5 * math.sin(now * 9), math.cos(now * 6) * 5)
 		Body.driveCF(body, v, CFrame.Angles(0, now * 5, 0), dt, 10)
+		swarm(under.fish, body.root.Position, u, now)
+		if #under.fish > 0 and now > under.bite then
+			under.bite = now + 0.17
+			Sfx.cue("chomp", 1.1 + math.random() * 0.4, 0.6)
+			Juice.bump(0.35)
+		end
 		if now > (s.wake or 0) then
 			F.puff(body.root.Position + UP * 2, Color3.fromHex("C4FFF4"), 5)
 			s.wake = now + 0.1
@@ -122,6 +153,7 @@ local function step(s: any, now: number, dt: number, F: any)
 			if last and start and now - last.t < SWEPT + 2.5 and (last.at - back).Magnitude < 8 then back = start.Position + UP * 5 end
 			F.shared.waterLast = { t = now, at = back }
 			Body.stop(body, nil)
+			for _, f in under.fish do f:Destroy() end
 			s.under, s.keepAlive, s.wet = nil, false, false
 			F.shared.waterAnyWet, F.shared.waterSkips, F.shared.waterLock = false, 0, now + 0.5
 			root.CFrame = CFrame.new(back) * CFrame.Angles(0, math.atan2(-root.CFrame.LookVector.X, -root.CFrame.LookVector.Z), 0)
@@ -130,7 +162,7 @@ local function step(s: any, now: number, dt: number, F: any)
 			soaked(root)
 			Sfx.cue("splash", 1.25)
 			F.puff(back, Color3.fromHex("BFF8FF"), 20)
-			F.callout("SOAKED! SLOW FOR 5s", Color3.fromHex("7FD8FF"))
+			F.callout(if #under.fish > 0 then "CHOMPED! SLOW FOR 5s" else "SOAKED! SLOW FOR 5s", if #under.fish > 0 then Color3.fromHex("FF7A70") else Color3.fromHex("7FD8FF"))
 			local out = TweenService:Create(deep, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0, -1.5) })
 			out.Completed:Once(function() gui.Enabled = false end)
 			out:Play()
@@ -140,6 +172,10 @@ local function step(s: any, now: number, dt: number, F: any)
 	local root: BasePart? = F.root
 	local hum: Humanoid? = F.hum
 	local p: BasePart = s.part
+	if root and F.shared.dive and F.shared.dive(root.Position) then -- a pool you can dive in
+		s.wet, s.depth = false, nil
+		return
+	end
 	if not root or not hum or hum.Health <= 0 or not Body.free() or hum:GetState() == Enum.HumanoidStateType.Physics then
 		s.wet = false
 		s.sinkTime = 0
@@ -221,7 +257,7 @@ local function step(s: any, now: number, dt: number, F: any)
 			Juice.unbindCombo()
 			local body = Body.start(hum, root, "Soak", dir)
 			body.maxStepDist = 120
-			s.under = { body = body, t = 0, dir = dir, back = back }
+			s.under = { body = body, t = 0, dir = dir, back = back, bite = now + 0.25, fish = if s.biter then school(s.biter) else {} }
 			s.keepAlive = true
 		end
 		return
@@ -272,7 +308,7 @@ local function attach(m: Instance, _tag: string, F: any): any
 			task.spawn(bind, player.Character)
 		end
 	end
-	return { part = part, wet = false, sinkTime = 0 }
+	return { part = part, wet = false, sinkTime = 0, biter = m:GetAttribute("Biter") }
 end
 
 return { tags = { "HydroWater" }, attach = attach, step = step }

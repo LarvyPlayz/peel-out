@@ -48,7 +48,7 @@ end
 
 -- ride attribute -> pose
 local RIDES: { [string]: string } = { wallrun = "wall", PullStar = "fly", Pipe = "ball", Tube = "ball", Cart = "grind", rail = "grind", zip = "hang", pole = "hang", glide = "hang",
-	wheel = "hang", peg = "hang", sling = "hang", Stage2D = "ball", Cannon = "ball", Soak = "soak", Cheer = "cheer" }
+	wheel = "hang", peg = "hang", sling = "hang", Stage2D = "ball", Cannon = "ball", Soak = "soak", Dive = "swim", Cheer = "cheer" }
 
 local sentMode: string?, sentData: any = nil, nil
 local function localMode(): (string?, any)

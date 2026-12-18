@@ -382,7 +382,7 @@ send:FireServer("hello")
 -- once a tenth of a second: timers, what may be seen, the finder's tags
 task.spawn(function()
 	while true do
-		local busy = player:GetAttribute("WorldMenuOpen") or player:GetAttribute("TitleOrbit") or player:GetAttribute("Intro") or player:GetAttribute("PopOpen") or player:GetAttribute("MenuOpen")
+		local busy = player:GetAttribute("WorldMenuOpen") or player:GetAttribute("TitleOrbit") or player:GetAttribute("Intro") or player:GetAttribute("StageIntro") or player:GetAttribute("PopOpen") or player:GetAttribute("MenuOpen")
 		local run = not busy and player:GetAttribute("InCourse") ~= nil
 		finderBtn.Visible = run and S ~= nil
 		if S then

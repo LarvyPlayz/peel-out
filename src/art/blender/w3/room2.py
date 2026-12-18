@@ -130,28 +130,20 @@ def toychest(a):
 
 
 def fishtank(a):
-    """Cabinet 70 x 34 x 62 with a 66 x 30 x 38 tank on top. Glass is a separate Glass part built in Studio."""
-    a.span((-35, 4, -17), (35, 62, 17), "Wood", OAK, bev=1, cuts=12)
-    for x in (-17.2, 17.2):
-        a.span((x - 15.4, 9, 17), (x + 15.4, 57, 18.8), "Wood", CREAM, bev=.6, cuts=10)
-        a.ball((x + (12 if x < 0 else -12), 34, 20), 1.5, "Bronze", BRASS, sub=2)
-    for x in (-31, 31):
+    """Cabinet 86 x 34 x 62 with an 82 x 30 x 48 tank on top, open so you can dive in. Panes and water are Studio parts."""
+    a.span((-43, 4, -17), (43, 62, 17), "Wood", OAK, bev=1, cuts=12)
+    for x in (-21.2, 21.2):
+        a.span((x - 19.4, 9, 17), (x + 19.4, 57, 18.8), "Wood", CREAM, bev=.6, cuts=10)
+        a.ball((x + (16 if x < 0 else -16), 34, 20), 1.5, "Bronze", BRASS, sub=2)
+    for x in (-39, 39):
         for z in (-13, 13):
             a.cyl((x, 0, z), (x, 5, z), 2, "Wood", OAKD, seg=12)
-    a.span((-34, 62, -16), (34, 64, 16), "Plain", "#33404A", bev=.4)
-    a.span((-34, 100, -16), (34, 103, 16), "Plain", "#33404A", bev=.6)
-    a.add(grid(lambda u, v: (-32 + 64 * u, 66 + 2.6 * noise.noise(V((u * 5, v * 3, 1))) + 1.6 * math.sin(u * 7), -14.4 + 28.8 * v), 24, 12), "Sand", "#EBD6A6", sharp=80)
-    rng = random.Random(3)
-    for k in range(9):
-        x, z = -27 + k * 6.6, rng.uniform(-10, 8)
-        h = rng.uniform(12, 27)
-        for s in range(3):
-            a.tube([(x + s, 65, z), (x + s + 1.8 * math.sin(s + 1), 65 + h * .5, z), (x + s - 1.4 * math.sin(s), 65 + h * (1 - .2 * s), z + 1)], [.8, .2], "Leaf", ["#5FA35A", "#86B86A", "#B5577A"][(k + s) % 3], sides=6)
-    a.add(rock((15, 13, 11), 4, 3, .25), "Rock", "#9B93A8", T((14, 69, -2)))
-    for x, y, z, c, s in ((-16, 84, 4, CORAL, 1), (4, 90, -5, MUST, -1), (20, 82, 6, "#5AA6C9", -1), (-5, 76, 7, "#F3F0E4", 1)):
-        a.ball((x, y, z), (3.6, 2.3, 1.1), "Plain", c, sub=3)
-        a.add(box((2.6, 3.4, .4), .15), "Plain", c, T((x - s * 4.4, y, z), (0, 0, 45)))
-        a.ball((x + s * 2.4, y + .5, z + 1), .4, "Plain", "#222222", sub=1)
+    a.span((-42, 62, -16), (42, 64, 16), "Plain", "#33404A", bev=.4)
+    for z in (-15.2, 15.2):
+        a.span((-42, 110, z - .9), (42, 112.4, z + .9), "Plain", "#33404A", bev=.5)
+    for x in (-41.2, 41.2):
+        a.span((x - .9, 110, -16), (x + .9, 112.4, 16), "Plain", "#33404A", bev=.5)
+    a.add(grid(lambda u, v: (-40 + 80 * u, 66 + 2.6 * noise.noise(V((u * 5, v * 3, 1))) + 1.6 * math.sin(u * 7), -14.4 + 28.8 * v), 24, 12), "Sand", "#EBD6A6", sharp=80)
 
 
 def dino(a):

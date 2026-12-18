@@ -29,7 +29,8 @@ metadata:
 - Roblox can look better than Steam games: aim high on fidelity, but measure phone cost. **Owner, 2026-12-11: it still looks "basic"; the target is a game that "doesn't look anything like Roblox anymore"** (PBR, lighting, post-FX, VFX, camera; external tools and assets allowed). Courses should feel like a top parkour game: long, branching, layered, with set pieces, not test strips.
 
 **Things the owner loved:** some aspects of HT7 "heartroot cameras paintover", mainly its pink colouring (NOT as a full target; the owner preferred our own earlier Heartroot model). When the owner praises an aspect of a ref, copy that aspect only, never the whole design; kit sheets with assets next to a Roblox character; swinging lanterns; spawn butterflies; the Revamp 2 Blender models ("seeing the vision"); the Fable-led review loop.
-**Things the owner disliked:** neon everywhere; maps that are too small; disconnected art; layouts that lead nowhere; effects for their own sake.
+**Things the owner disliked:** neon everywhere; maps that are too small; disconnected art; layouts that lead nowhere; effects for their own sake. The yelling faces (2026-12-18: "absolutely terrible", removed the same day): Kevin stays deadpan; never redo a model the owner already likes.
+**Puzzles (owner, 2026-12-18):** thought out with the map like the jumps are: each one is something that belongs where it stands (a password on the desk's laptop, rotten boards in the log, the old fairy-ring rule), never dropped in. Starlight Pipeway is the owner's favourite map: keep its standard.
 
 **Maps**
 - Every route reads clearly, with a visible next goal and a readable landing. → [[layout-gameplay-first]]

@@ -1,15 +1,17 @@
 -- The Giant Room, rebuilt at true scale: 1 stud = 1 cm of a real 4.6 x 3.8 x 2.5 m child's bedroom. You are a toy.
 -- Nothing here exists only to be jumped on: furniture stands along the walls where a family would put it, toys lie where a child
 -- dropped them, and the one rule a player learns on the rug holds everywhere: soft things throw you up.
--- Guide loop: rug -> blocks -> toy train under the bed -> toy chest -> bed -> doll's house -> dresser drawers -> xylophone ->
--- storybook poster -> desk -> bookshelf -> trailing plant -> planets -> wardrobe.
+-- And you have to play with it: knock the cups down, spell with the letter blocks, play the xylophone, guess the laptop's password, dive
+-- into the fish tank. Every puzzle is the toy doing what that toy is for.
+-- Guide loop: cups on the rug -> letter blocks -> toy train under the bed -> toy chest -> bed -> doll's house -> dresser drawers -> xylophone ->
+-- toy theatre -> fish tank -> desk -> bookshelf -> trailing plant -> planets -> wardrobe.
 return function(W, _fetch)
 	local V, hex = Vector3.new, W.hex
 	local put, cf, L, part = W.put, W.cf, W.L, W.part
 	local CS = game:GetService("CollectionService")
 	local PI = math.pi
 	W.map("GiantRoom", V(2400, 220, 6000), { DisplayName = "The Giant Room", LightingPreset = "GIANTROOM", FinishLast = false,
-		Goal = "Find all 14 bananas around the bedroom" })
+		Goal = "Find all 15 bananas around the bedroom" })
 
 	---------------------------------------------------------------- the room: 460 x 380 x 250
 	local PL, SM = Enum.Material.Plaster, Enum.Material.SmoothPlastic
@@ -92,6 +94,27 @@ return function(W, _fetch)
 		end
 	end
 
+	---------------------------------------------------------------- the walls are somebody's: printed paper above, crayon below
+	for _, w in W.geo:GetChildren() do
+		if string.sub(w.Name, 1, 4) == "Wall" then
+			w.Material, w.Color = SM, hex("FFFFFF")
+			for _, f in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
+				local t = Instance.new("Texture")
+				t.Name, t.Face, t.Texture, t.StudsPerTileU, t.StudsPerTileV, t.Parent = "Wallpaper", f, "rbxassetid://135175839183952", 120, 120, w
+			end
+		end
+	end
+	local function drawing(id: string, at: CFrame, w: number, h: number)
+		local p = part("Crayon", at, V(w, h, 0.1), "FFFFFF", SM, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
+		local d = Instance.new("Decal")
+		d.Face, d.Texture, d.Parent = Enum.NormalId.Front, "rbxassetid://" .. id, p
+	end
+	drawing("139466700842705", cf(-62, 25, 188.2), 62, 36.4)                  -- beside the dresser, where nobody would look
+	drawing("122377449049288", cf(146, 27, 188.2), 35, 47)                     -- by the door: how tall am I now
+	drawing("139466700842705", cf(60, 26, -188.2, 180), 58, 34)               -- behind the bed
+	W.board(cf(-69, 10.6, 33, -45, 8), V(16, 20.6, 0.5), "FFF6DF", "4A3A2A", Enum.Material.Cardboard)
+	part("BoardLeg", cf(-69, 6.3, 33, -45, -24) * CFrame.new(0, 0, 5.5), V(5, 18, 0.4), "E8D8B4", Enum.Material.Cardboard)
+
 	---------------------------------------------------------------- window wall (west) and the garden outside
 	put("G_Window", cf(-230, 150, -20, 90), { solo = true })
 	part("Glass", cf(-232, 150, -20), V(0.6, 112, 150), "DFF4FF", Enum.Material.Glass, { Transparency = 0.82, CastShadow = false })
@@ -117,8 +140,29 @@ return function(W, _fetch)
 	for _, b in { { 54.5, 0, 80, -24, 22 }, { 55, 80, 84, -24, 26 }, { 51, 5, 29, 22, 67.8 }, { 51, 30, 54, 22, 51.8 }, { 51, 55, 78, 22, 37.8 } } do -- half width, y0, y1, z0, z1
 		part("DresserSolid", cf(-34, (b[2] + b[3]) / 2, 165 - (b[4] + b[5]) / 2), V(b[1] * 2, b[3] - b[2], b[5] - b[4]), "B9794A", nil, { Transparency = 1, CastShadow = false })
 	end
-	put("R_FishTank", cf(-211, 0, 140, 90))
-	part("TankGlass", cf(-211, 82, 140), V(30, 36, 66), "BFE9F2", Enum.Material.Glass, { Transparency = 0.72, CastShadow = false })
+	-- the fish tank: no lid, so it is a swimming pool. A castle you can swim through, coral, and everybody who lives there
+	put("R_FishTank", cf(-211, 0, 137, 90), { ghost = true })
+	W.solid(cf(-211, 0, 137, 90), 1, { { -43, 0, -17, 43, 65, 18.8 }, { -42, 110, -16, 42, 112.4, -14.4 }, { -42, 110, 14.4, 42, 112.4, 16 } })
+	for _, w in { { 0, 14.8, 82, 0.8 }, { 0, -14.8, 82, 0.8 }, { 40.8, 0, 0.8, 30 }, { -40.8, 0, 0.8, 30 } } do
+		part("TankGlass", cf(-211, 0, 137, 90) * CFrame.new(w[1], 87.5, w[2]), V(w[3], 46, w[4]), "CFF2F7", Enum.Material.SmoothPlastic, { Transparency = 0.86, Reflectance = 0.08, CastShadow = false }) -- plastic: real Glass hides the water behind it
+	end
+	do
+		local T = cf(-211, 64, 137, 90) -- tank space: x along it, y up from its floor
+		local function at(x, y, z) return (T * CFrame.new(x, y, z)).Position end
+		W.FK.diveBox(T * CFrame.new(0, 22.4, 0), V(80.8, 44.8, 28.8), W.geo, { at(-30, 9, 6), at(31, 8, -5) })
+		put("C5_Castle", T * CFrame.new(13, 3.4, 1) * CFrame.Angles(0, math.rad(78), 0), { solo = true, scale = 1.05 })
+		for _, c in { { "C5_Branch", -24, -8, 0.95, 20 }, { "C5_Fan", -35, 7, 0.9, 100 }, { "C5_Tube", 32, 6, 0.8, 0 }, { "C5_Brain", -13, 8, 0.75, 40 }, { "C5_Anemone", -4, -8, 0.9, 0 }, { "C5_Branch", 35, -8, 0.7, 200 } } do
+			put(c[1], T * CFrame.new(c[2], 2.4, c[3]) * CFrame.Angles(0, math.rad(c[5]), 0), { solo = true, ghost = c[1] ~= "C5_Brain", scale = c[4] })
+		end
+		put("C5_Kelp", T * CFrame.new(-19, 2.4, 9), { ghost = true, solo = true, scale = 1.35, tag = "Sway", attrs = { AngleDeg = 3, Period = 5, Rooted = true } })
+		put("C5_Kelp", T * CFrame.new(25, 2.4, -9), { ghost = true, solo = true, scale = 1.15, tag = "Sway", attrs = { AngleDeg = 3, Period = 4.4, Rooted = true } })
+		W.FK.fish("Clown", 5, T * CFrame.new(-10, 18, 0), V(56, 18, 20), W.deco, 0.95, 6)
+		W.FK.fish("Tang", 4, T * CFrame.new(8, 30, 0), V(58, 14, 20), W.deco, 0.95, 7)
+		W.FK.fish("Puffer", 1, T * CFrame.new(-22, 24, 0), V(26, 12, 14), W.deco, 1.2, 3)
+		W.FK.fish("Banana", 1, T * CFrame.new(0, 12, 0), V(68, 8, 22), W.deco, 1.1, 5)
+		for i, x in { -28, -6, 18, 34 } do W.FK.shaft(at(x, 44, -6 + i * 2), at(x - 6, 4, i * 2 - 2), 4, 11, W.deco) end
+		W.light(part("TankLight", T * CFrame.new(0, 58, 0), V(1, 1, 1), "CFF6FF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "A8ECFF", 46, 0.5)
+	end
 	put("R_ToyChest", cf(-20, 0, -108, -90))
 	part("OverMouse", cf(14, 33, -189.2), V(16, 38, 1.6), "F3ECE0", Enum.Material.SmoothPlastic)
 	part("PanelRail", cf(14, 53, -189.2), V(17, 3, 3.6), "FBF6EC", Enum.Material.SmoothPlastic)
@@ -162,11 +206,39 @@ return function(W, _fetch)
 	put("G_Rug", cf(-30, 0, 6), { scale = 0.46, solo = true })
 	W.start(-46, 1.2, 10, V(-0.45, 0, -1))
 	put("R_GameBoxes", cf(-2, 0, 22, 14), { scale = 0.86 })
-	put("G_Block_P", cf(26, 0, 22, 8))
-	put("G_Block_E", cf(43, 0, 20, -7))
-	put("G_Block_L", cf(25, 14, 22, 24))
-	put("G_Block_A", cf(-58, 0, -14, 30))
-	put("G_Block_B", cf(78, 0, 27, 12))
+	-- letter blocks in the order a child laid them down. Hop P, E, E again, L
+	local LETTERS = { { "P", 26, 23, 8 }, { "E", 44, 18, -7 }, { "L", 62, 23, 12 } }
+	local keys = {}
+	for _, b in LETTERS do
+		local at = cf(b[2], 0, b[3], b[4])
+		put("G_Block_" .. b[1], at)
+		table.insert(keys, { cf = at * CFrame.new(0, 14.15, 0), size = V(13.4, 0.35, 13.4), color = hex("FFE27A") })
+	end
+	W.FK.puzzle("SpellPeel", cf(44, 0, 20), { Kind = "Order", Sequence = "1,2,2,3", Letters = "PEEL", Banana = "B2", Done = "P-E-E-L!" }, keys, W.geo)
+	put("G_Block_A", cf(-26, 0, -22, 30))
+	put("G_Block_B", cf(82, 0, 22, 12))
+	-- party cups stacked up between you and your first banana: what else would you do with them
+	local function cups(x: number, z: number, yaw: number, rows: number, name: string)
+		local at = cf(x, 0, z, yaw)
+		local m = W.FK.smash(name, at, W.geo, { Light = true, Sound = "cups" })
+		for r = 0, rows - 1 do
+			for i = 0, rows - r - 1 do
+				put(if (i + r) % 2 == 0 then "S5_CupRed" else "S5_CupBlue", at * CFrame.new((i - (rows - r - 1) / 2) * 7.3, r * 8, 0), { solo = true, parent = m, scale = 1 })
+			end
+		end
+		return m
+	end
+	cups(-53, -7, 24, 4, "CupPyramid")
+	cups(-84, 74, -20, 3, "CupsByBeanbag")
+	cups(150, 70, 60, 4, "CupsByBed")
+	-- somebody's brick tower, in the corner between the bedside table and the wardrobe
+	do
+		local at = cf(192, 0, 46, 20)
+		local m = W.FK.smash("BrickTower", at, W.geo, { Sound = "brick" })
+		for i = 0, 6 do
+			put("S5_Brick" .. ({ "Red", "Blue", "Yellow" })[i % 3 + 1], at * CFrame.new(0, i * 4, 0) * CFrame.Angles(0, math.rad(90 * (i % 2)), 0), { solo = true, parent = m })
+		end
+	end
 	put("R_Car_A", cf(-98, 0, -54, 40))
 
 	---------------------------------------------------------------- soft things (all of them bounce)
@@ -190,8 +262,8 @@ return function(W, _fetch)
 		put("G_Clothes", cf(-34, d[1], 165 - d[2], 180), { solo = true, ghost = true })
 		W.bounceOn(cf(-34, d[1] + 15.8, 165 - d[3]), V(92, 2.6, d[4]), d[5])
 	end
-	put("R_Hamper", cf(-205, 0, 74))
-	W.bounceOn(cf(-205, 42, 74), V(30, 4, 30), 60)
+	put("R_Hamper", cf(-205, 0, 68))
+	W.bounceOn(cf(-205, 42, 68), V(30, 4, 30), 84) -- -> over the rim of the fish tank
 
 	---------------------------------------------------------------- bookshelf: books sorted by size are the stairs, a pothos trails down the side
 	put("G_BookStairs_L", cf(-128, 10, -174))
@@ -223,15 +295,39 @@ return function(W, _fetch)
 	put("G_LeafPad", cf(-179, 130.6, -142, 180, 0), { solo = true, solid = true, scale = 1.05 }).Name = "LeafPad"
 
 	---------------------------------------------------------------- desk top
-	put("G_Laptop", cf(-203, 74, -38, 90))
+	do -- Kevin's laptop, standing ON the desk: four keys the size of a doormat and a screen that has something on it
+		local LP = cf(-193.5, 74, -34, 90) -- clear of the window sill, which sticks out over the back of the desk
+		local m = Instance.new("Model")
+		m.Name, m.WorldPivot = "KevinLaptop", LP
+		m:SetAttribute("Banana", "B11")
+		m.Parent = W.geo
+		put("L5_Laptop", LP, { ghost = true, solo = true, parent = m })
+		local lid = LP * CFrame.new(0, 2.2, -14.6) * CFrame.Angles(math.rad(-13), 0, 0)
+		local function bit(name, at, size, color, props) local p = part(name, at, size, color, SM, props) p.Parent = m return p end
+		bit("Base", LP * CFrame.new(0, 1, 0), V(46, 2, 31), "8C93A3", { Transparency = 1, CastShadow = false })
+		bit("Lid", lid * CFrame.new(0, 15.6, -0.8), V(46, 31, 1.5), "8C93A3", { Transparency = 1, CastShadow = false })
+		bit("Screen", lid * CFrame.new(0, 15.9, 0.32) * CFrame.Angles(0, PI, 0), V(42.8, 27.6, 0.2), "14161C", { CanCollide = false, CanQuery = false, CastShadow = false })
+		for i = 1, 4 do bit("Key" .. i, LP * CFrame.new((i - 2.5) * 10.5, 2.9, -2.6), V(9.6, 1.8, 11), "FFFFFF") end
+		W.light(bit("ScreenLight", LP * CFrame.new(0, 14, 4), V(1, 1, 1), "FFFFFF", { Transparency = 1, CanCollide = false, CanQuery = false }), "B9A6FF", 20, 0.5)
+		CS:AddTag(m, "Laptop")
+	end
 	put("G_DeskLamp", cf(-208, 74, -74, 50))
 	put("G_PencilCup", cf(-182, 74, -74))
 	put("G_BookStairs_L", cf(-213, 74, 22, 90)) -- up to the window sill
 	put("G_Mug", cf(-176, 74, 34, 200))
-	put("G_Notebook", cf(-173, 74, -8, 82), { scale = 0.8 })
+	put("G_Notebook", cf(-176, 74, 6, 82), { scale = 0.75 })
 
 	---------------------------------------------------------------- other surfaces
 	put("G_TableLamp", cf(212, 54, 6))
+	do -- its pull cord: lights out
+		local at = L(203.5, 63, 14)
+		local m = Instance.new("Model")
+		m.Name, m.WorldPivot = "LampCord", CFrame.new(at + V(0, 18, 0))
+		local bead = part("Bead", CFrame.new(at), V(3, 3, 3), "E8745A", SM, { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false })
+		local cord = part("Cord", CFrame.new(at + V(0, 10.5, 0)), V(0.35, 18, 0.35), "F3E4C8", Enum.Material.Fabric, { CanCollide = false, CanQuery = false })
+		bead.Parent, cord.Parent, m.Parent = m, m, W.geo
+		CS:AddTag(m, "LampCord")
+	end
 	put("G_Clock", cf(201, 54, -14, -78))
 	W.light(part("LampGlow", cf(212, 92, 6), V(1, 1, 1), "FFE7A8", SM, { Transparency = 1, CanCollide = false }), "FFD9A0", 55, 1)
 	put("R_WallShelf", cf(-28, 132, -190), { solo = false })
@@ -270,6 +366,9 @@ return function(W, _fetch)
 		end
 		xy.Parent = W.geo
 		CS:AddTag(xy, "Xylophone")
+		local notes = {} -- and its banana wants to hear all eight
+		for _, b in xy:GetChildren() do table.insert(notes, { cf = b.CFrame * CFrame.new(0, 0.14, 0), size = b.Size, color = b.Color, n = b:GetAttribute("Note") }) end
+		W.FK.puzzle("PlayTheScale", cf(-140, 0, 116), { Kind = "All", Window = 12, Banana = "B8", Done = "ENCORE!" }, notes, W.geo)
 	end
 	put("R_Sock", cf(20, 0, 92, 130))
 	put("R_Sock", cf(94, 0, 150, 30))
@@ -306,7 +405,7 @@ return function(W, _fetch)
 	local stageCF = CFrame.lookAt(L(T0.X, T0.Y, T0.Z), L(T0.X, T0.Y, 0)) -- out toward the audience
 	put("A_Theatre", stageCF, { ghost = true, solo = true })
 	W.solid(stageCF, 1, { { -54, 27, -11, 54, 36, 10 }, { -52, -36, -11, 52, -25, 10 }, { -52, -25, 7, 52, 27, 10 }, { -52, -25, -10, -43, 27, 7 }, { 43, -25, -10, 52, 27, 7 } })
-	put("A_Sign", stageCF * CFrame.new(6, 36, 5), { ghost = true, solo = true })
+	put("A_Sign", stageCF * CFrame.new(6, 36, 5), { ghost = true, solo = true, glow = 0.5 })
 	local stage = W.FK.stage2d({
 		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -13), exit = Vector2.new(-33, 16.5), banana = "B9",
 		entryMouth = L(-92, 12, 134), exitMouth = L(T0.X - 33, 81, 178), exitFling = V(15, 34, -2),
@@ -355,7 +454,7 @@ return function(W, _fetch)
 	CS:AddTag(fin, "Drift")
 	for _, x in { -26, 0, 26 } do -- stage lights
 		local l = Instance.new("SpotLight")
-		l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("FFF6E0"), 60, 110, 5, Enum.NormalId.Front, part("StageLight", stageCF * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+		l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("FFF6E0"), 45, 110, 1.6, Enum.NormalId.Front, part("StageLight", stageCF * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 	end
 	put("A_Tube", cf(-92, 0, 134), { ghost = true, solo = true })
 	W.solid(cf(-92, 0, 134), 1, { { -5.4, 0, -5.4, -4.6, 12, 5.4 }, { 4.6, 0, -5.4, 5.4, 12, 5.4 }, { -5.4, 0, -5.4, 5.4, 12, -4.6 }, { -5.4, 0, 4.6, 5.4, 12, 5.4 }, { -5, 0, -5, 5, 6, 5 } })
@@ -369,19 +468,30 @@ return function(W, _fetch)
 	put("A_MouseHome", home, { ghost = true, solo = true })
 	W.solid(home, 1, { { -23, -3, -25, 23, 0, 4 }, { -23, 0, -26, 23, 21, -24 }, { -24, 0, -25, -22, 21, 0 }, { 22, 0, -25, 24, 21, 0 }, { -23, 20, -25, 23, 22, 0 }, { -23, 0, -1, -6, 20, 0 }, { 6, 0, -1, 23, 20, 0 },
 		{ -20, 0, -22, -6, 5, -14 }, { 4.6, 0, -16.4, 11.4, 6.2, -9.6 } })
+	do -- toy bricks walled up the mouse hole. They did not cement them
+		local at = cf(14, 0, -183.6)
+		local m = W.FK.smash("BrickWall", at, W.geo, { Sound = "brick" })
+		for r = 0, 2 do
+			for i = 0, 1 do
+				put("S5_Brick" .. ({ "Red", "Yellow", "Blue", "Yellow", "Blue", "Red" })[r * 2 + i + 1], at * CFrame.new((i - 0.5) * 9.2, r * 4, 0), { solo = true, parent = m })
+			end
+		end
+		put("S5_BrickGreen", at * CFrame.new(-2.4, 12, 0), { solo = true, parent = m })
+	end
 	W.light(part("MouseLamp", home * CFrame.new(0, 15, -12), V(1, 1, 1), "FFE0A0", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "FFC877", 40, 2)
 
 	---------------------------------------------------------------- bananas, in the order the guide leads you
-	W.banana(-48, 4, -16, "Grab the first banana")
-	W.banana(43, 18, 20, "Hop up the game boxes to the blocks")
+	W.banana(-60, 4, -22, "Smash through the cups: run or slide into them")
+	W.banana(44, 22, 18, "Spell PEEL on the letter blocks")
 	W.banana(38, 10.5, -36, "Catch the toy train: its banana is on the move"):SetAttribute("Roam", 140) -- TrainLoop carries it; the server allows for that
 	W.banana(-20, 62, -108, "Soft things bounce: cushion, then toy chest")
 	W.banana(197, 88, -74, "Bounce on the pillows")
 	W.banana(84, 59, 2, "Climb the stairs in the doll's house")
 	W.banana(-34, 89, 160, "Bounce up the open drawers")
-	W.banana(-104, 26, 116, "Run up the xylophone")
+	W.banana(-104, 26, 116, "Play all eight notes on the xylophone")
 	W.banana(T0.X + 2, 75.6, 172, "Dive into the tube: find 3 mini bananas on stage")
-	W.banana(-176, 79, -24, "Bounce off the beanbag onto the desk")
+	W.banana(-210, 73.5, 124, "Bounce off the laundry and dive into the fish tank")
+	W.banana(-171, 80, -35, "Type Kevin's password: jump on the keys")
 	W.banana(-112, 105, -162, "Bounce off the whale into the bookshelf")
 	W.banana(-140, 193, -160, "Climb the trailing plant to the top")
 	W.banana(8, 214, -26, "Pull yourself from planet to planet")
@@ -390,6 +500,7 @@ return function(W, _fetch)
 	W.golden("GR_", 66, 142, -180) -- trophy shelf
 	W.golden("GR_", 76, 186, -58) -- on the glider
 	W.golden("GR_", 27, 3.6, -216) -- the mouse's savings, behind the skirting board
+	W.golden("GR_", 143, 66, 138):SetAttribute("RevealBy", "Dark") -- on teddy's head, only with the lights out
 	W.finish(-30, 4, 14, V(8, 8, 8))
 	W.portal("Lobby2", cf(82, 20, 214), V(84, 40, 6)) -- out through the bedroom door
 	W.zone("FlutterZone", L(-190, 120, -20), 22)
@@ -404,5 +515,5 @@ return function(W, _fetch)
 			d.Material, d.MaterialVariant = Enum.Material.Wood, "Big_" .. kind
 		end
 	end
-	return W.done({ bananas = 14, goldens = 4 })
+	return W.done({ bananas = 15, goldens = 5 })
 end

@@ -393,6 +393,8 @@ end
 
 local function applyPasses(player: Player, profile: Profile)
 	player:SetAttribute("VIP", if owns(profile, "VIP") then true else nil) -- name tag flag; HUD/nametag reads it
+	player:SetAttribute("PartySmash", if owns(profile, "PartySmash") then true else nil) -- FeatureLib/Smash: looks and noise only
+	player:SetAttribute("RadioPass", if owns(profile, "Radio") then true else nil) -- Menu settings: pick the music
 	applyTrail(player)
 	pushState(player)
 end

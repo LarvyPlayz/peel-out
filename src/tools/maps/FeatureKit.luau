@@ -1475,5 +1475,72 @@ return function(Kit)
 		return m
 	end
 
+	---------------------------------------------------------------- things to do (2026-12-18): break it, solve it, dive into it
+	-- Something breakable: hang the pieces on the returned model, then FK.smashReady(m). opts: light, sound ("wood" | "cups" | "brick" | "pot"), wet
+	function FK.smash(name: string, cf: CFrame, parent: Instance, opts: { [string]: any }?): Model
+		local m = model(name, "Smash", cf, parent)
+		for k, v in opts or {} do m:SetAttribute(k, v) end
+		return m
+	end
+	-- Puzzle guarding a banana. attrs: see FeatureLib/Puzzle. keys = { { cf, size, n?, color? } }; returns the model and its key parts.
+	function FK.puzzle(name: string, cf: CFrame, attrs: { [string]: any }, keys: { { [string]: any } }, parent: Instance): (Model, { BasePart })
+		local m = model(name, "Puzzle", cf, parent)
+		for k, v in attrs do m:SetAttribute(k, v) end
+		local out = {}
+		for i, k in keys do
+			local p = part({ Name = "Key" .. i, CFrame = k.cf, Size = k.size, Color = k.color or hex("FFE27A"), Material = Enum.Material.SmoothPlastic, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, m)
+			p:SetAttribute("N", k.n or i)
+			table.insert(out, p)
+		end
+		return m, out
+	end
+	local function airBubbles(m: Model, air: { Vector3 })
+		for i, p in air do
+			local b = part({ Name = "Air" .. i, Shape = Enum.PartType.Ball, Size = Vector3.one * 3.4, CFrame = CFrame.new(p), Color = hex("E6FCFF"), Material = Enum.Material.Glass, Transparency = 0.45, Reflectance = 0.15, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, m)
+			local e = Instance.new("ParticleEmitter") -- a string of small ones gives the spot away
+			e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle = "rbxasset://textures/particles/sparkles_main.dds", 5, NumberRange.new(1.4, 2.2), NumberRange.new(3, 5), Vector2.new(8, 8)
+			e.Size, e.Color, e.Transparency, e.Parent = NumberSequence.new(0.35, 0.7), ColorSequence.new(hex("E6FCFF")), NumberSequence.new(0.3, 1), b
+		end
+	end
+	-- Water to dive into: cf = centre of the box, its top face the surface. look = false: the map draws the water itself.
+	function FK.diveBox(cf: CFrame, size: Vector3, parent: Instance, air: { Vector3 }, look: boolean?): Model
+		local m = model("DiveWater", "DiveWater", cf, parent)
+		for k, v in { Kind = "Box", Frame = cf, Size = size } do m:SetAttribute(k, v) end
+		if look ~= false then part({ Name = "Water", Size = size, CFrame = cf, Color = hex("5FD3EC"), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, m) end
+		airBubbles(m, air)
+		return m
+	end
+	function FK.diveBall(center: Vector3, radius: number, parent: Instance, air: { Vector3 }): Model
+		local m = model("DiveDrop", "DiveWater", CFrame.new(center), parent)
+		for k, v in { Kind = "Ball", Center = center, Radius = radius } do m:SetAttribute(k, v) end
+		part({ Name = "Water", Shape = Enum.PartType.Ball, Size = Vector3.one * radius * 2, CFrame = CFrame.new(center), Color = hex("3FC4FF"), Material = Enum.Material.Glass, Transparency = 0.5, Reflectance = 0.04, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, m)
+		airBubbles(m, air)
+		return m
+	end
+	-- kind = a fish in ReplicatedStorage.Assets.Fish; cf / size = where they live
+	function FK.fish(kind: string, count: number, cf: CFrame, size: Vector3, parent: Instance, scale: number?, speed: number?): BasePart
+		local z = part({ Name = "FishSchool", CFrame = cf, Size = size, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, parent)
+		for k, v in { Fish = kind, Count = count, Scale = scale or 1, Speed = speed or 5 } do z:SetAttribute(k, v) end
+		game:GetService("CollectionService"):AddTag(z, "FishSchool")
+		return z
+	end
+	function FK.chomper(a: Vector3, b: Vector3, height: number, period: number, phase: number, parent: Instance): Model
+		local m = model("Chomper", "Chomper", CFrame.new((a + b) / 2), parent)
+		for k, v in { A = a, B = b, Height = height, Period = period, Phase = phase } do m:SetAttribute(k, v) end
+		part({ Name = "Pivot", Size = Vector3.one, CFrame = CFrame.new((a + b) / 2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, m)
+		return m
+	end
+	-- sunlight coming down through water from a (surface) to b (floor)
+	function FK.shaft(a: Vector3, b: Vector3, w0: number, w1: number, parent: Instance)
+		local p = part({ Name = "Shaft", Size = Vector3.one, CFrame = CFrame.new(a), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, parent)
+		local a0, a1, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		a0.Parent, a1.Parent = p, p
+		a1.WorldPosition = b
+		beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera = a0, a1, w0, w1, true
+		beam.Texture, beam.TextureMode = "rbxassetid://121259258441609", Enum.TextureMode.Stretch -- soft at both sides (src/art/doodles.py)
+		beam.Color, beam.LightEmission, beam.LightInfluence, beam.Transparency = ColorSequence.new(hex("DFFBFF")), 0.6, 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		beam.Segments, beam.Parent = 4, p
+	end
+
 	return FK
 end

@@ -1,6 +1,6 @@
 --!strict
 -- 2D stage (tag "Stage2D"): drop into the pipe and you are a flat little cut-out, running and jumping left and right on one plane, seen
--- dead straight through a lens so long that nothing has depth; the cut-out moves in hand-drawn steps (12 poses a second). Collect its 3 mini bananas and the stage's real banana wakes up; reach the other pipe and you shoot out of its top mouth.
+-- dead straight through a lens so long that nothing has depth; the cut-out moves in hand-drawn steps (12 poses a second). Collect its 3 mini bananas and the stage's real banana wakes up; reach the other pipe and you shoot out of its top mouth. Walk back into the first pipe and it lets you out where you came in.
 -- The map builds every prop for real (FeatureKit.stage2d lists the pieces); this only adds the runner and the minis, moves the moving
 -- pieces and does the physics. Attributes: Items (JSON), Frame (CFrame, LookVector = toward the camera), Size, Entry, Exit (Vector2,
 -- stage units), EntryMouth, ExitMouth, ExitFling (world), Banana (name in the map's Bananas folder).
@@ -16,6 +16,7 @@ local RideBody = require(Scripts:WaitForChild("RideBody")) :: any
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local BodyPose = require(Scripts:WaitForChild("BodyPose"))
 local Skins = require(ReplicatedStorage.Shared:WaitForChild("Skins"))
+local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
 
 local player = Players.LocalPlayer
 local C = Config.Stage2D
@@ -30,12 +31,12 @@ local MINIS = 3
 type Item = { x: number, y: number, w: number, h: number, kind: string, move: { number }?, i: number, dx: number, dy: number, vx: number, vy: number, model: Model?, base: CFrame?, got: boolean?, mini: Model?, miniBase: CFrame? }
 type Stage = {
 	m: Model, frame: CFrame, size: Vector2, entry: Vector2, exit: Vector2, entryMouth: Vector3, exitMouth: Vector3, exitFling: Vector3, bananaName: string?, items: { Item },
-	got: number, cooldown: number, keepAlive: boolean, map: Instance?,
+	got: number, cooldown: number, keepAlive: boolean, map: Instance?, back: Vector3?, -- back = where the last player to enter was standing
 }
 type Run = {
 	s: Stage, phase: string, t: number, body: any, x: number, y: number, vx: number, vy: number, face: number, grounded: boolean, bounced: boolean, coyote: number, buffer: number,
 	on: Item?, rig: BodyPose.Rig, runner: Model, stride: number, land: number, jump: number, squash: number, hurt: number, beat: number,
-	camFrom: CFrame, fovFrom: number, cam: number, zoom: number, look: Vector2, hop: number, hidden: { [BasePart]: number }, solid: { [BasePart]: boolean }, shown: boolean,
+	camFrom: CFrame, fovFrom: number, cam: number, zoom: number, look: Vector2, hop: number, away: boolean, hidden: { [BasePart]: number }, solid: { [BasePart]: boolean }, shown: boolean,
 }
 local run: Run? = nil
 local swoop: { from: CFrame, fov: number, t: number, side: Vector3 }? = nil
@@ -69,23 +70,8 @@ UserInputService.JumpRequest:Connect(function() -- a touchscreen repeats this wh
 end)
 
 ---------------------------------------------------------------- the stage's real banana sleeps until its minis are found
-local function realBanana(s: Stage): BasePart?
-	local folder = s.map and s.map:FindFirstChild("Bananas")
-	local b = folder and s.bananaName and folder:FindFirstChild(s.bananaName)
-	return if b and b:IsA("BasePart") then b else nil
-end
 local function lock(s: Stage, on: boolean)
-	local b = realBanana(s)
-	if not b then return end
-	b:SetAttribute("Locked", if on then true else nil)
-	for _, d in b:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Transparency = if on then 0.72 else 0
-			d.Material = if on then Enum.Material.ForceField else Enum.Material.SmoothPlastic
-		elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
-			(d :: any).Enabled = not on
-		end
-	end
+	Lock.set(Lock.find(s.m, s.bananaName), on)
 end
 local function showMinis(s: Stage)
 	player:SetAttribute("StageMinis", if run and run.s == s then s.got else nil) -- HUD counter
@@ -151,7 +137,7 @@ local function showBody(r: Run, on: boolean)
 	for p, t in r.hidden do if p.Parent then p.LocalTransparencyModifier = if on then t else 1 end end
 end
 
-local function finish(r: Run, aborted: boolean, F: any?)
+local function finish(r: Run, aborted: boolean, F: any?, back: boolean?)
 	run = nil
 	clearView(nil)
 	r.s.keepAlive = false
@@ -168,10 +154,17 @@ local function finish(r: Run, aborted: boolean, F: any?)
 		Juice.setExternalCamera(nil)
 		return
 	end
-	RideBody.stop(r.body, r.s.exitFling)
+	local mouth, fling = r.s.exitMouth, r.s.exitFling
+	if back then -- out of the first pipe again, thrown clear of it so it does not swallow you twice
+		mouth = r.s.entryMouth
+		local d = (r.s.back or mouth + r.s.frame.LookVector * 10) - mouth
+		d = Vector3.new(d.X, 0, d.Z)
+		fling = (if d.Magnitude > 0.5 then d.Unit else r.s.frame.LookVector) * 17 + Vector3.yAxis * 30
+	end
+	RideBody.stop(r.body, fling)
 	if F then
-		F.sound("jump", r.s.exitMouth, 1.35, 0.8)
-		F.puff(r.s.exitMouth, Color3.fromHex("FFF1C9"), 18)
+		F.sound("jump", mouth, 1.35, 0.8)
+		F.puff(mouth, Color3.fromHex("FFF1C9"), 18)
 	end
 	Juice.bump(0.25)
 	swoop = { from = cam.CFrame, fov = cam.FieldOfView, t = 0, side = r.s.frame.LookVector }
@@ -229,6 +222,7 @@ end)
 local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	local cam = workspace.CurrentCamera
 	local face = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	s.back = root.Position - root.AssemblyLinearVelocity * 0.4
 	RideBody.release()
 	local body = RideBody.start(hum, root, "Stage2D", if face.Magnitude > 0.1 then face.Unit else Vector3.zAxis)
 	body.maxStepDist = 400
@@ -253,7 +247,7 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 		end
 	end
 	run = { s = s, phase = "in", t = 0, body = body, x = s.entry.X, y = s.entry.Y - 4, vx = 0, vy = 0, face = if s.exit.X < s.entry.X then 1 else -1, grounded = false, bounced = true, coyote = 0, buffer = 0,
-		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, squash = 0, hurt = 0, beat = 0, camFrom = cam.CFrame, fovFrom = cam.FieldOfView, cam = 0, zoom = 1, look = Vector2.zero, hop = HOP,
+		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, squash = 0, hurt = 0, beat = 0, camFrom = cam.CFrame, fovFrom = cam.FieldOfView, cam = 0, zoom = 1, look = Vector2.zero, hop = HOP, away = false,
 		hidden = hidden, solid = solid, shown = true }
 	showMinis(s)
 	F.sound("swim", s.entryMouth, 1.25, 0.8)
@@ -287,7 +281,7 @@ end
 
 local function hurt(r: Run, F: any)
 	r.x, r.y, r.vx, r.vy = r.s.entry.X, r.s.entry.Y, 0, 14
-	r.grounded, r.on, r.hurt, r.hop = false, nil, 0.35, HOP
+	r.grounded, r.on, r.hurt, r.hop, r.away = false, nil, 0.35, HOP, false
 	F.sound("splash", plane(r.s, r.x, r.y, DEPTH), 0.8, 0.8)
 	Juice.bump(0.3)
 end
@@ -375,6 +369,13 @@ local function play(r: Run, d: number, F: any)
 		r.vy, r.bounced = 0, false
 	end
 	r.grounded, r.on, r.y = landed ~= nil, landed, ny
+	local home = Vector2.new(r.x - s.entry.X, r.y - s.entry.Y)
+	r.away = r.away or home.Magnitude > 5
+	if r.away and math.abs(home.X) < 2.2 and math.abs(home.Y) < 5 then
+		r.phase, r.t, r.x, r.vx, r.vy = "back", 0, s.entry.X, 0, 0
+		F.sound("swim", plane(s, r.x, r.y, DEPTH), 1.1, 0.8)
+		return
+	end
 	if math.abs(r.x - s.exit.X) < 3.1 and math.abs(r.y - s.exit.Y) < 3.6 then
 		r.phase, r.t, r.x, r.vx, r.vy = "out", 0, s.exit.X, 0, 0
 		F.sound("swim", plane(s, r.x, r.y, DEPTH), 1.4, 0.8)
@@ -398,6 +399,14 @@ local function step(r: Run, d: number, F: any)
 		end
 	elseif r.phase == "play" then
 		play(r, d, F)
+	elseif r.phase == "back" then -- down the pipe you came in by
+		r.y -= 22 * d
+		here = s.entryMouth - Vector3.yAxis * 3
+		if r.t >= 0.4 then
+			root.CFrame = CFrame.new(s.entryMouth + Vector3.yAxis * 2) * root.CFrame.Rotation
+			finish(r, false, F, true)
+			return
+		end
 	else -- up the exit pipe: the figure shoots off the stage, then you pop out of the mouth on top
 		r.vy = 46
 		r.y += r.vy * d

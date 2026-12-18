@@ -53,12 +53,16 @@ dist.Parent = mark
 local target: BasePart? = nil
 local count = 0
 local function refresh()
+	if player:GetAttribute("StageIntro") then
+		target, gui.Enabled = nil, false
+		return
+	end
 	if Juice.getExternalCamera() == "Stage2D" then
 		target = nil
 		mark.Visible, gui.Enabled = false, not player:GetAttribute("WorldMenuOpen")
-		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Run and jump to the other pipe"
-			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump: reach the other pipe"
-			else "A / D to run, Space to jump: reach the other pipe"
+		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Run and jump to the other pipe (or back in to leave)"
+			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump: reach the other pipe, or go back in to leave"
+			else "A / D to run, Space to jump: reach the other pipe, or go back in to leave"
 		local minis = player:GetAttribute("StageMinis")
 		if minis then pill.Text = ("Mini bananas %d/3   ·   "):format(minis) .. pill.Text end
 		return

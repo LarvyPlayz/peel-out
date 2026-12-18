@@ -27,7 +27,7 @@ end
 type Look = { [string]: string } -- material name -> tint
 export type Skin = { id: string, name: string, line: string, rarity: string, set: string, look: Look, wear: { string }?, whole: boolean?, shine: string?, fx: string?, cost: number?, earn: string?, earnText: string?, pass: string? }
 local BASE: Look = { Peel = "FFD01F", Flesh = "FFF0C4", Limb = "FFC400", Shoe = "FFFFFF", Sole = "FFFFFF", Trim = "FF2D3A", Sock = "FFFFFF", Jacket = "1B1B24", Gold = "FFC93C", Hat = "15151B", Ice = "E8FBFF" }
-local KEVIN: Look = { Fur = "8A5230", Skin = "FFCF9E", Hair = "4A2A1A", Top = "FF3B30", Pants = "1E2233", Shoe = "1E2233", Trim = "FFFFFF", Sock = "FFFFFF" }
+local KEVIN: Look = { Cape = "C2203A", Fur = "8A5230", Skin = "FFCF9E", Hair = "4A2A1A", Top = "FF3B30", Pants = "1E2233", Shoe = "1E2233", Trim = "FFFFFF", Sock = "FFFFFF" }
 
 -- name = what the card says, line = the one-liner under it. cost = bananas; earn = given free by RewardService when that goal is met;
 -- pass = a Config.Shop pass that also unlocks it. whole = not peeled (no strips, yellow to the stem).
@@ -37,6 +37,8 @@ Skins.List = {
 	{ id = "peel", name = "Peel", line = "You have been collecting his family.", rarity = "Rare", set = "N", look = {}, cost = 1200, earn = "Collect", earnText = "Earn 1,500 bananas in total" },
 	{ id = "cooked", name = "Cooked", line = "He is so cooked.", rarity = "Rare", set = "N", look = { Peel = "B8842A", Limb = "9C6B1E", Flesh = "E8CFA0", Trim = "5B3A1E", Shoe = "D8CDBB", Sock = "D8CDBB" }, wear = { "X_SpotsU", "X_SpotsL" }, fx = "Smoke", cost = 1500 },
 	{ id = "frozen", name = "Freezer Aisle", line = "In there since 2019.", rarity = "Epic", set = "N", look = { Peel = "8FE3FF", Limb = "6BCBF5", Flesh = "F2FDFF", Trim = "2F7DF0" }, shine = "Ice", fx = "Frost", cost = 2600 },
+	{ id = "scuba", name = "Glub Kevin", line = "Cannot swim. Never could.", rarity = "Epic", set = "P", look = { Top = "1F5FA8", Pants = "123A66", Trim = "FF7A3D", Jacket = "FFD43F" }, wear = { "X_Scuba", "X_Duck", "X_FlipperLeft", "X_FlipperRight" }, cost = 3200 },
+	{ id = "king", name = "King Kevin", line = "Rules over one (1) bedroom.", rarity = "Legendary", set = "P", look = { Top = "6A35A8", Pants = "33205C", Trim = "FFC93C", Shoe = "33205C" }, wear = { "X_Crown", "X_Cape" }, cost = 9000, pass = "King" },
 	{ id = "kevin_gold", name = "24K Kevin", line = "Do not bite.", rarity = "Legendary", set = "P", look = { Fur = "FFC62B", Skin = "FFE9A8", Hair = "FFB300", Top = "FFFFFF", Pants = "FFC62B", Trim = "FFB300", Shoe = "FFFFFF" }, shine = "Foil", fx = "Sparkle",
 		cost = 6000, earn = "Streak7", earnText = "Play 7 days in a row" },
 	{ id = "drip", name = "Drip Peel", line = "The fit costs more than the game.", rarity = "Legendary", set = "N", whole = true, look = { Shoe = "15151B", Sock = "15151B", Trim = "FFC93C" },
@@ -48,7 +50,8 @@ Skins.DEFAULT = "kevin"
 Skins.ById = {} :: { [string]: Skin }
 for _, s in Skins.List do Skins.ById[s.id] = s end
 
-local WEAR = { X_Shades = "Head", X_Cap = "Head", X_Grill = "Head", X_Chain = "UpperTorso", X_Puffer = "UpperTorso", X_SpotsU = "UpperTorso", X_SpotsL = "LowerTorso", X_SleeveLeft = "LeftUpperArm", X_SleeveRight = "RightUpperArm" }
+local WEAR = { X_Shades = "Head", X_Cap = "Head", X_Grill = "Head", X_Chain = "UpperTorso", X_Puffer = "UpperTorso", X_SpotsU = "UpperTorso", X_SpotsL = "LowerTorso", X_SleeveLeft = "LeftUpperArm", X_SleeveRight = "RightUpperArm",
+	X_Scuba = "Head", X_Duck = "LowerTorso", X_FlipperLeft = "LeftFoot", X_FlipperRight = "RightFoot", X_Crown = "Head", X_Cape = "UpperTorso" }
 local SPECIAL = { Lids = "Head", LeftFist = "LeftHand", RightFist = "RightHand" } -- art that shares a body part
 
 local function fx(char: Model, kind: string)
@@ -108,6 +111,7 @@ function Skins.dress(char: Model, id: string)
 			w.Parent = p
 			if name == "Lids" then p.Size *= Vector3.new(1.02, 1.03, 1.2) end -- a side-eye pupil must not poke through a blink
 			if name == "Fist" then p.Transparency = 1 end
+			if asset == "X_Scuba" and a.Name == "Ice" then p.Material, p.Transparency = Enum.Material.Glass, 0.55 end
 			p.Parent = part
 		end
 	end

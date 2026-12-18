@@ -34,7 +34,8 @@ local PRIMARY, SECONDARY, SUCCESS = "primary", "secondary", "success"
 local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local ICONS: { [string]: string } = { play = "🏁", sets = "🗺️", quests = "📜", shop = "🛍️", settings = "⚙️" }
-local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾", Drip = "😎" }
+local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾", Drip = "😎", King = "👑", PartySmash = "🎉", Radio = "📻" }
+local RADIO = { "GiantRoom", "VinewildCanopy", "StarlightPipeway" } -- stages with a track of their own
 local MEDALS = { "Bronze", "Silver", "Gold", "Rainbow" }
 local MEDAL_ICON: { [string]: string } = { Bronze = "🥉", Silver = "🥈", Gold = "🥇", Rainbow = "🌈" }
 
@@ -1455,6 +1456,14 @@ renderers.settings = function(root)
 	toggleRow(root, "reducedMotion", "Reduced motion", "ON", "OFF")
 	toggleRow(root, "firstPerson", "Camera", "1ST PERSON", "3RD PERSON")
 	toggleRow(root, "ghost", "Show my best ghost", "ON", "OFF")
+	if player:GetAttribute("RadioPass") then -- Banana Radio: this visit's pick, Music.client reads it
+		local on = player:GetAttribute("SetRadio")
+		local at = table.find(RADIO, on) or 0
+		rightButton(row(root, "Banana Radio", nil, 56), if on then string.upper(Config.Menu.Names[on] or "Emerald Canopy") else "THIS STAGE", if on then PRIMARY else SECONDARY, function()
+			player:SetAttribute("SetRadio", RADIO[at + 1])
+			render()
+		end)
+	end
 	if not loaded then
 		text(root, "Saving starts once your profile loads.", 14, { TextTransparency = 0.3 })
 	end

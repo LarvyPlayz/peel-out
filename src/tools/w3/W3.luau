@@ -28,6 +28,7 @@ return function(fetch)
 		return CFrame.new(W.L(x, y, z)) * CFrame.Angles(0, math.rad(yaw or 0), 0) * CFrame.Angles(math.rad(pitch or 0), 0, math.rad(roll or 0))
 	end
 
+	W.GLOW = 0.62 -- neon at full strength blooms into a white blob: every Glow piece is turned down to this (opts.glow overrides)
 	-- opts: scale, color (tints the whole asset), tint = {Material = Color3}, ghost (no collision), solo (skip the overlap check), tag, attrs, parent
 	function W.put(name: string, cf: CFrame, opts: { [string]: any }?): Model
 		local o = opts or {}
@@ -36,6 +37,7 @@ return function(fetch)
 		m:PivotTo(cf)
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
+				if p.Name == "Glow" then p.Color = Color3.new(1, 1, 1):Lerp(Color3.new(), 1 - (o.glow or W.GLOW)) end
 				if o.color then p.Color = o.color end
 				if o.tint and o.tint[p.Name] then p.Color = o.tint[p.Name] end
 				if o.ghost or p.Name == "Leaf" and not o.solid then
@@ -131,6 +133,15 @@ return function(fetch)
 		end
 		CS:AddTag(bar, tag)
 		return bar
+	end
+	-- The stage's leaderboard (SpeedrunService fills in "Text"): cf = centre, front face = the side you read. Paper and ink, not a floating plank.
+	function W.board(cf: CFrame, size: Vector3, paper: string, ink: string, mat: Enum.Material): BasePart
+		local b = Kit.part({ Name = "Leaderboard", Size = size, CFrame = cf, Color = hex(paper), Material = mat }, W.model)
+		local g, l = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+		g.Face, g.CanvasSize, g.LightInfluence, g.Parent = Enum.NormalId.Front, Vector2.new(420, 540), 1, b
+		l.Name, l.AnchorPoint, l.Position, l.Size, l.BackgroundTransparency = "Text", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.88, 0.9), 1
+		l.Font, l.TextScaled, l.TextColor3, l.TextYAlignment, l.Parent = Enum.Font.FredokaOne, true, hex(ink), Enum.TextYAlignment.Top, g
+		return b
 	end
 	function W.light(parent: Instance, color: string, range: number, brightness: number)
 		local l = Instance.new("PointLight")

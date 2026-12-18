@@ -2,13 +2,15 @@
 -- fallen stars and pump the light up to the great star. Every pipe mouth takes you somewhere.
 -- Route: dock -> telescope -> star pulls -> garden, sweet and ringed planets -> yard on the lower horn -> glass pipe round the outside
 -- -> balcony -> the boiler (2D) -> grind the overflow pipe down -> run up the inside of the moon and over the ceiling -> lamplighters'
--- gondola -> swing from star to star -> light the great star.
+-- gondola -> swing from star to star -> light the great star. Off the route: the Drop, a ball of sea water the plumbers keep their fish in.
+-- Work for idle hands: supply crates in the way on the jetty, fallen star chips to pick up all round the garden planet.
 -- Menu camera (world): camPos = V(2346, 296, 11074), camLook = V(2410, 318, 10785).
 return function(W, _fetch)
 	local V, hex = Vector3.new, W.hex
 	local put, cf, L, part = W.put, W.cf, W.L, W.part
 	local CS = game:GetService("CollectionService")
 	W.map("StarlightPipeway", V(2400, 260, 11000), { DisplayName = "Starlight Pipeway", LightingPreset = "STARLIGHT", Goal = "Climb the sleeping moon and light the great star" })
+	local SMOOTH = Enum.Material.SmoothPlastic
 	local solo, ghost = { solo = true }, { solo = true, ghost = true }
 
 	-- smooth line through local control points, as world points about `step` apart
@@ -47,6 +49,8 @@ return function(W, _fetch)
 	put("M_DockIsle", cf(0, 0, 8), solo)
 	put("M_Jetty", cf(0, -0.8, -26), solo)
 	put("M_HomeGate", cf(0, 0, 33), solo)
+	W.board(cf(19, 7.6, 12, 62), V(9, 11.6, 0.6), "3A2A55", "FFF1C9", SMOOTH)
+	for _, s in { -3.8, 3.8 } do part("BoardPost", cf(19, 4.6, 12, 62) * CFrame.new(s, 0, 0.7), V(0.8, 9.6, 0.8), "CF983F", Enum.Material.Metal) end
 	W.portal("Lobby2", cf(0, 7.6, 34), V(11, 11, 1.5))
 	put("M_Telescope", cf(0, 0.2, -44, 25), ghost) -- points at the first star: walk up it and jump
 	W.solid(cf(0, 0.2, -44, 25, 20), 1, { { -3, -8, -41.6, 3, 0, 0 } })
@@ -65,6 +69,11 @@ return function(W, _fetch)
 	crate(CAB * CFrame.new(13.6, 0, 0.2) * CFrame.Angles(0, 0.2, 0))
 	crate(CAB * CFrame.new(13.6, 4.4, 0.2) * CFrame.Angles(0, -0.1, 0))
 	put("M_NetRack", cf(29, 0, 17, -75))
+	do -- this week's supplies, dumped in the middle of the jetty
+		local at = cf(0, 0, -15.5, 4)
+		local m = W.FK.smash("SupplyCrates", at, W.geo, { Sound = "wood" })
+		for i, c in { { -4.6, 0 }, { 0, 0 }, { 4.6, 0 }, { -2.3, 4.4 }, { 2.4, 4.4 }, { 0, 8.8 } } do put("M_Crate", at * CFrame.new(c[1], c[2], 0) * CFrame.Angles(0, (i % 3 - 1) * 0.12, 0), { solo = true, parent = m }) end
+	end
 	for i, b in { { -12, -13 }, { -15.5, -11 }, { -13, -8.6 }, { 19, 24 } } do put("M_Barrel", cf(b[1], 0, b[2], i * 40)) end
 	put("S_Tree_A", cf(-17, 0, 36, 70), { scale = 0.8 })
 	put("S_Tree_B", cf(31, 0, 5, 10), { scale = 0.55 })
@@ -89,6 +98,8 @@ return function(W, _fetch)
 	star(V(-103, 20, -182), V(-108, 0, -146), "SP_Sweet", 1, 0.8)
 	star(V(-36, 27, -222), V(-72, 0, -222), "SP_Ring", 1, 0.5)
 	star(V(-10, 24, -210), V(-36, 0, -222), "SP_Ring", 2, 0.35)
+	star(V(-128, 50, -178), V(-108, 0, -150), "SP_Drop", 1, 0.5) -- from the sweet planet, over the Drop: let go and fall in
+	star(V(-112, 34, -226), V(-140, 0, -220), "SP_Back", 1, 0.5) -- and from the Drop back to the ring
 
 	---------------------------------------------------------------- three planets you can run right round
 	local function stand(c: Vector3, r: number, dir: Vector3, yaw: number): CFrame -- feet on a planet, head away from its centre
@@ -102,6 +113,7 @@ return function(W, _fetch)
 		W.banana(p.X, p.Y, p.Z, hint)
 	end
 	local GA, SW, RI = V(-50, 4, -98), V(-108, 24, -146), V(-72, 8, -222)
+	local DROP = V(-150, 16, -214) -- the ball of water
 	for _, p in { { "M_PlanetGarden", GA, 15, 16, 20 }, { "M_PlanetCandy", SW, 13, 16, 0 }, { "M_PlanetRing", RI, 12, 14, 130 } } do
 		W.FK.planet(L(p[2].X, p[2].Y, p[2].Z), p[3], p[4], W.geo)
 		put(p[1], cf(p[2].X, p[2].Y, p[2].Z, p[5], if p[1] == "M_PlanetRing" then 0 else 8), ghost)
@@ -113,6 +125,46 @@ return function(W, _fetch)
 	for i, d in { V(0.9, 0.3, 0.5), V(0.6, 0.2, 0.9), V(-0.9, 0.4, 0.3), V(0.5, -0.8, 0.5), V(-0.2, -0.5, -1), V(0.9, -0.3, -0.5), V(-0.7, -0.7, -0.4) } do
 		put("M_CandyCane", stand(SW, 12.9, d, i * 70), { solo = true, scale = 0.8 + (i % 2) * 0.35 })
 	end
+	do -- five star chips fell on the garden planet. Run round and pick them all up
+		local keys = {}
+		local where = { V(0.9, 0.55, -0.1), V(-0.4, 0.95, -0.35), V(-0.95, 0.1, -0.45), V(-0.35, -0.75, 0.65), V(0.75, -0.45, 0.6) }
+		for _, d in where do
+			local p = GA + d.Unit * 18.2
+			table.insert(keys, { cf = CFrame.new(L(p.X, p.Y, p.Z)), size = V(6.5, 6.5, 6.5) })
+		end
+		local _, parts = W.FK.puzzle("StarChips", cf(GA.X, GA.Y, GA.Z), { Kind = "All", Take = true, Banana = "B3", Done = "ALL FIVE CHIPS!" }, keys, W.geo)
+		for i, k in parts do
+			local c = put("S_Star", stand(GA, 18.2, where[i], i * 50), { ghost = true, solo = true, parent = k, scale = 0.42, tag = "Spin", attrs = { Axis = "Y", SpeedDeg = 90 } })
+			c.Name = "Chip"
+		end
+	end
+
+	---------------------------------------------------------------- the Drop: swim in one side, leap out of the other
+	do
+		local R = 27
+		local c = L(DROP.X, DROP.Y, DROP.Z)
+		W.FK.diveBall(c, R, W.geo, { c + V(13, -4, 6), c + V(-12, 6, -8), c + V(2, 12, 13) })
+		for i, r in { { 0, -3, 0, "A", 2.1 }, { 5, -8, 4, "B", 1.7 }, { -6, -7, -3, "C", 2 }, { -3, 3, 5, "C", 1.3 } } do
+			put("S5_Rock" .. r[4], CFrame.new(c + V(r[1], r[2], r[3])) * CFrame.Angles(i, i * 2, i), { solo = true, scale = r[5] * 0.8, color = hex("B9A9DA") })
+		end
+		local function grow(asset: string, at: Vector3, up: Vector3, s: number, extra: { [string]: any }?)
+			local o = extra or {}
+			o.solo, o.ghost, o.scale = true, true, s
+			local u = up.Unit
+			local right = u:Cross(if math.abs(u.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis).Unit
+			put(asset, CFrame.fromMatrix(c + at, right, u), o)
+		end
+		for _, g in { { "C5_Branch", V(2, 2, 0), V(0.3, 1, 0), 1 }, { "C5_Fan", V(8, -5, 4), V(1, 0.4, 0.3), 0.95 }, { "C5_Tube", V(-8, -4, -4), V(-1, 0.3, -0.2), 0.9 }, { "C5_Anemone", V(1, -13, 2), V(0, -1, 0.1), 1.1 },
+			{ "C5_Branch", V(-5, -12, -4), V(-0.5, -1, -0.4), 0.8 }, { "C5_Brain", V(6, -11, 6), V(0.6, -0.8, 0.6), 0.7 }, { "C5_Fan", V(-3, 4, 8), V(0, 0.4, 1), 0.8 }, { "C5_Kelp", V(-2, 2, -3), V(-0.3, 1, -0.3), 0.75 } } do
+			grow(g[1], g[2], g[3], g[4])
+		end
+		W.FK.fish("Tang", 8, CFrame.new(c + V(0, 6, 0)), V(38, 18, 38), W.deco, 1, 9)
+		W.FK.fish("Angel", 5, CFrame.new(c - V(0, 8, 0)), V(36, 16, 36), W.deco, 1, 6)
+		W.FK.fish("Jelly", 4, CFrame.new(c + V(0, 12, 0)), V(26, 10, 26), W.deco, 0.8, 1.5)
+		W.FK.fish("Puffer", 2, CFrame.new(c - V(0, 2, 0)), V(32, 14, 32), W.deco, 1.2, 4)
+		W.light(part("DropLight", CFrame.new(c + V(0, 10, 0)), V(1, 1, 1), "BFF6FF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "8FE4FF", 40, 1.6)
+	end
+
 	-- the ring is a runway: land on its west side, run round the back (one gap, two drifting pieces) or hop in to the planet
 	local ringCF = cf(RI.X, RI.Y, RI.Z, 0, 0, 8)
 	for k = 0, 23 do
@@ -130,7 +182,21 @@ return function(W, _fetch)
 	---------------------------------------------------------------- the moon
 	local MC = V(40, 62, -215) -- centre of the crescent's inner circle (radius 80)
 	local moon = cf(MC.X, MC.Y, MC.Z)
-	for _, n in { "M_Moon", "M_LoopPipes", "M_MoonPipes", "M_MoonFace" } do put(n, moon, ghost) end
+	-- You can stand on all of it. Only the running track's own sheet stays out of it (the loop has real ground of its own there).
+	for _, n in { "M_LoopPipes", "M_MoonPipes" } do put(n, moon, solo) end
+	put("M_MoonFace", moon, ghost)
+	for _, p in put("M_Moon", moon, solo):GetDescendants() do
+		if p:IsA("MeshPart") then
+			if math.abs(moon:PointToObjectSpace(p.Position).Z) < 4 then p.CanCollide, p.CanQuery = false, false end
+			-- moon dust: cream that stays cream in full sun (as plain white plastic it burned out into one glowing shape)
+			p.Material, p.MaterialVariant, p.Color = Enum.Material.Sand, "L2_Sand", hex("D2CBDD")
+		end
+	end
+	for deg = 4, 176, 6 do -- the two halves of the shell meet along the outer edge: close the seam, or you drop through it
+		local a = math.rad(deg)
+		local rim = moon * CFrame.new(48 + 119 * math.sin(a), -119 * math.cos(a), 0) * CFrame.Angles(0, 0, a)
+		part("MoonSeam", rim, V(13, 4, 10), "D2CBDD", nil, { Transparency = 1, CastShadow = false })
+	end
 	local frame = CFrame.lookAt(L(MC.X, MC.Y, MC.Z), L(MC.X + 1, MC.Y, MC.Z))
 	local function onTrack(deg: number, h: number, z: number): CFrame -- deg up the track, h off it, z across; -Z = the way you run
 		return frame * CFrame.Angles(math.rad(deg), 0, 0) * CFrame.new(z, h - 80, 0)
@@ -223,7 +289,7 @@ return function(W, _fetch)
 	put("M_Barrel", cf(20.5, GY, -206), solo)
 
 	---------------------------------------------------------------- the jib and its stars, out to the great star
-	put("M_Jib", cf(0, 160, -215), ghost)
+	put("M_Jib", cf(0, 160, -215), solo)
 	local function hangStar(x: number, z: number, top: number, y: number)
 		link(V(x, top, z), V(x, y + 6.2, z))
 		put("M_HangStar", cf(x, y, z), { ghost = true, solo = true, tag = "GlowBreathe" })
@@ -269,9 +335,9 @@ return function(W, _fetch)
 	W.Kit.checkpoint(1, L(-105, 4, -222), W.M.Checkpoints)
 	W.Kit.checkpoint(2, L(209.5, B.Y + 0.1, -174), W.M.Checkpoints)
 	W.Kit.checkpoint(3, L(-6, GY + 0.1, -215), W.M.Checkpoints)
-	W.banana(0, 3.8, -16, "Follow the stones to the jetty")
+	W.banana(0, 3.8, -27, "Slide through the crates on the jetty")
 	W.banana(-15, 17.6, -76.2, "Walk up the telescope and leap at the star")
-	banana(GA, 15, V(0.15, -1, -0.25), "Run right round the garden planet")
+	banana(GA, 15, V(0.15, -1, -0.25), "Pick up the five star chips round the garden planet")
 	banana(SW, 13, V(-0.65, -0.5, 0.6), "Look on the far side of the sweet planet")
 	banana(RI, 12, V(0.35, -0.8, -0.5), "Hop off the ring onto the planet")
 	W.banana(4, Y + 16.6, -225.6, "Pull to the moon and climb the furnace")
@@ -287,10 +353,11 @@ return function(W, _fetch)
 	W.banana(-104, 113, -213, "Let go high and catch the next star")
 	W.banana(-134, 108.4, -235, "Swing left into the lamplighter's basket")
 	W.banana(C.X, C.Y + 3.8, C.Z, "One last swing: light the great star")
+	W.banana(DROP.X - 12, DROP.Y - 12, DROP.Z + 6, "Dive into the ball of water behind the sweet planet")
 	local g = (CAB * CFrame.new(-5.4, 5.6, -3.6)).Position - W.O
 	W.golden("SP_", g.X, g.Y, g.Z) -- in the plumber's cabin, through the roof hatch (clue: the weathervane)
 	W.golden("SP_", N.X - 8.5, N.Y + 3.4, N.Z - 5) -- the dark side of the moon (clue: the drips behind the furnace)
 	W.golden("SP_", -75, 97.5, -213) -- low between the first two stars: let go early, catch the second
 	W.finish(C.X, C.Y + 6, C.Z, V(16, 12, 16))
-	return W.done({ bananas = 15, goldens = 3 })
+	return W.done({ bananas = 16, goldens = 3 })
 end

@@ -151,6 +151,26 @@ function modes.look()
 		if old then old:Destroy() end
 		top.Parent = RS.Assets
 	end
+	-- the fish clients swim about: ReplicatedStorage.Assets.Fish.<Kind> and <Kind>Tail
+	local old = RS.Assets:FindFirstChild("Fish")
+	if old then old:Destroy() end
+	local school = Instance.new("Folder")
+	school.Name = "Fish"
+	for _, m in SS.W3Assets:GetChildren() do
+		local kind = string.match(m.Name, "^F5_(%a+)$")
+		if kind then
+			local f = m:Clone()
+			f.Name = kind
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CanCollide, p.CanQuery, p.CollisionFidelity = false, false, Enum.CollisionFidelity.Box
+					if kind == "Jelly" then p.Transparency = 0.22 end
+				end
+			end
+			f.Parent = school
+		end
+	end
+	school.Parent = RS.Assets
 	return "look done"
 end
 
