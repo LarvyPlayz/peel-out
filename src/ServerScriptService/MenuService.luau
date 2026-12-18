@@ -141,7 +141,11 @@ function MenuService.Init(remotes: Folder)
 		r.Parent = remotes
 		return r
 	end
-	stateRemote = make("MenuState")
+	local state = make("MenuState")
+	stateRemote = state
+	state.OnServerEvent:Connect(function(player)
+		if allow(player, "MenuState", 1) then MenuService.Refresh(player) end
+	end)
 	local go = make("GoToCourse")
 	local save = make("SaveSettings")
 
@@ -150,13 +154,14 @@ function MenuService.Init(remotes: Folder)
 			return
 		end
 		-- InRound: a chased Tag player cannot escape the round through the menu (same as the portals)
-		local start = SpeedrunService.StartPart(mapId)
+		local start = SpeedrunService.Destination(player, mapId)
 		if not (start and player.Character) or player:GetAttribute("InRound") == true then
 			return
 		end
 		SpeedrunService.Cancel(player, "reset")
 		player:SetAttribute("InCourse", if isCourse(mapId) then mapId else nil)
 		SpeedrunService.Teleport(player, start.Position)
+		go:FireClient(player, mapId)
 	end)
 
 	save.OnServerEvent:Connect(function(player, raw)

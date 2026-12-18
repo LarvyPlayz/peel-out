@@ -3,21 +3,21 @@
 -- bursts, per-course lighting, ambient sky dust, and the living world: Spin / Sway / GlowBreathe / WaterFlow tags, winged
 -- creatures in FireflyZone / FlutterZone markers, idle-bobbing toadstool caps.
 -- HUD writes WorldFX-readable pull offsets into Juice.BananaPull[hitbox] and fires bursts via Juice.burst(kind, pos).
--- Lighting presets come from docs/art-bible.md §2.
+-- Lighting presets come from docs/art-bible.md sec. 2.
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
-local PAD = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript).Pad
+local Juice = require(script.Parent:WaitForChild("Juice"))
+local PAD = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")).Pad
 
 local player = Players.LocalPlayer
 
--- ── Lighting zones ───────────────────────────────────────────────
+-- -- Lighting zones -----------------------------------------------
 type Preset = { [string]: { [string]: any } }
-local SKY: Preset = { -- Hub: "Sunny Skylands", bright candy noon (spec §3.2); Brightness 1.9: Fable P1b, sunlit paving still clipped at 2.2
+local SKY: Preset = { -- Hub: "Sunny Skylands", bright candy noon (spec sec. 3.2); Brightness 1.9: Fable P1b, sunlit paving still clipped at 2.2
 	Lighting = { ClockTime = 14.2, Brightness = 1.9, Ambient = Color3.fromRGB(120, 140, 180), OutdoorAmbient = Color3.fromRGB(150, 175, 215),
 		ColorShift_Top = Color3.fromRGB(255, 240, 214), ColorShift_Bottom = Color3.fromRGB(130, 200, 255), EnvironmentDiffuseScale = 1,
 		EnvironmentSpecularScale = 1, ShadowSoftness = 0.2, ExposureCompensation = 0, GeographicLatitude = 41.733 },
@@ -67,8 +67,8 @@ local MORNING: Preset = { -- Windmill Terraces: crisp mid-morning over brick, sa
 	SunRaysEffect = { Intensity = 0.12, Spread = 0.55 },
 	Clouds = { Cover = 0.45, Density = 0.28, Color = Color3.fromRGB(255, 252, 245) },
 }
-local GOLDEN: Preset = { -- Hub (art-revamp locked §3): 15:40 golden afternoon, lavender shadows, horizon-blue haze
-	-- latitude −20 at 15:00 puts the sun at −Z (direction −0.51, 0.51, −0.69, elevation ~31°; phase1-gate fix 1); ColorShift_Bottom / DiffuseScale = SKY's so nothing leaks in from a course
+local GOLDEN: Preset = { -- Hub (art-revamp locked sec. 3): 15:40 golden afternoon, lavender shadows, horizon-blue haze
+	-- latitude -20 at 15:00 puts the sun at -Z (direction -0.51, 0.51, -0.69, elevation ~31 deg; phase1-gate fix 1); ColorShift_Bottom / DiffuseScale = SKY's so nothing leaks in from a course
 	Lighting = { ClockTime = 15.0, Brightness = 2.2, ExposureCompensation = -0.3, GeographicLatitude = -20, Ambient = Color3.fromRGB(106, 112, 152),
 		OutdoorAmbient = Color3.fromRGB(124, 134, 184), ColorShift_Top = Color3.fromRGB(255, 222, 170), ColorShift_Bottom = Color3.fromRGB(130, 200, 255),
 		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.7, ShadowSoftness = 0.25 },
@@ -78,15 +78,15 @@ local GOLDEN: Preset = { -- Hub (art-revamp locked §3): 15:40 golden afternoon,
 	SunRaysEffect = { Intensity = 0.1, Spread = 0.6 },
 	Clouds = { Cover = 0.42, Density = 0.25, Color = Color3.fromRGB(254, 242, 236) },
 }
-local LANTERN: Preset = { -- Lobby2 "Peelhaven" (docs/art-revamp2/style.md §7): low peach sun, lavender shadows
+local LANTERN: Preset = { -- Lobby2 "Peelhaven" (docs/art-revamp2/style.md sec. 7): low peach sun, lavender shadows
 	-- Decision D21: sun low in the south-west, behind-left of the spawn view, so the fronts the player faces are sunlit.
-	-- Grid search 2026-12-10: GetSunDirection() = (−0.602, 0.341, 0.722), 0.0° from the target, ~20° up.
+	-- Grid search 2026-12-10: GetSunDirection() = (-0.602, 0.341, 0.722), 0.0 deg from the target, ~20 deg up.
 	-- Values tuned by measurement against K1/K3/K4 key art (docs/art-revamp2/lighting.md). ColorShift_Bottom has no measurable effect here.
 	Lighting = { ClockTime = 16.03, Brightness = 1.35, ExposureCompensation = 0, GeographicLatitude = 69.75, Ambient = Color3.fromRGB(62, 62, 110),
 		OutdoorAmbient = Color3.fromRGB(136, 120, 172), ColorShift_Top = Color3.fromRGB(255, 170, 100), ColorShift_Bottom = Color3.fromRGB(120, 110, 200),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.16, Offset = 0.1, Color = Color3.fromRGB(255, 205, 175), Decay = Color3.fromRGB(190, 175, 220), Glare = 0.3, Haze = 0 },
-	BloomEffect = { Intensity = 0.5, Size = 40, Threshold = 1.3 }, -- Size 40: soft halo on the Peel crown glow core
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.15, Offset = 0.1, Color = Color3.fromRGB(255, 205, 175), Decay = Color3.fromRGB(190, 175, 220), Glare = 0.3, Haze = 0 },
+	BloomEffect = { Intensity = 0.36, Size = 40, Threshold = 1.3 }, -- Size 40: soft halo on the Peel crown glow core
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.06, Saturation = 0, TintColor = Color3.fromRGB(255, 248, 242) },
 	SunRaysEffect = { Intensity = 0.12, Spread = 0.6 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(246, 195, 176) }, -- the gradient sky carries it; mesh clouds come later
@@ -104,9 +104,9 @@ end
 local JUNGLE: Preset = { -- Set 2 Vinewild: humid green afternoon, shafts through leaves
 	Lighting = { ClockTime = 14.2, Brightness = 1.6, ExposureCompensation = 0, GeographicLatitude = 20, Ambient = Color3.fromRGB(48, 78, 80),
 		OutdoorAmbient = Color3.fromRGB(120, 150, 128), ColorShift_Top = Color3.fromRGB(255, 232, 170), ColorShift_Bottom = Color3.fromRGB(63, 110, 122),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(190, 226, 190), Decay = Color3.fromRGB(96, 150, 140), Glare = 0.2, Haze = 1.2 },
-	BloomEffect = { Intensity = 0.45, Size = 32, Threshold = 1.2 },
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.27, Offset = 0.2, Color = Color3.fromRGB(190, 226, 190), Decay = Color3.fromRGB(96, 150, 140), Glare = 0.2, Haze = 1.2 },
+	BloomEffect = { Intensity = 0.32, Size = 32, Threshold = 1.2 },
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.05, Saturation = 0.08, TintColor = Color3.fromRGB(246, 255, 244) },
 	SunRaysEffect = { Intensity = 0.22, Spread = 0.8 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 252, 238) },
@@ -115,31 +115,31 @@ local JUNGLE: Preset = { -- Set 2 Vinewild: humid green afternoon, shafts throug
 local DESERT: Preset = { -- Set 3 Dunewake: bleached late morning, rose-sand haze
 	Lighting = { ClockTime = 10.6, Brightness = 2.0, ExposureCompensation = 0, GeographicLatitude = 30, Ambient = Color3.fromRGB(120, 96, 120),
 		OutdoorAmbient = Color3.fromRGB(176, 150, 168), ColorShift_Top = Color3.fromRGB(255, 226, 190), ColorShift_Bottom = Color3.fromRGB(138, 111, 176),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.24, Offset = 0.35, Color = Color3.fromRGB(255, 222, 196), Decay = Color3.fromRGB(214, 170, 190), Glare = 0.5, Haze = 1.6 },
-	BloomEffect = { Intensity = 0.4, Size = 36, Threshold = 1.4 },
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.22, Offset = 0.35, Color = Color3.fromRGB(255, 222, 196), Decay = Color3.fromRGB(214, 170, 190), Glare = 0.5, Haze = 1.6 },
+	BloomEffect = { Intensity = 0.29, Size = 36, Threshold = 1.4 },
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.08, Saturation = -0.04, TintColor = Color3.fromRGB(255, 246, 236) },
 	SunRaysEffect = { Intensity = 0.08, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 246, 238) },
 	Sky = biomeSky("116263698315755", "127500330312302", "72481425531013", 0),
 }
 local STORM: Preset = { -- Set 4 Stormkeep: storm dusk, ember horizon; pods and windows carry the frame
-	Lighting = { ClockTime = 18.4, Brightness = 1.0, ExposureCompensation = 0, GeographicLatitude = 58, Ambient = Color3.fromRGB(58, 54, 96),
+	Lighting = { ClockTime = 18.4, Brightness = 1.0, ExposureCompensation = 0.22, GeographicLatitude = 58, Ambient = Color3.fromRGB(114, 104, 152),
 		OutdoorAmbient = Color3.fromRGB(104, 100, 150), ColorShift_Top = Color3.fromRGB(255, 190, 140), ColorShift_Bottom = Color3.fromRGB(58, 58, 120),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.34, Offset = 0.05, Color = Color3.fromRGB(150, 140, 190), Decay = Color3.fromRGB(70, 66, 120), Glare = 0.1, Haze = 2.0 },
-	BloomEffect = { Intensity = 0.6, Size = 40, Threshold = 1.1 },
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.31, Offset = 0.05, Color = Color3.fromRGB(150, 140, 190), Decay = Color3.fromRGB(70, 66, 120), Glare = 0.1, Haze = 2.0 },
+	BloomEffect = { Intensity = 0.43, Size = 40, Threshold = 1.1 },
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.12, Saturation = -0.06, TintColor = Color3.fromRGB(236, 232, 255) },
 	SunRaysEffect = { Intensity = 0.05, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(150, 140, 190) },
 	Sky = biomeSky("116588810191864", "91200397892752", "81726366508900", 0),
 }
 local AURORA: Preset = { -- Set 5 Frostpeel: aurora night, moonlit but readable; the only preset with stars
-	Lighting = { ClockTime = 0.6, Brightness = 1.4, ExposureCompensation = 0, GeographicLatitude = 75, Ambient = Color3.fromRGB(70, 80, 140),
+	Lighting = { ClockTime = 0.6, Brightness = 1.4, ExposureCompensation = 0.22, GeographicLatitude = 75, Ambient = Color3.fromRGB(101, 119, 168),
 		OutdoorAmbient = Color3.fromRGB(130, 140, 200), ColorShift_Top = Color3.fromRGB(190, 230, 255), ColorShift_Bottom = Color3.fromRGB(90, 98, 184),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.22, Offset = 0.3, Color = Color3.fromRGB(170, 190, 240), Decay = Color3.fromRGB(90, 100, 180), Glare = 0, Haze = 0.8 },
-	BloomEffect = { Intensity = 0.7, Size = 44, Threshold = 1.0 },
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.2, Offset = 0.3, Color = Color3.fromRGB(170, 190, 240), Decay = Color3.fromRGB(90, 100, 180), Glare = 0, Haze = 0.8 },
+	BloomEffect = { Intensity = 0.5, Size = 44, Threshold = 1.0 },
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.06, Saturation = 0.05, TintColor = Color3.fromRGB(236, 244, 255) },
 	SunRaysEffect = { Intensity = 0, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(170, 190, 240) },
@@ -148,9 +148,9 @@ local AURORA: Preset = { -- Set 5 Frostpeel: aurora night, moonlit but readable;
 local WEAVE: Preset = { -- Set 6 Flickerweave: the loom dark, flat weak key, threads and gameplay colours glow
 	Lighting = { ClockTime = 0, Brightness = 0.6, ExposureCompensation = 0, GeographicLatitude = 41.733, Ambient = Color3.fromRGB(120, 112, 190),
 		OutdoorAmbient = Color3.fromRGB(150, 140, 220), ColorShift_Top = Color3.fromRGB(220, 210, 255), ColorShift_Bottom = Color3.fromRGB(14, 12, 42),
-		EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0, ShadowSoftness = 0.2 },
-	Atmosphere = { Density = 0.42, Offset = 0, Color = Color3.fromRGB(40, 36, 100), Decay = Color3.fromRGB(20, 18, 60), Glare = 0, Haze = 0 },
-	BloomEffect = { Intensity = 0.9, Size = 48, Threshold = 0.9 },
+		EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.25, ShadowSoftness = 0.28 },
+	Atmosphere = { Density = 0.38, Offset = 0, Color = Color3.fromRGB(40, 36, 100), Decay = Color3.fromRGB(20, 18, 60), Glare = 0, Haze = 0 },
+	BloomEffect = { Intensity = 0.65, Size = 48, Threshold = 0.9 },
 	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.1, TintColor = Color3.fromRGB(240, 236, 255) },
 	SunRaysEffect = { Intensity = 0, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(40, 36, 100) },
@@ -164,8 +164,9 @@ local PRESETS: { [string]: Preset } = { SKY = SKY, NEON_DUSK = NEON_DUSK, SUNRIS
 local function ensure(className: string, parent: Instance): Instance
 	local x = parent:FindFirstChildOfClass(className)
 	if not x then
-		x = Instance.new(className)
-		x.Parent = parent
+		local created = Instance.new(className)
+		created.Parent = parent
+		return created
 	end
 	return x :: Instance
 end
@@ -229,7 +230,7 @@ local nearLobby2 = false
 
 -- Peelhaven, else a course you portalled into, else the tag arena you were teleported to, else the Hub
 local function updateZone()
-	if nearLobby2 then
+	if nearLobby2 or player:GetAttribute("TitleOrbit") then
 		applyPreset(LANTERN)
 		return
 	end
@@ -238,6 +239,7 @@ local function updateZone()
 	applyPreset(presetFor(if typeof(inCourse) == "string" then inCourse elseif typeof(inArena) == "string" then inArena else "Hub"))
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(updateZone)
+player:GetAttributeChangedSignal("TitleOrbit"):Connect(updateZone)
 player:GetAttributeChangedSignal("InArena"):Connect(updateZone)
 updateZone()
 task.spawn(function() -- distance check twice a second: character root, else the camera
@@ -255,14 +257,14 @@ task.spawn(function() -- distance check twice a second: character root, else the
 	end
 end)
 
--- ── Bounce pads (client-owned character → client applies the launch) ──
+-- -- Bounce pads (client-owned character -> client applies the launch) --
 -- Movement.client syncs its own air state from Juice.BounceFired; this side launches, squashes the prop, sparkles.
-local PAD_DEBOUNCE = 0.18 -- per pad, so pad → pad chains never get eaten
+local PAD_DEBOUNCE = 0.18 -- per pad, so pad -> pad chains never get eaten
 local lastBounce: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 local baseSize: { [BasePart]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
 local squashUntil: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 type Bob = { part: BasePart, base: CFrame, phase: number }
-local bobs: { Bob } = {} -- toadstool caps idle-bob ±0.12 studs between squashes
+local bobs: { Bob } = {} -- toadstool caps idle-bob +/-0.12 studs between squashes
 
 -- one shared burst emitter, moved to each pad as it fires (world-space particles stay put)
 local sparkPart = Instance.new("Part")
@@ -273,9 +275,9 @@ sparkPart.Size = Vector3.new(1, 1, 1)
 local sparks = Instance.new("ParticleEmitter")
 sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 sparks.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 90)),
+	ColorSequenceKeypoint.new(0, Color3.fromHex("D5FFF6")),
 	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 255, 200)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 120, 220)),
+	ColorSequenceKeypoint.new(1, Color3.fromHex("2FB8A6")),
 })
 sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
 sparks.Transparency = NumberSequence.new(0, 1)
@@ -312,7 +314,6 @@ local function visualOf(pad: BasePart): BasePart?
 	return nil
 end
 
-local mathKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FeatureMath") :: ModuleScript)
 -- Touched can arrive after the solver has already cancelled the downward velocity.
 local incoming, sampledRoot = Vector3.zero, nil :: BasePart?
 RunService.PreSimulation:Connect(function()
@@ -345,11 +346,11 @@ local function hookPad(pad: Instance)
 		local v = root.AssemblyLinearVelocity
 		-- reference bounce: set the speed along the pad normal, keep the rest (Config.Pad: authored Power -> same height on v6 air)
 		local speed = ((pad:GetAttribute("Power") :: number?) or 90) * PAD.SpeedPerPower
-		if pad:GetAttribute("BounceStyle") == "Trampoline" and n.Y > 0.99 then
-			local impact = math.min(0, v.Y, if sampledRoot == root then incoming.Y else 0)
-			speed = mathKit.trampoline(speed, impact)
-		end
-		local launchVel = (v - n * v:Dot(n)) + n * speed
+		local fallSpeed = -math.min(0, v.Y, if sampledRoot == root then incoming.Y else 0)
+		speed += math.clamp((fallSpeed - 28) * 0.42, 0, speed * 0.48)
+		local meteor = player:GetAttribute("MeteorSlam") == true
+		local launchVel = Juice.meteorRebound((v - n * v:Dot(n)) + n * speed)
+		if not meteor then Juice.burst("rebound", pad.Position + n * (pad.Size.Y / 2 + 0.25)) end
 		hum:ChangeState(Enum.HumanoidStateType.Freefall) -- otherwise the Humanoid's ground controller eats the launch
 		root.AssemblyLinearVelocity = launchVel -- Movement re-applies this capped via BounceFired
 		local style = pad:GetAttribute("BounceStyle")
@@ -373,11 +374,11 @@ for _, p in CollectionService:GetTagged("BouncePad") do
 	hookPad(p)
 end
 
--- ── Banana spin + bob (visual children only; the B# hitbox never moves) ──
+-- -- Banana spin + bob (visual children only; the B# hitbox never moves) --
 -- Every visual part orbits the hitbox centre with one shared phase, so multi-part (sculpted / mesh) bananas stay in one piece.
 type Spinner = { part: BasePart, rel: CFrame, phase: number, hit: BasePart }
 local spinners: { Spinner } = {}
--- hitbox → its Outline highlight, light(s) and sparkle emitter(s); only the nearest 12 burn any of them (budgeted below)
+-- hitbox -> its Outline highlight, light(s) and sparkle emitter(s); only the nearest 12 burn any of them (budgeted below)
 type BananaFx = { hl: Highlight?, lights: { Light }, emitters: { ParticleEmitter } }
 local bananaFx: { [BasePart]: BananaFx } = {}
 local spinning: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -432,7 +433,7 @@ local function alive<T>(list: { T }, i: number, inst: Instance): boolean
 	return false
 end
 
--- ── Living world (B3): tag-driven, client-only motion on visual props. Everything is a pure function of time, so a
+-- -- Living world (B3): tag-driven, client-only motion on visual props. Everything is a pure function of time, so a
 -- prop culled by distance resumes in phase when it comes back; destroyed / streamed-out props drop out of their list.
 local LIVE_RANGE = 300 -- Spin / Sway / GlowBreathe / WaterFlow / cap bob animate only this close to the camera
 local GLOW_LIGHTS, GLOW_LIGHT_RANGE = 4, 220 -- only the 4 nearest GlowBreathe props keep a PointLight (mobile budget)
@@ -477,7 +478,7 @@ watch("Spin", function(inst)
 	end
 end)
 
--- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds, random phase, lights flicker ±8%.
+-- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds, random phase, lights flicker +/-8%.
 type Sway = { inst: PVInstance, hinge: CFrame, rel: CFrame, amp: number, w: number, phase: number, lights: { { light: Light, b: number } } }
 local sways: { Sway } = {}
 watch("Sway", function(inst)
@@ -590,7 +591,7 @@ watch("WaterFlow", function(inst)
 end)
 
 -- Flutter: FireflyZone / FlutterZone markers (Radius = 10) fill with winged creatures on looping figure-8 wander paths:
--- gold-pulsing fireflies on dusk maps, pastel butterflies on day maps. ≤ 6 per zone, ≤ 24 alive, nearest zones first.
+-- gold-pulsing fireflies on dusk maps, pastel butterflies on day maps. <= 6 per zone, <= 24 alive, nearest zones first.
 type Critter = {
 	model: Model,
 	body: BasePart,
@@ -631,7 +632,7 @@ local function addZone(inst: Instance)
 			inst = inst,
 			pos = inst:GetPivot().Position,
 			radius = num(inst, "Radius", 10),
-			firefly = typeof(clock) == "number" and clock > 17,
+			firefly = inst:HasTag("FireflyZone") or (typeof(clock) == "number" and clock > 17),
 			critters = {},
 		})
 	end
@@ -639,7 +640,7 @@ end
 watch("FireflyZone", addZone)
 watch("FlutterZone", addZone)
 
-local function bit(name: string, size: Vector3, color: Color3, parent: Instance): BasePart
+local function bit(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
@@ -862,7 +863,7 @@ RunService.RenderStepped:Connect(function()
 	stepLiving(t, camPos)
 end)
 
--- ── Banana / tag bursts (one shared emitter per kind, moved to the hit point) ──
+-- -- Banana / tag bursts (one shared emitter per kind, moved to the hit point) --
 local function burstEmitter(name: string, texture: string, colors: { Color3 }, size: number, speed: NumberRange, life: NumberRange): ParticleEmitter
 	local part = Instance.new("Part")
 	part.Name = name
@@ -901,6 +902,9 @@ local tagRing = burstEmitter("PeelTagRing", "rbxasset://textures/particles/explo
 tagRing.Acceleration = Vector3.zero
 tagRing.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 12) })
 
+local shock = tagRing:Clone()
+shock.Color = ColorSequence.new(Color3.fromHex("BEFFF6"), Color3.fromHex("2FB8A6"))
+shock.Parent = tagRing.Parent
 local function emitAt(e: ParticleEmitter, pos: Vector3, count: number)
 	local part = e.Parent
 	if part and part:IsA("BasePart") then
@@ -909,7 +913,9 @@ local function emitAt(e: ParticleEmitter, pos: Vector3, count: number)
 	end
 end
 Juice.BurstFired.Event:Connect(function(kind: string, pos: Vector3)
-	if kind == "banana" then
+	if kind == "rebound" then
+		emitAt(shock, pos, 1)
+	elseif kind == "banana" then
 		emitAt(bananaSparks, pos, 14)
 		emitAt(bananaBits, pos, 10)
 	elseif kind == "tag" then
@@ -918,7 +924,7 @@ Juice.BurstFired.Event:Connect(function(kind: string, pos: Vector3)
 	end
 end)
 
--- ── Ambient sky dust that follows the camera (subtle; art-bible §5) ──
+-- -- Ambient sky dust that follows the camera (subtle; art-bible sec. 5) --
 local dustPart = Instance.new("Part")
 dustPart.Name = "AmbientDust"
 dustPart.Anchored, dustPart.CanCollide, dustPart.CanQuery, dustPart.CanTouch = true, false, false, false

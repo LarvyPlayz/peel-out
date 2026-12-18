@@ -10,10 +10,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
-local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
-local Ghost = require(script.Parent:WaitForChild("Ghost") :: ModuleScript)
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Ghost = require(script.Parent:WaitForChild("Ghost"))
 
 local YELLOW = Color3.fromRGB(255, 225, 40)
 local PINK = Color3.fromRGB(255, 60, 170)
@@ -50,7 +50,7 @@ local function onRemote(name: string, fn: (any) -> ())
 	end)
 end
 
--- ── UI helpers ───────────────────────────────────────────────
+-- -- UI helpers -----------------------------------------------
 local gui = Instance.new("ScreenGui")
 gui.Name = "HUD"
 gui.ResetOnSpawn = false
@@ -113,13 +113,43 @@ chipPad.PaddingLeft, chipPad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 chipPad.Parent = arenaChip
 local itLabel = label("It", UDim2.fromScale(0.5, 0.13), UDim2.fromScale(0.5, 0.07), Color3.fromRGB(255, 80, 40))
 local fuseLabel = label("Fuse", UDim2.fromScale(0.5, 0.19), UDim2.fromScale(0.2, 0.045), Color3.fromRGB(255, 150, 60))
-local timerLabel = label("Timer", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.35, 0.08), WHITE)
-local splitLabel = label("Split", UDim2.fromScale(0.5, 0.255), UDim2.fromScale(0.22, 0.035), GREEN)
-local bananaLabel = label("Bananas", UDim2.fromScale(0.5, 0.295), UDim2.fromScale(0.25, 0.045), YELLOW)
-local tryLabel = label("Try", UDim2.fromScale(0.5, 0.333), UDim2.fromScale(0.1, 0.024), WHITE)
-tryLabel.TextTransparency = 0.35
-local comboLabel = label("Combo", UDim2.fromScale(0.85, 0.45), UDim2.fromScale(0.2, 0.08), PINK)
-local powerLabel = label("Power", UDim2.fromScale(0.15, 0.45), UDim2.fromScale(0.25, 0.05), CYAN)
+local header = Instance.new("Frame")
+header.Name, header.AnchorPoint = "RunHeader", Vector2.new(0.5, 0)
+local function placeHeader()
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	header.Position = UDim2.new(0.5, 0, 0, inset.Y + 5)
+end
+placeHeader()
+game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(placeHeader)
+header.Size = UDim2.fromScale(0.36, 0.075)
+header.BackgroundColor3, header.BackgroundTransparency = Color3.fromHex("392542"), 0.14
+header.BorderSizePixel, header.Visible, header.Parent = 0, false, gui
+Instance.new("UICorner", header).CornerRadius = UDim.new(0.28, 0)
+local rim = Instance.new("UIStroke")
+rim.Color, rim.Thickness, rim.Transparency, rim.Parent = Color3.fromHex("FFE8CB"), 1.5, 0.32, header
+local sheen = Instance.new("UIGradient")
+sheen.Rotation, sheen.Transparency, sheen.Parent = 90, NumberSequence.new(0.22, 0), header
+local timerLabel = label("Timer", UDim2.fromScale(0.35, 0.36), UDim2.fromScale(0.56, 0.54), WHITE)
+local splitLabel = label("Split", UDim2.fromScale(0.35, 0.775), UDim2.fromScale(0.56, 0.29), GREEN)
+local bananaLabel = label("Bananas", UDim2.fromScale(0.803, 0.37), UDim2.fromScale(0.31, 0.4), YELLOW)
+local tryLabel = label("Try", UDim2.fromScale(0.803, 0.735), UDim2.fromScale(0.26, 0.23), WHITE)
+for _, item in { timerLabel, splitLabel, bananaLabel, tryLabel } do
+	item.Parent = header
+	local stroke = item:FindFirstChildOfClass("UIStroke")
+	if stroke then stroke.Thickness = 1 end
+end
+timerLabel:GetPropertyChangedSignal("Text"):Connect(function()
+	header.Visible = timerLabel.Text ~= ""
+	roundLabel.Visible = not header.Visible
+end)
+tryLabel.TextTransparency = 0.22
+local comboLabel = label("Combo", UDim2.fromScale(0.916, 0.45), UDim2.fromScale(0.14, 0.055), PINK)
+comboLabel.Visible = false
+comboLabel.BackgroundColor3, comboLabel.BackgroundTransparency = Color3.fromHex("392542"), 0.2
+Instance.new("UICorner", comboLabel).CornerRadius = UDim.new(1, 0)
+local inset = Instance.new("UIPadding")
+inset.PaddingLeft, inset.PaddingRight, inset.Parent = UDim.new(0.08, 0), UDim.new(0.08, 0), comboLabel
+local powerLabel = label("Power", UDim2.fromScale(0.09, 0.45), UDim2.fromScale(0.16, 0.05), CYAN)
 -- centre: only between runs (finish banner, level up, round countdown)
 local countdownLabel = label("Countdown", UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.3, 0.14), YELLOW)
 local bigLabel = label("Big", UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.7, 0.12), YELLOW)
@@ -134,7 +164,7 @@ local calloutSlots = {
 }
 
 -- XP bar: a cream chip (menu design system, UIStyle) with the XP bar riding its bottom edge
-local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
+local UI = require(script.Parent:WaitForChild("UIStyle"))
 local levelLabel = label("Level", UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(0, 30), UI.PLUM)
 levelLabel.AnchorPoint = Vector2.new(0.5, 1)
 levelLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -177,19 +207,19 @@ xpBack.Parent = levelLabel
 local edges: { Frame } = {}
 for _, e in
 	{
-		{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.16), 90 },
-		{ UDim2.fromScale(0, 0.84), UDim2.fromScale(1, 0.16), 270 },
-		{ UDim2.fromScale(0, 0), UDim2.fromScale(0.1, 1), 0 },
-		{ UDim2.fromScale(0.9, 0), UDim2.fromScale(0.1, 1), 180 },
+		{ pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(1, 0.16), angle = 90 },
+		{ pos = UDim2.fromScale(0, 0.84), size = UDim2.fromScale(1, 0.16), angle = 270 },
+		{ pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(0.1, 1), angle = 0 },
+		{ pos = UDim2.fromScale(0.9, 0), size = UDim2.fromScale(0.1, 1), angle = 180 },
 	}
 do
 	local f = Instance.new("Frame")
-	f.Position, f.Size = e[1], e[2]
+	f.Position, f.Size = e.pos, e.size
 	f.BorderSizePixel = 0
 	f.BackgroundTransparency = 1
 	f.ZIndex = 0
 	local g = Instance.new("UIGradient")
-	g.Rotation = e[3]
+	g.Rotation = e.angle
 	g.Transparency = NumberSequence.new(0, 1)
 	g.Parent = f
 	f.Parent = gui
@@ -338,7 +368,7 @@ local function confetti()
 	end
 end
 
--- ── Profile / XP / wallet ────────────────────────────────────
+-- -- Profile / XP / wallet ------------------------------------
 local function xpForLevel(n: number): number
 	return 100 + (n - 1) * 50 -- keep in sync with DataService
 end
@@ -367,14 +397,14 @@ local function flyPlusOne()
 	end)
 end
 
-remotes:WaitForChild("Profile").OnClientEvent:Connect(function(p)
+remotes:WaitForChild("Profile").OnClientEvent:Connect(function(p: any)
 	local was = level
 	setWallet(p.bananas)
 	level, streak = p.level, p.streakDays or 0
 	shownInt = -1
 	TweenService:Create(xpFill, TweenInfo.new(0.6, Enum.EasingStyle.Quint), { Size = UDim2.fromScale(math.clamp(p.xp / xpForLevel(p.level), 0, 1), 1) }):Play()
 	if was > 0 and p.level > was then
-		task.delay(2.6, function() -- after the ≤2.5 s finish banner
+		task.delay(2.6, function() -- after the <=2.5 s finish banner
 			showBig("LEVEL UP!", "Level " .. p.level, Color3.fromRGB(180, 90, 255))
 			confetti()
 		end)
@@ -393,13 +423,15 @@ onRemote("Notify", function(n)
 	end
 end)
 
--- ── Combo / callouts ─────────────────────────────────────────
+-- -- Combo / callouts -----------------------------------------
 Juice.ComboChanged.Event:Connect(function(n: number)
 	if n >= 2 then
+		comboLabel.Visible = true
 		comboLabel.Text = "x" .. n .. " COMBO"
 		comboLabel.TextColor3 = Color3.fromHSV((n * 0.08) % 1, 0.8, 1)
-		pop(comboLabel, 1.4 + math.min(n, 10) * 0.05)
+		pop(comboLabel, 1.09)
 	else
+		comboLabel.Visible = false
 		comboLabel.Text = ""
 	end
 end)
@@ -411,14 +443,14 @@ Juice.ComboEnded.Event:Connect(function(peak: number)
 end)
 Juice.CalloutFired.Event:Connect(showCallout)
 
--- ── Power-ups ────────────────────────────────────────────────
+-- -- Power-ups ------------------------------------------------
 local POWER_NAMES: { [string]: string } = { Speed = "⚡ SPEED", SuperJump = "🚀 SUPER JUMP" }
 remotes:WaitForChild("Powerup").OnClientEvent:Connect(function(p)
 	showToast((POWER_NAMES[p.kind] or p.kind) .. "!", CYAN)
 	Sfx.cue("powerup")
 end)
 
--- ── Round state / tag feedback ───────────────────────────────
+-- -- Round state / tag feedback -------------------------------
 type Round = {
 	phase: string,
 	mode: string,
@@ -489,7 +521,7 @@ onRemote("TagEvent", function(e)
 	addFeed(string.format("%s %s %s", nameOf(e.tagger), VERBS[e.mode] or "tagged", nameOf(e.target)), if e.target == me then RED else WHITE)
 end)
 
--- ── Speedrun client ──────────────────────────────────────────
+-- -- Speedrun client ------------------------------------------
 type RunState = {
 	mapId: string,
 	runId: any,
@@ -506,7 +538,7 @@ local armedMap: string? = nil
 local pendingMap: string? = nil -- SpeedrunStart fired, waiting for `started`
 local pendingAt = 0
 local attempts: { [string]: number } = {}
-local bestSeg: { [string]: { [number]: number } } = {} -- session-best segment per banana index → gold splits
+local bestSeg: { [string]: { [number]: number } } = {} -- session-best segment per banana index -> gold splits
 local flying: { [BasePart]: number } = {} -- collected bananas flying into the player
 local lastRootPos: Vector3? = nil
 local pull = Juice.BananaPull
@@ -538,7 +570,7 @@ local function setBananaHidden(b: Instance, hidden: boolean)
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = m
 		elseif d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("BillboardGui") or d:IsA("Highlight") then
-			d.Enabled = not hidden
+			(d :: any).Enabled = not hidden
 		end
 	end
 end
@@ -556,7 +588,7 @@ local function elapsedMs(r: RunState): number
 	return math.floor((os.clock() - r.startClock) * 1000)
 end
 
--- distance from p to the segment a→b (swept pickup: never misses at 95 studs/s)
+-- distance from p to the segment a->b (swept pickup: never misses at 95 studs/s)
 local function segDist(a: Vector3, b: Vector3, p: Vector3): number
 	local ab = b - a
 	local len2 = ab:Dot(ab)
@@ -614,7 +646,7 @@ local function showSplit(r: RunState, n: number)
 	showLabel(splitLabel)
 	splitLabel.Text = if gold then fmtDelta(delta) .. "  NEW BEST!" else fmtDelta(delta)
 	splitLabel.TextColor3 = if gold then GOLD elseif delta <= 0 then GREEN else RED
-	pop(splitLabel, 1.35)
+	pop(splitLabel, 1.1)
 	Sfx.cue(if gold then "splitGold" elseif delta <= 0 then "splitAhead" else "splitBehind")
 	timerLabel.TextColor3 = WHITE:Lerp(if delta <= 0 then GREEN else RED, 0.45)
 	task.delay(1.2, function()
@@ -634,7 +666,7 @@ local function pickup(r: RunState, b: BasePart)
 	Juice.burst("banana", b.Position)
 	flyPlusOne()
 	bananaLabel.Text = string.format("🍌 %d/%d", n, r.total)
-	pop(bananaLabel)
+	pop(bananaLabel, 1.1)
 	showSplit(r, n)
 	local ev = remote("BananaTouched")
 	if ev then
@@ -671,7 +703,7 @@ end
 
 local MEDAL_EMOJI: { [string]: string } = { Rainbow = "🌈", Gold = "🥇", Silver = "🥈", Bronze = "🥉" }
 
--- ≤ 2.5 s, R skips it: time slam → delta vs PB → medal stamp + gap to next → bananas count up → [R] Retry
+-- <= 2.5 s, R skips it: time slam -> delta vs PB -> medal stamp + gap to next -> bananas count up -> [R] Retry
 local function showFinish(e: any)
 	clearBanner()
 	local my = bannerToken
@@ -786,7 +818,7 @@ remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)
 		splitLabel.Text = ""
 		timerLabel.TextColor3 = WHITE
 		timerLabel.Text = fmt(e.timeMs)
-		pop(timerLabel, 1.8)
+		pop(timerLabel, 1.1)
 		showFinish(e)
 		task.delay(2, function()
 			if not (run and run.mapId == mapId) then
@@ -950,7 +982,7 @@ RunService.Heartbeat:Connect(function()
 	updatePad(hrp)
 end)
 
--- Live speedometer just under screen centre: players learn which moves gain speed by watching it (flow-study #5)
+-- Live speedometer at the right rim: players learn which moves gain speed by watching it (flow-study #5)
 local dot = Instance.new("Frame")
 dot.Name = "Crosshair"
 dot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -965,7 +997,7 @@ outline.Color = Color3.fromRGB(40, 0, 60)
 outline.Parent = dot
 dot.Parent = gui
 
-local speedo = label("Speed", UDim2.fromScale(0.5, 0.555), UDim2.fromScale(0.08, 0.03), Color3.fromRGB(255, 225, 90))
+local speedo = label("Speed", UDim2.fromScale(0.916, 0.511), UDim2.fromScale(0.08, 0.03), Color3.fromRGB(255, 225, 90))
 speedo.TextTransparency = 0.15
 
 local hint = label("ControlHint", UDim2.new(0, 14, 1, -14), UDim2.fromOffset(148, 18), WHITE)
@@ -1003,6 +1035,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	if root then
 		local v = root.AssemblyLinearVelocity
 		local sp = math.floor(Vector3.new(v.X, 0, v.Z).Magnitude + 0.5)
+		speedo.Visible = sp >= 3
 		speedo.Text = tostring(sp)
 		speedo.TextColor3 = if sp > 32 then Color3.fromHSV(math.clamp(0.15 - (sp - 32) / 300, 0, 0.15), 0.7, 1) else WHITE
 	end

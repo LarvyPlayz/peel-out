@@ -13,16 +13,16 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Config = require(ReplicatedStorage.Shared.Config)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript) :: any
-local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Juice = require(script.Parent:WaitForChild("Juice")) :: any
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local Menu = (Config :: any).Menu
 assert(Menu, "Config.Menu missing: append docs/ship/config-append-A.luau to Config.luau")
 local Cam = Config.Camera :: any
 local S: { [string]: { Min: number, Max: number, Step: number, Default: number? } } = Menu.Settings
 
-local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
-local PetLook = require(ReplicatedStorage.Shared:WaitForChild("PetLook") :: ModuleScript) :: any
+local UI = require(script.Parent:WaitForChild("UIStyle"))
+local PetLook = require(ReplicatedStorage.Shared:WaitForChild("PetLook")) :: any
 
 local PLUM = UI.PLUM
 local MINT = UI.MINT
@@ -488,7 +488,7 @@ local function selectables(): { GuiObject }
 end
 
 local close: () -> ()
-local closeBtn = button(panel, "X", SECONDARY, 44, function() -- Fredoka One has no ✕ glyph (rendered 7 px wide)
+local closeBtn = button(panel, "X", SECONDARY, 44, function() -- Fredoka One has no x glyph (rendered 7 px wide)
 	close()
 end)
 closeBtn.TextSize = 22
@@ -590,6 +590,7 @@ closeAction.Pressed:Connect(close)
 
 local runLive = false
 local function toggle(name: string?)
+	if player:GetAttribute("WorldMenuOpen") then return end
 	local target = name or lastPanel
 	if current == target or (name == nil and current) then
 		close()
@@ -627,12 +628,12 @@ for _, key in { "play", "sets", "quests", "shop", "settings" } do
 end
 paintTabs()
 
--- M (keyboard) / Select (gamepad) toggles the last panel. Escape is left to Roblox. Sink false: nothing else uses them.
+-- N (keyboard) / Select (gamepad) toggles the last panel. Escape is left to Roblox. Sink false: nothing else uses them.
 -- AutoSelectGuiEnabled off: Select would otherwise also toggle Roblox's own UI-navigation mode on the same press.
 GuiService.AutoSelectGuiEnabled = false
 local toggleContext = new("InputContext", { Name = "PeelMenu" }, script)
 local toggleAction = new("InputAction", { Name = "ToggleMenu" }, toggleContext)
-for _, k in { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect } do
+for _, k in { Enum.KeyCode.N, Enum.KeyCode.ButtonSelect } do
 	new("InputBinding", { KeyCode = k }, toggleAction)
 end
 toggleAction.Pressed:Connect(function()
@@ -685,6 +686,8 @@ end
 setsCommand.Event:Connect(function(cmd)
 	if cmd == "close" then
 		close()
+	elseif cmd == "open" then
+		open("sets")
 	else
 		refresh("sets")
 	end

@@ -18,21 +18,25 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
-local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
-local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local UI = require(script.Parent:WaitForChild("UIStyle"))
 
 local player = Players.LocalPlayer
-local PP = (Config :: any).PeelPops
+local PP: any = (Config :: any).PeelPops or {}
+local kinds: { [string]: any } = table.clone(PP.Kinds or {})
+local debris = game:GetService("Debris")
+local tween = game:GetService("TweenService")
+local up = Vector3.yAxis
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PeelPop") :: RemoteEvent
 local HState = Enum.HumanoidStateType
 
 local function active(p: Player): (string?, any)
 	local kind = p:GetAttribute("PeelPop")
 	local ends = p:GetAttribute("PeelPopEndsAt")
-	if typeof(kind) == "string" and typeof(ends) == "number" and workspace:GetServerTimeNow() < ends and PP.Kinds[kind] then
-		return kind, PP.Kinds[kind]
+	if typeof(kind) == "string" and typeof(ends) == "number" and workspace:GetServerTimeNow() < ends and kinds[kind] then
+		return kind, kinds[kind]
 	end
 	return nil, nil
 end
@@ -51,6 +55,7 @@ local function updateLook(p: Player)
 	if cur and (cur.kind ~= kind or not char or not cur.hl:IsDescendantOf(char)) then
 		cur.hl:Destroy()
 		cur.aura:Destroy()
+		for _, clear in cur.ribbons do clear() end
 		if cur.scaled ~= 1 and char then
 			scaleChar(char, 1)
 		end
@@ -75,7 +80,15 @@ local function updateLook(p: Player)
 		if s ~= 1 then
 			scaleChar(char, s)
 		end
-		looks[p] = { kind = kind, hl = hl, aura = aura, scaled = s }
+		local ribbons = {}
+		if kind == "GaleStride" and root and root:IsA("BasePart") then
+			for _, side in { -1, 1 } do
+				local hand = char:FindFirstChild(if side < 0 then "LeftHand" else "RightHand")
+				local limb = if hand and hand:IsA("BasePart") then hand else root
+				table.insert(ribbons, Juice.windRibbon(limb, if limb == root then side * 0.92 else 0))
+			end
+		end
+		looks[p] = { kind = kind, hl = hl, aura = aura, scaled = s, ribbons = ribbons }
 	end
 end
 
@@ -131,7 +144,33 @@ end
 ---------------------------------------------------------------- own effects
 local usedRocket = false
 local lastToken: number? = nil
-local shape: any = require(script.Parent:WaitForChild("BloomShape") :: ModuleScript)
+local shots, fireAt = 0, 0
+local slamTrail: (() -> ())? = nil
+local landedAt: number? = nil
+local function clearSlam()
+	if slamTrail then slamTrail() end
+	slamTrail, landedAt = nil, nil
+	Juice.setMeteorSlam(false)
+end
+Juice.RefreshAirAction.Event:Connect(function()
+	usedRocket = false
+end)
+Juice.SlideChanged.Event:Connect(function(on: boolean)
+	if not on or active(player) ~= "AnchorLash" or player:GetAttribute("Ride") or slamTrail then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not hum or not root or not root:IsA("BasePart") then return end
+	if hum:GetState() ~= HState.Freefall and hum:GetState() ~= HState.Jumping then return end
+	local v = root.AssemblyLinearVelocity
+	Juice.setMeteorSlam(true)
+	slamTrail = Juice.windRibbon(root, 0)
+	root.AssemblyLinearVelocity = Vector3.new(v.X, -78, v.Z)
+	Sfx.cue("slide", 0.8)
+end)
+player.CharacterRemoving:Connect(clearSlam)
+
+local shape: any = require(script.Parent:WaitForChild("BloomShape"))
 local bloom: Model? = nil
 local function clearBloom()
 	if bloom then bloom:Destroy() end
@@ -150,7 +189,7 @@ local function toss(root: BasePart, hum: Humanoid, forward: Vector3)
 	local rise = math.max(0, v.Y)
 	local t = rise / Config.Jump.Gravity + math.sqrt((rise^2 / Config.Jump.Gravity + 5) / Config.Jump.FallGravity)
 	if v.Y < 0 then t = (v.Y + math.sqrt(v.Y^2 + 5 * Config.Jump.FallGravity)) / Config.Jump.FallGravity end
-	local target = start + dir * math.clamp(drift.Magnitude * t, 2, 14) - Vector3.yAxis * (feet + 2.5)
+	local target = start + dir * (if Juice.slideHeld then 0 else math.clamp(drift.Magnitude * t, 2, 14)) - Vector3.yAxis * (feet + 2.5)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { root.Parent :: Model }
 	params.RespectCanCollide = true
@@ -160,13 +199,26 @@ local function toss(root: BasePart, hum: Humanoid, forward: Vector3)
 	end
 	local flower = Instance.new("Model")
 	flower.Name = "BloomStep"
-	for _, data in shape do
-		local p = Instance.new("Part")
-		p.Name, p.Color, p.CFrame, p.Size = data[1], Color3.fromHex(data[2]), data[3], data[4]
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
-		p.Parent = flower
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild("L2_BloomPod")
+	if source and (source:IsA("Model") or source:IsA("BasePart")) then
+		local art = source:Clone() :: PVInstance
+		art:PivotTo(CFrame.identity)
+		art.Parent = flower
+		for _, part in flower:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			end
+		end
+	else
+		for _, data in shape do
+			local p = Instance.new("Part")
+			p.Name, p.Color, p.CFrame, p.Size = data[1], Color3.fromHex(data[2]), data[3], data[4]
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+			p.Parent = flower
+		end
 	end
 	flower.WorldPivot = CFrame.identity
 	flower:PivotTo(CFrame.new(start))
@@ -181,14 +233,27 @@ local function toss(root: BasePart, hum: Humanoid, forward: Vector3)
 			return
 		end
 		local u = math.min(1, age / math.clamp(t * 0.5, 0.04, 0.18))
+		flower:ScaleTo(0.25 + 0.75 * u)
 		flower:PivotTo(CFrame.new(start:Lerp(target, u) + Vector3.yAxis * (4*u*(1-u))) * CFrame.Angles(0, u*math.pi, 0))
 		local pos = root.Position
 		local y = target.Y + feet
 		if previous.Y >= y and pos.Y <= y and previous.Y > pos.Y then
 			local crossing = previous:Lerp(pos, (previous.Y-y)/(previous.Y-pos.Y))
-			if (crossing - target - Vector3.yAxis * feet).Magnitude <= 3.55 then
+			if (crossing - target - Vector3.yAxis * feet).Magnitude <= 4.0 and not player:GetAttribute("Ride") then
 				local speed = root.AssemblyLinearVelocity
-				Juice.triggerBounce(Vector3.new(speed.X, 39, speed.Z), "Mushroom")
+				Juice.triggerBounce(Vector3.new(speed.X, 42, speed.Z), "Bloom")
+				for i = 1, 10 do
+					local angle = i * math.pi / 5
+					local petal = Instance.new("Part")
+					petal.Anchored, petal.CanCollide, petal.CanTouch, petal.CanQuery = true, false, false, false
+					petal.Color = Color3.fromHex(if i % 2 == 0 then "6FD9AD" else "FFE4D6")
+					petal.Size = Vector3.new(0.65, 0.15, 1.2)
+					Instance.new("SpecialMesh", petal).MeshType = Enum.MeshType.Sphere
+					petal.CFrame, petal.Parent = CFrame.new(target) * CFrame.Angles(0, angle, 0), workspace
+					tween:Create(petal, TweenInfo.new(0.48), { CFrame = petal.CFrame * CFrame.new(0, i%3 + 1, -5)
+						* CFrame.Angles(1.7, 0, 0), Transparency = 1 }):Play()
+					debris:AddItem(petal, 0.5)
+				end
 				connection:Disconnect()
 				clearBloom()
 			end
@@ -205,9 +270,181 @@ local ghostOff, wallsOff = false, {} :: { [Instance]: boolean }
 UserInputService.JumpRequest:Connect(function()
 	lastJumpReq = os.clock()
 end)
+local function rayFilter(char: Instance): RaycastParams
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = { char }
+	return params
+end
+
+local function lash(root: BasePart, look: Vector3): boolean
+	local pos = root.Position
+	local params = rayFilter(root.Parent :: Model)
+	local best, target = 38.01, nil :: Vector3?
+	local function consider(point: Vector3, owner: Instance?)
+		local d = point - pos
+		if d.Magnitude < 2 or d.Magnitude >= best or d.Unit:Dot(look) < 0.48 then return end
+		local hit = workspace:Raycast(pos, d, params)
+		if hit and hit.Instance ~= owner and hit.Distance < d.Magnitude - 0.6 then return end
+		best, target = d.Magnitude, point
+	end
+	for _, tag in { "GrapplePoint", "SlingRing", "RingGate", "PuffDrone", "BrambleHopper", "CatchPeg" } do
+		for _, inst in CollectionService:GetTagged(tag) do
+			if not inst:IsDescendantOf(workspace) then continue end
+			local part = inst:FindFirstChild("Ring") or inst:FindFirstChild("Rung1") or inst
+			if part:IsA("PVInstance") then consider(part:GetPivot().Position, part) end
+		end
+	end
+	-- Probe toward the camera at several heights for the nearest reachable lip.
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude > 0.01 then
+		for _, y in { -5, 0, 5, 10, 15 } do
+			local hit = workspace:Raycast(pos + up * y, flat.Unit * 38, params)
+			if hit and math.abs(hit.Normal.Y) < 0.3 then
+				local part = hit.Instance
+				local lip = hit.Position + up * (part.Size.Y / 2 - part.CFrame:PointToObjectSpace(hit.Position).Y)
+				consider(lip + up * 2, part)
+			end
+		end
+	end
+	if not target then return false end
+	clearSlam()
+	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+	from.Parent, to.Parent = root, workspace.Terrain
+	to.WorldPosition = target
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1, beam.FaceCamera = from, to, true
+	beam.Width0, beam.Width1, beam.LightEmission = 0.22, 0.11, 1
+	beam.Color, beam.Parent = ColorSequence.new(Color3.fromHex("5BE7FF"), Color3.fromHex("D2FFFB")), from
+	tween:Create(beam, TweenInfo.new(0.24), { Width0 = 0, Width1 = 0 }):Play()
+	debris:AddItem(from, 0.26)
+	debris:AddItem(to, 0.26)
+	local v = (target - pos).Unit * 48 + up * 18
+	root.AssemblyLinearVelocity = v
+	Juice.BounceFired:Fire(v)
+	Sfx.cue("grappleZip", 1.25)
+	return true
+end
+
+local function modal(): boolean
+	if UserInputService:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then return true end
+	for _, button in player.PlayerGui:GetDescendants() do
+		if button:IsA("GuiButton") and button.Modal then
+			local item: Instance? = button
+			while item and item ~= player.PlayerGui do
+				if item:IsA("ScreenGui") and not item.Enabled then break end
+				if item:IsA("GuiObject") and not item.Visible then break end
+				item = item.Parent
+			end
+			if item == player.PlayerGui then return true end
+		end
+	end
+	return false
+end
+
+local function shatter(wall: Instance)
+	if wallsOff[wall] then return end
+	wallsOff[wall] = true
+	for _, d in wall:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide, d.LocalTransparencyModifier = false, 1
+		end
+	end
+	Sfx.cue("tagHit")
+	Juice.CalloutFired:Fire("SMASH!", Color3.fromHex("FF9469"))
+end
+
+-- Non-queryable enemy artwork uses swept segment distance, clipped by solid geometry.
+local function flareTarget(a: Vector3, b: Vector3): Instance?
+	local path = b - a
+	local nearest, result = math.huge, nil :: Instance?
+	for _, tag in { "FlareSwitch", "BrambleHopper", "PuffDrone" } do
+		for _, inst in CollectionService:GetTagged(tag) do
+			if not inst:IsA("Model") or not inst:IsDescendantOf(workspace) then continue end
+			local d = inst:GetPivot().Position - a
+			local t = math.clamp(d:Dot(path) / math.max(0.001, path:Dot(path)), 0, 1)
+			if t < nearest and (d - path * t).Magnitude <= 2.65 then nearest, result = t, inst end
+		end
+	end
+	return result
+end
+
+local orbs: { [BasePart]: any } = {}
+local function clearShots()
+	for orb in orbs do orb:Destroy() end
+	table.clear(orbs)
+end
+player.CharacterRemoving:Connect(clearShots)
+local function fire()
+	if active(player) ~= "FlareCitrus" or shots <= 0 or os.clock() < fireAt or modal() then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not root or not root:IsA("BasePart") then return end
+	local aim = workspace.CurrentCamera.CFrame.LookVector
+	shots, fireAt = shots - 1, os.clock() + 0.35
+	local orb = Instance.new("Part")
+	orb.Name, orb.Shape, orb.Size = "FlareCitrus", Enum.PartType.Ball, Vector3.one * 1.12
+	orb.Color, orb.Material = Color3.fromHex("FF6E40"), Enum.Material.Neon
+	orb.Anchored, orb.CanCollide, orb.CanTouch, orb.CanQuery = true, false, false, false
+	orb.Position, orb.Parent = root.Position + up * 0.8, workspace
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Parent = orb.Color, 8, 1.5, orb
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture, sparks.Rate = "rbxasset://textures/particles/sparkles_main.dds", 85
+	sparks.Size, sparks.Lifetime, sparks.Speed = NumberSequence.new(0.65, 0), NumberRange.new(0.2), NumberRange.new(1)
+	sparks.Color, sparks.LightEmission, sparks.Parent = ColorSequence.new(Color3.fromHex("FFDEAE"), orb.Color), 1, orb
+	orbs[orb] = { velocity = aim * 76 + up * 6, params = rayFilter(char), ends = os.clock() + 2.5 }
+	Sfx.cue("jump", 1.65)
+end
+local fireButton = Instance.new("TextButton")
+fireButton.Name, fireButton.Text, fireButton.Font = "Fire", "FIRE", Enum.Font.FredokaOne
+fireButton.TextColor3, fireButton.BackgroundColor3, fireButton.TextSize = UI.CREAM, Color3.fromHex("D95436"), 20
+fireButton.Size, fireButton.Position = UDim2.fromOffset(68, 68), UDim2.new(1, -260, 1, -211)
+fireButton.Visible, fireButton.Parent = false, gui
+UI.corner(fireButton, 34)
+fireButton.Activated:Connect(fire)
+UserInputService.InputBegan:Connect(function(key, processed)
+	if not processed and (key.KeyCode == Enum.KeyCode.F or key.KeyCode == Enum.KeyCode.ButtonR2
+		or key.UserInputType == Enum.UserInputType.MouseButton1) then fire() end
+end)
+
+local function simulateShots(dt: number)
+	for orb, state in orbs do
+		local pos = orb.Position
+		state.velocity -= up * 75 * dt
+		local delta = state.velocity * dt
+		local hit = workspace:Spherecast(pos, 0.52, delta, state.params)
+		local stop = if hit then pos + delta.Unit * hit.Distance else pos + delta
+		local target = flareTarget(pos, stop)
+		local done = os.clock() >= state.ends
+		if target then
+			Juice.FlareHits:Fire(target)
+			done = true
+		elseif hit then
+			local wall: Instance? = hit.Instance
+			while wall and not wall:HasTag("BreakWall") do wall = wall.Parent end
+			if wall then
+				shatter(wall)
+				done = true
+			elseif hit.Normal.Y > 0.55 then
+				state.velocity = Vector3.new(state.velocity.X, 19, state.velocity.Z)
+				stop += hit.Normal * 0.08
+			else
+				done = true
+			end
+		end
+		if done then
+			orb:Destroy()
+			orbs[orb] = nil
+		else
+			orb.Position = stop
+		end
+	end
+end
+
 Juice.AirAction.Event:Connect(function()
 	local kind = active(player)
-	if (kind ~= "RocketPop" and kind ~= "BloomPod") or usedRocket or player:GetAttribute("Ride") ~= nil then
+	if (kind ~= "RocketPop" and kind ~= "BloomPod" and kind ~= "AnchorLash") or usedRocket or player:GetAttribute("Ride") ~= nil then
 		return
 	end
 	local char = player.Character
@@ -219,10 +456,13 @@ Juice.AirAction.Event:Connect(function()
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local f = Vector3.new(look.X, 0, look.Z)
 	f = if f.Magnitude > 0.05 then f.Unit else root.CFrame.LookVector
+	if kind == "AnchorLash" then
+		usedRocket = lash(root, look)
+		return
+	end
 	if kind == "BloomPod" then
 		if toss(root, hum, f) then
 			usedRocket = true
-			remote:FireServer("drop")
 			Sfx.cue("blip", 1.3)
 		end
 		return
@@ -256,6 +496,8 @@ local function setGhosts(off: boolean)
 end
 Juice.ResetFired.Event:Connect(function()
 	clearBloom()
+	clearSlam()
+	clearShots()
 	if active(player) then
 		remote:FireServer("drop")
 	end
@@ -265,6 +507,7 @@ local lastKind: string? = nil
 local pendingStand: Instance? = nil
 local pendingKind: any = nil
 RunService.PreSimulation:Connect(function(dt: number)
+	simulateShots(dt)
 	for _, p in Players:GetPlayers() do
 		updateLook(p)
 	end
@@ -272,6 +515,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local token = player:GetAttribute("PeelPopToken")
 	if kind ~= lastKind or (kind and token ~= lastToken) then
 		lastToken = token
+		shots, fireAt = if kind == "FlareCitrus" then 4 else 0, 0
+		if slamTrail then clearSlam() end
 		if lastKind == "BananaMagnet" then
 			(Config :: any).Golden.PickupRadius = savedGoldenRadius
 		end
@@ -282,7 +527,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			usedRocket = false
 			Juice.CalloutFired:Fire(string.upper(def.name) .. "!", def.color)
 		end
-		if lastKind == "BigZippit" then -- crates you smashed grow back once you are small again
+		if lastKind == "BigZippit" or lastKind == "FlareCitrus" then -- crates you smashed grow back once you are small again
 			for w in wallsOff do
 				for _, d in w:GetDescendants() do
 					if d:IsA("BasePart") and string.sub(d.Name, 1, 4) == "Body" then
@@ -298,11 +543,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		lastKind = kind
 	end
 	setGhosts(kind == "PhaseFruit")
+	fireButton.Visible = kind == "FlareCitrus" and shots > 0 and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	-- timer chip
 	if kind and def then
 		local left = (player:GetAttribute("PeelPopEndsAt") :: number) - workspace:GetServerTimeNow()
 		chip.Visible = true
-		local hint = if kind == "RocketPop" then "Jump again to dash" elseif kind == "BloomPod" then "Jump again to toss" else def.name
+		local hint = if kind == "FlareCitrus" then "Flare Citrus x" .. shots elseif kind == "RocketPop" then "Jump again to dash" elseif kind == "BloomPod" then "Jump again to toss" else def.name
 		label.Text = ("%s  %.1fs"):format(hint, math.max(0, left))
 		chip.Size = UDim2.fromOffset(if hint == def.name then 170 else 240, 44)
 		bar.BackgroundColor3 = def.color
@@ -334,14 +580,18 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 	end
 	if pendingStand and kind ~= nil and kind == pendingKind then -- confirmed: the stand regrows after Respawn
-		hiddenUntil[pendingStand] = now + PP.Respawn
+		hiddenUntil[pendingStand] = now + (PP.Respawn or 8)
 		Sfx.cue("mushroom", 1.8)
 		pendingStand, pendingKind = nil, nil
 	end
-	do
-	end
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air and hum:GetState() ~= HState.Freefall
+	if slamTrail then
+		if grounded then landedAt = landedAt or now end
+		if not player:GetAttribute("MeteorSlam") or player:GetAttribute("Ride") or root.AssemblyLinearVelocity.Y > 10
+			or (landedAt and now - landedAt > 0.08) then clearSlam() end
+	end
 	if grounded and player:GetAttribute("Ride") == nil then
+		if kind == "AnchorLash" or kind == "BloomPod" then usedRocket = false end
 		lastSafe = root.Position
 	end
 	if not kind then
@@ -378,15 +628,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 				local cf, size = (w :: any):GetBoundingBox()
 				local q = cf:PointToObjectSpace(root.Position)
 				if math.abs(q.X) < size.X / 2 + 2.5 and math.abs(q.Y) < size.Y / 2 + 2.5 and math.abs(q.Z) < size.Z / 2 + 2.5 then
-					wallsOff[w] = true
-					for _, d in w:GetDescendants() do
-						if d:IsA("BasePart") then
-							d.CanCollide = false
-							d.LocalTransparencyModifier = 1
-						end
-					end
-					Sfx.cue("tagHit")
-					Juice.CalloutFired:Fire("SMASH!", def.color)
+					shatter(w)
 				end
 			end
 		end

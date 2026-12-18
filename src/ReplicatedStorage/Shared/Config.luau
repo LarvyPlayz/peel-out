@@ -3,7 +3,7 @@
 
 local Config = {
 	-- Numbers below implement docs/movement-v4-plan.md; change the spec first, then these.
-	-- v6 port (docs/movement-v6-port.md): reference build 26778557 values × 3.0535 studs/u (k = 30 / 9.8248, so the
+	-- v6 port (docs/movement-v6-port.md): reference build 26778557 values x 3.0535 studs/u (k = 30 / 9.8248, so the
 	-- sprint readout stays 30). Times: ticks / 60. Resistances are per second and unscaled.
 	Ground = {
 		Tick = 1 / 60, -- fixed integrator step; every movement tick runs at this rate whatever the frame rate
@@ -93,12 +93,12 @@ local Config = {
 		SpeedPerPower = 0.558, -- Power 109.5 = the reference default 20 u
 	},
 
-	LaunchHoop = { -- tag "LaunchHoop" or attribute LaunchHoop = true; axis = part LookVector. Fly through along it → launch
+	LaunchHoop = { -- tag "LaunchHoop" or attribute LaunchHoop = true; axis = part LookVector. Fly through along it -> launch
 		Radius = 5, -- crossing point must be this close to the ring centre
 		Boost = 8, -- added to entry speed
 		MinSpeed = 50, -- minimum launch speed along the axis
-		Bullseye = 1.5, -- crossing this close to the centre…
-		BullseyeBonus = 6, -- …adds this much speed
+		Bullseye = 1.5, -- crossing this close to the centre...
+		BullseyeBonus = 6, -- ...adds this much speed
 		Cooldown = 0.4, -- per hoop
 		AimDist = 34, -- launches converge on the centre line this far ahead (about one hoop spacing)
 	},
@@ -148,7 +148,7 @@ local Config = {
 		BaseFOV = 100, -- wide FOV sells speed in first person
 		MaxFOVBoost = 3, -- owner: sprint FOV bump should be barely noticeable
 		FOVSpeedMin = 20, -- no FOV boost below this horizontal speed
-		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30–46 band)
+		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30-46 band)
 		FOVLerp = 8, -- higher = snappier FOV follow
 		MoveKickFOV = 0, -- brief FOV punch on each combo move
 		SpeedLinesMin = 30, -- speed lines start here
@@ -179,7 +179,7 @@ local Config = {
 		StopGrace = 0.25, -- combo resets after being stopped this long
 	},
 
-	-- shortcut: guessed before playtesting; retune from real runs (Rainbow ≈ dev best, Min ≈ 60% of that).
+	-- shortcut: guessed before playtesting; retune from real runs (Rainbow ~ dev best, Min ~ 60% of that).
 	MinRunMs = { Course_0 = 12000, Course_1 = 10000, Course_2 = 16000, Course_3 = 20000, Hub = 35000 } :: { [string]: number },
 	Medals = {
 		Course_3 = { Rainbow = 34000, Gold = 42000, Silver = 55000, Bronze = 85000 }, -- Flow Lab (route estimate, untested)
@@ -538,5 +538,33 @@ if setsModule then
 		end
 	end
 end
+
+Config.WallRun = {
+	MinEntry = 16, Reach = 2.8, Recatch = 0.32, MinSpeed = 34, MaxSpeed = 58,
+	MaxDuration = 1.75, GaleDuration = 2.3, GaleMultiplier = 1.18, Tilt = 11,
+}
+FX.SlingRing = { Power = 92, Lift = 38, ChargeTime = 0.75, SweetMultiplier = 1.22 }
+FX.CatchPeg = { Window = 0.42, VaultForward = 32, VaultUp = 27, RiseSpeed = 35 }
+FX.MovingGrapple = { AmpDeg = 38, Period = 5 }
+FX.HydroWater = { MinSpeed = 24, MaxSkips = 3, SkipUp = 22, Keep = 0.96 }
+FX.Enemies = { HopperUp = 46, PoweredUp = 58, DroneUp = 42, DroneForward = 12 }
+Config.PeelPops.Kinds.GaleStride = { name = "Gale Stride", duration = 14, color = Color3.fromHex("48E5C2") }
+Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, color = Color3.fromHex("FF6E40") }
+Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
+Config.WorldMap = {
+	Images = { peelhaven = "", vinewild = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+}
+-- Provisional targets in seconds. Calibrate against recorded laps after playtesting.
+local function registerCourse(id: string, minimum: number, rainbow: number, gold: number, silver: number, bronze: number)
+	Config.CourseMaps[id] = true
+	table.insert(Config.Menu.Order, table.find(Config.Menu.Order, "Hub") or #Config.Menu.Order + 1, id)
+	Config.MinRunMs[id] = minimum * 1000
+	Config.Medals[id] = { Rainbow = rainbow * 1000, Gold = gold * 1000, Silver = silver * 1000, Bronze = bronze * 1000 }
+end
+registerCourse("ApexGauntlet", 13, 48, 65, 90, 140)
+registerCourse("VinewildCanopy", 12, 42, 58, 80, 120)
+registerCourse("Stormkeep", 25, 140, 185, 250, 360)
+registerCourse("Frostpeel", 25, 150, 200, 270, 390)
+registerCourse("Flickerweave", 25, 165, 220, 300, 420)
 
 return Config

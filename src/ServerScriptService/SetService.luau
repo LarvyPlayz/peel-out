@@ -72,6 +72,9 @@ function SetService.State(player: Player): any
 	local out = {}
 	for i, s in Sets.Sets do
 		local c = computed[i]
+		-- A connected set has one course PB. Leave its card pending until the
+		-- map has actually been built, including after a source-only sync.
+		local connected = #s.reps == 0 and s.finale and SpeedrunService.StartPart(s.finale) ~= nil
 		local reps, total = {}, 0
 		for j, r in s.reps do
 			local pb, medal = lookup(r.map)
@@ -79,6 +82,8 @@ function SetService.State(player: Player): any
 			reps[j] = { unlocked = c.reps[j], pbMs = pb, medal = medal }
 		end
 		out[i] = {
+			setMap = if connected then s.finale else nil,
+			mapPB = if connected then DataService.GetPB(player, s.finale :: string) else nil,
 			unlocked = c.unlocked,
 			beaten = c.beaten,
 			totalMs = if #s.reps > 0 and c.beaten == #s.reps then total else nil,
@@ -98,6 +103,11 @@ end
 
 -- True if the player may run this rep now (known rep, set + rep unlocked).
 function SetService.CanRun(player: Player, repId: string): boolean
+	for i, set in Sets.Sets do
+		if #set.reps == 0 and set.finale == repId then
+			return SetService.Compute(Sets.Sets, lookupFor(player))[i].unlocked
+		end
+	end
 	local at = index[repId]
 	if not at then
 		return false
@@ -117,10 +127,18 @@ local function onJoin(player: Player)
 end
 
 function SetService.Init(remotes: Folder)
+	SpeedrunService.SetAccessCheck(SetService.CanRun)
 	local state = Instance.new("RemoteEvent")
 	state.Name = "SetsState"
 	state.Parent = remotes
 	stateRemote = state
+	local lastRefresh: {[Player]: number} = {}
+	state.OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if now - (lastRefresh[player] or -math.huge) < 1 then return end
+		lastRefresh[player] = now
+		SetService.Refresh(player)
+	end)
 	local go = Instance.new("RemoteEvent")
 	go.Name = "GoToRep"
 	go.Parent = remotes
@@ -139,6 +157,7 @@ function SetService.Init(remotes: Folder)
 		SpeedrunService.Cancel(player, "reset")
 		player:SetAttribute("InCourse", repId) -- reps are courses (Config merges them into CourseMaps)
 		SpeedrunService.Teleport(player, start.Position)
+		go:FireClient(player, repId)
 	end)
 
 	SpeedrunService.Finished:Connect(function(player: Player, mapId: string, _ms: number, medal: string?)
@@ -156,7 +175,7 @@ function SetService.Init(remotes: Folder)
 		task.spawn(onJoin, p)
 	end
 	Players.PlayerRemoving:Connect(function(p)
-		lastGo[p] = nil
+		lastGo[p], lastRefresh[p] = nil, nil
 	end)
 end
 
@@ -169,7 +188,7 @@ function SetService._selfTest()
 		for r = 1, n do
 			table.insert(reps, rep(Sets.repId(id, r)))
 		end
-		return { id = id, name = "", district = "", blurb = "", color = "FFFFFF", unlockReps = 3, finale = finale,
+		return { id = id, name = "", district = "", biome = "", blurb = "", color = "FFFFFF", unlockReps = 3, finale = finale,
 			finaleMedal = finaleMedal, introduces = {}, reps = reps }
 	end
 	local sets = { set(1, 4, "F1"), set(2, 4, "F2", "Silver"), set(3, 2), set(4, 2) }

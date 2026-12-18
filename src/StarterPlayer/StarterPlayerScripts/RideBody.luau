@@ -11,9 +11,9 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config") :: ModuleScript)
-local AirRideMath = require(Shared:WaitForChild("AirRideMath") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
+local Config = require(Shared:WaitForChild("Config"))
+local AirRideMath = require(Shared:WaitForChild("AirRideMath"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
 
 local RideBody = {}
 

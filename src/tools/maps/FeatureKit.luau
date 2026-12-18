@@ -843,5 +843,219 @@ return function(Kit)
 		return m
 	end
 
+	-- The static dress never owns collision or input. Keep animated handles separate.
+	local NEON = Enum.Material.Neon
+	local function trim(m, name, cf, size, color, material)
+		return prop({ Name = name, CFrame = cf, Size = size, Color = color, Material = material or SMOOTH }, m)
+	end
+	local function timber(m, cf, size)
+		return variant(trim(m, "Timber", cf, size, hex("BE8047"), WOOD), "L2_Planks")
+	end
+	local function origin(m, cf)
+		local anchor = trim(m, "Pivot", cf, Vector3.one * 0.2, TIMBER)
+		anchor.Transparency, m.PrimaryPart = 1, anchor
+		return anchor
+	end
+	local function eyePair(m, cf, width)
+		for _, side in { -1, 1 } do
+			trim(m, "Eye", cf * CFrame.new(side * width * 0.18, 0, 0) * CFrame.Angles(0, 0, side * 0.13),
+				Vector3.new(width * 0.09, width * 0.15, 0.22), hex("482C42"))
+		end
+	end
+	local function handle(m, cf, radius)
+		local ring = trim(m, "Ring", cf, Vector3.one * 0.25, TEAL)
+		ring.Transparency = 1
+		for i = 1, 16 do
+			local a = i * math.pi / 8
+			local b = a + math.pi / 8
+			local function point(t)
+				return Vector3.new(math.cos(t), math.sin(t), 0) * radius
+			end
+			local p = rod("Grip", cf * point(a), cf * point(b), 0.36, if i % 4 == 0 then AQUA else TEAL, ring, NEON)
+			-- Attachments carry the sling arcs as Beams. A moving crane pivots its whole model.
+			p:SetAttribute("GripLocal", cf:ToObjectSpace(p.CFrame))
+		end
+		return ring
+	end
+
+	function FK.wallRunBoard(cf, size, parent)
+		if type(size) == "table" then size = Vector3.new(size[1], size[2], size[3]) end
+		local m = model("WallRunBoard", "WallRun", cf, parent)
+		local body = variant(part({ Name = "Body", CFrame = cf, Size = size, Color = hex("CA9057"), Material = WOOD }, m), "L2_Planks")
+		m.PrimaryPart = body
+		local dress = Kit.visual("L2_WallRunBoard", cf, nil, m)
+		if dress then body.Transparency = 1 else
+			for _, sign in { -1, 1 } do
+				timber(m, cf * CFrame.new(0, sign * (size.Y / 2 - 0.35), 0), Vector3.new(size.X, 0.7, size.Z + 0.22))
+				trim(m, "RunBand", cf * CFrame.new(0, sign * size.Y * 0.18, -size.Z/2), Vector3.new(size.X, 0.2, 0.16), TEAL, NEON)
+			end
+			for x = -size.X/2 + 2, size.X/2 - 1, 5 do
+				for _, sign in { -1, 1 } do
+					trim(m, "Chevron", cf * CFrame.new(x, sign * 0.5, -size.Z/2 - 0.04) * CFrame.Angles(0, 0, -sign * 0.75),
+						Vector3.new(1.64, 0.38, 0.15), AQUA, NEON)
+				end
+			end
+		end
+		return m
+	end
+
+	function FK.slingRing(cf, power, lift, parent)
+		local m = model("SlingRing", "SlingRing", cf, parent)
+		origin(m, cf)
+		m:SetAttribute("AimDir", cf.LookVector)
+		m:SetAttribute("Power", power or 92)
+		m:SetAttribute("Lift", lift or 38)
+		m:SetAttribute("ChargeTime", 0.75)
+		local dress = Kit.visual("L2_SlingRing", cf, nil, m)
+		local center = cf * CFrame.new(0, 3.5, 0)
+		local ring = handle(m, center, 1.45)
+		zone(center, Vector3.one * 9, m)
+		for _, side in { -1, 1 } do
+			local post = timber(m, cf * CFrame.new(side * 5, 2.65, 0), Vector3.new(0.9, 5.3, 1.1))
+			post.Name = if side < 0 then "BodyL" else "BodyR"
+			if dress then post.Transparency = 1 else
+				trim(m, "Socket", post.CFrame * CFrame.new(0, 1.3, 0), Vector3.new(1.1, 1.2, 1.25), BRONZE, Enum.Material.Metal)
+			end
+			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a0.Parent = Vector3.new(0, 1.3, 0), post
+			a1.Position, a1.Parent = Vector3.new(side * 1.45, 0, 0), ring
+			local beam = Instance.new("Beam")
+			beam.Name, beam.Attachment0, beam.Attachment1 = if side < 0 then "CordL" else "CordR", a0, a1
+			beam.FaceCamera, beam.Width0, beam.Width1 = true, 0.34, 0.23
+			beam.Color, beam.LightEmission, beam.Parent = ColorSequence.new(CORAL), 0.35, m
+		end
+		return m
+	end
+
+	function FK.catchPeg(cf, rungs, spacing, parent)
+		local m = model("CatchPeg", "CatchPeg", cf, parent)
+		origin(m, cf)
+		local count, gap = rungs or 4, spacing or 6.5
+		local height = (count - 1) * gap + 5.5
+		local dress = Kit.visual("L2_CatchPeg", cf, nil, m)
+		if not dress then
+			for _, side in { -1, 1 } do
+				timber(m, cf * CFrame.new(side * 3.5, height/2, 0), Vector3.new(0.75, height, 1.2))
+			end
+		end
+		for i = 1, count do
+			local rung = cf * CFrame.new(0, 4 + (i - 1) * gap, 0)
+			prop({ Name = "Rung" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(7.6, 0.45, 0.45), CFrame = rung,
+				Color = TEAL, Material = NEON }, m)
+			for _, side in { -1, 1 } do
+				trim(m, "Notch", rung * CFrame.new(side * 3.45, 0, 0), Vector3.new(0.92, 0.78, 1.3), BRONZE)
+			end
+		end
+		return m
+	end
+
+	function FK.movingGrapple(pivot, look, armLen, ropeLen, ampDeg, period, offset, parent)
+		local cf = CFrame.lookAlong(pivot, look)
+		local m = model("MovingGrapple", "MovingGrapple", cf, parent)
+		local arm, drop = armLen or 14, ropeLen or 10
+		local mast = origin(m, cf)
+		mast.Size, mast.Transparency, mast.Material = Vector3.new(1.5, 3.5, 1.5), 0, WOOD
+		m:SetAttribute("AmpDeg", ampDeg or 38)
+		m:SetAttribute("Period", period or 5)
+		m:SetAttribute("Offset", offset or 0)
+		m:SetAttribute("Mode", "sweep")
+		local boom = timber(m, cf * CFrame.new(0, 0, -arm/2), Vector3.new(1.15, 1, arm))
+		boom.Name = "Boom"
+		if Kit.visual("L2_MovingGrapple", cf, nil, m) or Kit.visual("L2_CraneArm", cf, nil, m) then
+			boom.Transparency = 1
+		else
+			rod("Brace", pivot - Vector3.yAxis * 1.6, cf * Vector3.new(0, 0, -arm * 0.6), 0.45, BRONZE, m)
+			trim(m, "Tip", cf * CFrame.new(0, 0, -arm), Vector3.new(1.45, 1.3, 1.3), CORAL)
+		end
+		trim(m, "Rope", cf * CFrame.new(0, -drop/2, -arm), Vector3.new(0.19, drop, 0.19), PALEWOOD)
+		local ring = handle(m, cf * CFrame.new(0, -drop, -arm), 1.6)
+		ring:AddTag("GrapplePoint")
+		ring:SetAttribute("SwingVel", Vector3.zero)
+		return m
+	end
+
+	function FK.hydroWater(cf, size, parent)
+		local m = model("HydroWater", "HydroWater", cf, parent)
+		local water = trim(m, "Water", cf, size, AQUA, NEON)
+		water.Transparency, m.PrimaryPart = 0.36, water
+		local t = Instance.new("Texture")
+		t.Name, t.Face, t.Texture = "SkywaterFlow", Enum.NormalId.Top, "rbxassetid://87656556250953"
+		t.Color3, t.StudsPerTileU, t.StudsPerTileV, t.Parent = hex("BFFAF0"), 12, 12, water
+		water:AddTag("WaterFlow")
+		Kit.visual("L2_HydroWater", cf, nil, m)
+		return m
+	end
+
+	local function cushion(name, pos, color, size, parent)
+		local cf = CFrame.new(pos)
+		local m = model(name, name, cf, parent)
+		local body = trim(m, "Body", cf, size, color)
+		m.PrimaryPart = body
+		Instance.new("SpecialMesh", body).MeshType = Enum.MeshType.Sphere
+		if Kit.visual("L2_" .. name, cf, nil, m) then
+			body.Transparency = 1
+		else
+			eyePair(m, cf * CFrame.new(0, -0.1, -size.Z * 0.45), size.X)
+			prop({ Name = "Cushion", Shape = Enum.PartType.Cylinder, CFrame = cf * CFrame.new(0, size.Y * 0.42, 0) * UP,
+				Size = Vector3.new(0.35, size.X * 0.76, size.X * 0.76), Color = TEAL, Material = NEON }, m)
+			for _, sign in { -1, 1 } do
+				local fin = trim(m, "Fin", cf * CFrame.new(sign * size.X * 0.47, 0.15, 0) * CFrame.Angles(0, 0, sign * 0.5),
+					Vector3.new(1.65, 0.55, 1.1), if name == "PuffDrone" then AQUA else hex("749C50"))
+				Instance.new("SpecialMesh", fin).MeshType = Enum.MeshType.Sphere
+			end
+		end
+		return m
+	end
+	function FK.brambleHopper(a, b, speed, offset, parent)
+		local m = cushion("BrambleHopper", a, CORAL, Vector3.new(3.8, 2.8, 3.5), parent)
+		m:SetAttribute("PointA", a)
+		m:SetAttribute("PointB", b)
+		m:SetAttribute("Speed", speed or 7)
+		m:SetAttribute("Offset", offset or 0)
+		return m
+	end
+	function FK.puffDrone(pos, bobAmp, span, speed, offset, parent)
+		local m = cushion("PuffDrone", pos, CREAM, Vector3.new(4.6, 2.6, 4.2), parent)
+		m:SetAttribute("BobAmp", bobAmp or 1.5)
+		m:SetAttribute("Span", span or 4)
+		m:SetAttribute("Speed", speed or 1.6)
+		m:SetAttribute("Offset", offset or 0)
+		return m
+	end
+	function FK.slamTotem(base, rise, size, period, offset, parent)
+		local cf = CFrame.new(base)
+		local m = model("SlamTotem", "SlamTotem", cf, parent)
+		origin(m, cf)
+		m:SetAttribute("Rise", rise or 12)
+		m:SetAttribute("Period", period or 5)
+		m:SetAttribute("Offset", offset or 0)
+		local body = part({ Name = "Body", CFrame = cf * CFrame.new(0, size.Y/2, 0), Size = size, Color = STONE,
+			Material = Enum.Material.Slate, Variant = "L2_Flagstone" }, m)
+		if Kit.visual("L2_SlamTotem", cf, nil, m) then body.Transparency = 1 else
+			for _, y in { 0.45, size.Y - 0.65 } do
+				timber(m, cf * CFrame.new(0, y, 0), Vector3.new(size.X + 0.18, 0.65, size.Z + 0.18))
+			end
+		end
+		eyePair(m, body.CFrame * CFrame.new(0, 0, -size.Z/2), size.X)
+		trim(m, "Crown", cf * CFrame.new(0, size.Y - 0.11, 0), Vector3.new(size.X + 0.28, 0.27, size.Z + 0.28), TEAL, NEON)
+		return m
+	end
+	function FK.flareSwitch(pos, id, parent)
+		local cf = CFrame.new(pos)
+		local m = model("FlareSwitch", "FlareSwitch", cf, parent)
+		m:SetAttribute("GateId", id)
+		local bell = trim(m, "Body", cf, Vector3.new(3, 3.5, 3), BRONZE, Enum.Material.Metal)
+		m.PrimaryPart = bell
+		Instance.new("SpecialMesh", bell).MeshType = Enum.MeshType.Sphere
+		if Kit.visual("L2_FlareSwitch", cf, nil, m) then bell.Transparency = 1 else
+			trim(m, "Lanyard", cf * CFrame.new(0, 2.6, 0), Vector3.new(0.28, 2.3, 0.28), TIMBER)
+			prop({ Name = "Lip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 3.65, 3.65),
+				CFrame = cf * CFrame.new(0, -1.15, 0) * UP, Color = BRONZE, Material = Enum.Material.Metal }, m)
+			trim(m, "Clapper", cf * CFrame.new(0, -1.74, 0), Vector3.one * 0.78, CORAL, NEON)
+		end
+		trim(m, "Sun", cf * CFrame.new(0, 0, -1.51) * CFrame.Angles(0, 0, math.pi/4), Vector3.new(1.15, 1.15, 0.2), CORAL, NEON)
+		return m
+	end
+
 	return FK
 end

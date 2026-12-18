@@ -8,7 +8,7 @@ local setNo = ... or 1
 local Http = game:GetService("HttpService")
 local base = "http://127.0.0.1:34873/"
 local function fetch(path: string): any
-	return loadstring(Http:GetAsync(base .. path .. "?t=" .. os.clock()), "=" .. path)()
+	return assert(loadstring(Http:GetAsync(base .. path .. "?t=" .. os.clock()), "=" .. path))()
 end
 local Kit = fetch("tools/maps/Kit.luau")
 local FK = fetch("tools/maps/FeatureKit.luau")(Kit)
@@ -18,6 +18,13 @@ local Reach = fetch("ReplicatedStorage/Shared/Reach.luau")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config:Clone())
 local Biomes = fetch("tools/maps/Biomes.luau") -- Fable's biome bible twin (docs/art-revamp2/biomes.md): palettes + presets per set
 local data = fetch(("tools/maps/sets/S%d.luau"):format(setNo))
+if setNo >= 4 and setNo <= 6 then
+	assert(data.set == setNo and data.map)
+	if setNo == 5 then data.name = "Aurora Rift" end
+	local summary = fetch("tools/maps/" .. data.map .. ".luau")(data, Kit, FK, CourseKit, LevelBuilder, Reach, Config, Biomes)
+	game:GetService("ChangeHistoryService"):SetWaypoint("Build " .. data.map)
+	return summary
+end
 
 local out, totalParts, fails = {}, 0, 0
 for _, rep in data.reps do

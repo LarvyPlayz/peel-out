@@ -7,9 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local Sets = require(ReplicatedStorage.Shared:WaitForChild("Sets") :: ModuleScript) :: any
-local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
-local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Sets = require(ReplicatedStorage.Shared:WaitForChild("Sets")) :: any
+local UI = require(script.Parent:WaitForChild("UIStyle"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local menu = script.Parent:WaitForChild("Menu")
 local renderSets = menu:WaitForChild("RenderSets") :: BindableFunction
 local setsCommand = menu:WaitForChild("SetsCommand") :: BindableEvent
@@ -105,6 +105,9 @@ end
 -- "Beat 15 reps of Set 1 or its finale" (finale with a minimum medal: "or Silver on its finale")
 local function unlockHint(i: number): string
 	local prev = Sets.Sets[i - 1]
+	if #prev.reps == 0 and prev.finale then
+		return "Clear " .. prev.district
+	end
 	local need = math.min(prev.unlockReps, math.max(#prev.reps, 1))
 	local finale = if prev.finale
 		then (if prev.finaleMedal then " or " .. prev.finaleMedal .. " on its finale" else " or its finale")
@@ -130,7 +133,9 @@ local function setCard(root: Instance, i: number, s: any, st: any)
 		TextColor3 = if unlocked then UI.PLUM else soft,
 	})
 	local line2: string
-	if #s.reps == 0 then
+	if st and st.setMap then
+		line2 = if unlocked then "4 floors  ·  20 rooms" .. (if st.mapPB then "  ·  PB " .. fmt(st.mapPB) else "") else unlockHint(i)
+	elseif #s.reps == 0 then
 		line2 = "Reps coming soon"
 	elseif not unlocked then
 		line2 = unlockHint(i)
@@ -138,7 +143,8 @@ local function setCard(root: Instance, i: number, s: any, st: any)
 		line2 = `{st.beaten} / {#s.reps} reps` .. (if type(st.totalMs) == "number" then "   ·   Total " .. fmt(st.totalMs) else "")
 	end
 	label(f, line2, 16, { Position = UDim2.fromOffset(x, 38), Size = UDim2.new(1, -(x + 124), 0, 20), TextColor3 = soft })
-	local finale = if s.finale
+	local finale = if st and st.setMap then "Finale: " .. (st.finaleName or s.district) .. (if st.finaleDone then "  ✅" else "")
+		elseif s.finale
 		then "Finale: " .. (if st and st.finaleName then st.finaleName else s.finale) .. (if st and st.finaleDone then "  ✅" else "")
 		else "Finale: coming soon"
 	label(f, finale, 15, { Position = UDim2.fromOffset(x, 62), Size = UDim2.new(1, -(x + 124), 0, 20), TextColor3 = soft })
@@ -150,9 +156,14 @@ local function setCard(root: Instance, i: number, s: any, st: any)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextWrapped = false,
 	})
-	local open = unlocked and #s.reps > 0
-	local b = button(f, if open then "OPEN" elseif #s.reps == 0 then "SOON" else "LOCKED", if open then "primary" else "secondary", if open
+	local available = #s.reps > 0 or (st and st.setMap ~= nil)
+	local open = unlocked and available
+	local b = button(f, if open then "OPEN" elseif not available then "SOON" else "LOCKED", if open then "primary" else "secondary", if open
 		then function()
+			if st.setMap then
+				goRep(st.setMap)
+				return
+			end
 			openSet = i
 			setsCommand:Fire("refresh")
 		end
@@ -352,4 +363,21 @@ onRemote("SetsState", function(s)
 		state = s
 		setsCommand:Fire("refresh")
 	end
+end)
+
+-- The Grand Gate is a separate marker so the original Lobby2 can be rebuilt unchanged.
+task.spawn(function()
+	local gate = workspace:WaitForChild("Maps"):WaitForChild("SetsHub", 30)
+	local trigger = gate and gate:WaitForChild("SetsGate", 10)
+	if not trigger or not trigger:IsA("BasePart") then
+		return
+	end
+	local last = -math.huge
+	trigger.Touched:Connect(function(hit)
+		if hit.Parent == player.Character and os.clock() - last > 2 and not player:GetAttribute("InRound") then
+			last = os.clock()
+			openSet = nil
+			setsCommand:Fire("open")
+		end
+	end)
 end)

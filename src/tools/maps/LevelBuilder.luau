@@ -332,12 +332,46 @@ return function(ctx: any, section: any): (number, { string })
 		FK.drum(look(e.center, e.look), e.length, geo, e.r, e.speed)
 	end
 
+	-- Kinetic kit. Base is the foot of a rack/yoke/totem. Center denotes a volume.
+	function B.wallRunBoard(e)
+		FK.wallRunBoard(look(e.center, e.look), V(e.size), geo)
+	end
+	function B.slingRing(e)
+		local cf = look(e.base or e.center or e.at, e.look)
+		if not e.base then cf -= Vector3.yAxis * 3.5 end
+		local ring = FK.slingRing(cf, e.power, e.lift, geo)
+		if e.chargeTime then ring:SetAttribute("ChargeTime", e.chargeTime) end
+	end
+	function B.catchPeg(e)
+		FK.catchPeg(look(e.base or e.at or e.center, e.look), e.rungs, e.spacing, geo)
+	end
+	function B.movingGrapple(e)
+		local crane = FK.movingGrapple(P(e.pivot), D(e.look), e.armLen, e.ropeLen, e.ampDeg, e.period, e.offset, geo)
+		if e.mode then crane:SetAttribute("Mode", e.mode) end
+	end
+	function B.hydroWater(e)
+		FK.hydroWater(look(e.center, e.look), V(e.size), geo)
+	end
+	function B.brambleHopper(e)
+		FK.brambleHopper(P(e.a), P(e.b), e.speed, e.offset, geo)
+	end
+	function B.puffDrone(e)
+		FK.puffDrone(P(e.at or e.pos), e.bobAmp, e.span, e.speed, e.offset, geo)
+	end
+	function B.slamTotem(e)
+		FK.slamTotem(P(e.base), e.rise, V(e.size), e.period, e.offset, geo)
+	end
+	function B.flareSwitch(e)
+		FK.flareSwitch(P(e.at or e.pos), e.id, geo)
+	end
+
 	-- family G: Peel Pops (power-up fruit stands) and what they open
 	-- Power-up placements: always a tagged `PowerupSpot` part (attribute Kind: Speed / SuperJump / Feather / Glide / Shield / Magnet /
 	-- Mini / Big / Phase / Rocket, plus Why) for the power-up system to wire (lead, 2026-12-11: power-ups move to a separate trial
 	-- run); and, while Config.PeelPops.Stands is not false, the existing Peel Pop fruit stand so the route stays beatable tonight.
 	local SPOT_KIND = { ZestRush = "Speed", SpringSeed = "SuperJump", FeatherPeel = "Feather", GlideLeaf = "Glide", BubbleShield = "Shield",
 		BananaMagnet = "Magnet", MiniZippit = "Mini", BigZippit = "Big", PhaseFruit = "Phase", RocketPop = "Rocket" }
+	local POP_COLOR = { GaleStride = "48E5C2", FlareCitrus = "FF6E40", BloomPod = "6FD9AD", AnchorLash = "5BE7FF" }
 	function B.peelPop(e)
 		local spot = ctx.part({ Name = "PowerupSpot", Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(P(e.at) + Vector3.new(0, 3, 0)), Transparency = 1,
 			CanCollide = false, CanQuery = false, CanTouch = false }, geo)
@@ -345,9 +379,10 @@ return function(ctx: any, section: any): (number, { string })
 		spot:SetAttribute("Kind", SPOT_KIND[e.pop] or e.pop)
 		spot:SetAttribute("Why", e.why)
 		local PP = ctx.Config.PeelPops
-		local def = PP and PP.Kinds[e.pop]
-		if def and PP.Stands ~= false then
-			FK.peelPop(P(e.at), e.pop, geo, def.color)
+		local def = PP and PP.Kinds and PP.Kinds[e.pop]
+		local tint = if def then def.color elseif POP_COLOR[e.pop] then Color3.fromHex(POP_COLOR[e.pop]) else nil
+		if tint and (not PP or PP.Stands ~= false) then
+			FK.peelPop(P(e.at), e.pop, geo, tint)
 		end
 	end
 	B.powerupSpot = B.peelPop -- same thing, by its new name
