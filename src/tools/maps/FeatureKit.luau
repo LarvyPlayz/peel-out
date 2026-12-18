@@ -1278,149 +1278,6 @@ return function(Kit)
 		return m
 	end
 
-	-- Odyssey 3D->2D Wall Mural (Pipe2D): wall backing + Entry/Exit bronze warp pipes + MuralData JSON.
-	-- Mural rendering is owned solely by FeatureLib/Pipe2D.luau (no duplicate SurfaceGui here).
-	function FK.pipe2D(spec: { [string]: any }, parent: Instance): Model
-		local cf: CFrame = spec.cf
-		local wallSize: Vector3 = spec.wallSize or Vector3.new(56, 36, 10)
-		local isPoster = spec.frameStyle == "Poster"
-		local m = model(spec.name or "Pipe2D", "Pipe2D", cf, parent)
-		local platforms = spec.platforms or {}
-		local muralJson = encodeJson(platforms)
-		m:SetAttribute("MuralData", muralJson)
-		if spec.bananaName then
-			m:SetAttribute("BananaName", spec.bananaName)
-		end
-
-		if isPoster then
-			variant(part({ Name = "PosterBacking", Size = wallSize, CFrame = cf * CFrame.new(0, 0, wallSize.Z / 2),
-				Color = hex("4B2D1F"), Material = WOOD }, m), "L2_Planks")
-			local frameColor = hex("6E3F26")
-			local brass = hex("D4A14A")
-			local fh = 2.6
-			for _, sx in { -1, 1 } do
-				variant(prop({ Name = "FrameSide", Size = Vector3.new(fh, wallSize.Y + fh * 2, 2.2),
-					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 - fh * 0.1), 0, -0.8),
-					Color = frameColor, Material = WOOD }, m), "L2_Planks")
-				prop({ Name = "FrameBrassSide", Size = Vector3.new(0.45, wallSize.Y + 0.6, 2.35),
-					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 - fh * 0.6), 0, -0.85),
-					Color = brass, Material = Enum.Material.Metal }, m)
-			end
-			for _, sy in { -1, 1 } do
-				variant(prop({ Name = "FrameRail", Size = Vector3.new(wallSize.X + fh * 1.4, fh, 2.2),
-					CFrame = cf * CFrame.new(0, sy * (wallSize.Y / 2 - fh * 0.1), -0.8),
-					Color = frameColor, Material = WOOD }, m), "L2_Planks")
-				prop({ Name = "FrameBrassRail", Size = Vector3.new(wallSize.X + 0.6, 0.45, 2.35),
-					CFrame = cf * CFrame.new(0, sy * (wallSize.Y / 2 - fh * 0.6), -0.85),
-					Color = brass, Material = Enum.Material.Metal }, m)
-			end
-		else
-			variant(part({ Name = "CliffBody", Size = wallSize, CFrame = cf * CFrame.new(0, 0, wallSize.Z / 2),
-				Color = hex("D9B582"), Material = Enum.Material.Slate }, m), "L2_StoneFace")
-			for _, sx in { -1, 1 } do
-				variant(prop({ Name = "Buttress", Size = Vector3.new(4.5, wallSize.Y + 4, wallSize.Z + 3),
-					CFrame = cf * CFrame.new(sx * (wallSize.X / 2 + 1.8), 1, wallSize.Z / 2 - 0.6),
-					Color = hex("C9A26E"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
-			end
-			variant(prop({ Name = "Cornice", Size = Vector3.new(wallSize.X + 8, 2.8, wallSize.Z + 3.6),
-				CFrame = cf * CFrame.new(0, wallSize.Y / 2 + 1.2, wallSize.Z / 2 - 0.8),
-				Color = hex("E6C999"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
-			prop({ Name = "MossCap", Size = Vector3.new(wallSize.X + 5, 1.0, wallSize.Z + 2.2),
-				CFrame = cf * CFrame.new(0, wallSize.Y / 2 + 2.8, wallSize.Z / 2 - 0.6),
-				Color = hex("6DB85C"), Material = Enum.Material.Grass }, m)
-		end
-
-		local wallPlane = prop({ Name = "WallPlane", Size = Vector3.new(wallSize.X - 6, wallSize.Y - 6, 0.4),
-			CFrame = cf * CFrame.new(0, 0, -0.25), Color = spec.wallColor or (if isPoster then hex("DCE9F2") else hex("E6C99A")), Material = SMOOTH }, m)
-		m.PrimaryPart = wallPlane
-
-		local pw, ph = wallPlane.Size.X, wallPlane.Size.Y
-		-- Brushed-bronze warp pipe cylinder oriented so Roblox cylinder X-axis aligns along cf.LookVector
-		-- (hollow teal mouth faces outward toward the player, never edge-on).
-		local function buildWarpPipe(pipeName: string, localXY: Vector2): BasePart
-			local pcf = cf * CFrame.new(localXY.X, localXY.Y, -1.6)
-			local alignNormal = CFrame.Angles(0, math.pi / 2, 0) -- cylinder axis +X -> outward wall normal (-Z local = LookVector)
-			local barrel = variant(part({ Name = pipeName, Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, 7.0, 7.0),
-				CFrame = pcf * alignNormal, Color = hex("A9743D"), Material = Enum.Material.Metal,
-				CanCollide = false, CanQuery = false, CanTouch = true }, m), "L2_Bronze")
-			variant(prop({ Name = "Flange", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 8.6, 8.6),
-				CFrame = pcf * CFrame.new(0, 0, 1.25) * alignNormal, Color = hex("8C5E2F"), Material = Enum.Material.Metal }, barrel), "L2_Bronze")
-			variant(prop({ Name = "Lip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.1, 8.2, 8.2),
-				CFrame = pcf * CFrame.new(0, 0, -1.45) * alignNormal, Color = hex("C9924E"), Material = Enum.Material.Metal }, barrel), "L2_Bronze")
-			prop({ Name = "InnerRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 6.2, 6.2),
-				CFrame = pcf * CFrame.new(0, 0, -1.9) * alignNormal, Color = AQUA, Material = NEON }, barrel)
-			prop({ Name = "InnerHole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4.7, 4.7),
-				CFrame = pcf * CFrame.new(0, 0, -1.96) * alignNormal, Color = hex("102A34"), Material = SMOOTH }, barrel)
-			return barrel
-		end
-		local entryXY = spec.entryXY or Vector2.new(-pw * 0.36, -ph * 0.28)
-		local exitXY = spec.exitXY or Vector2.new(pw * 0.36, ph * 0.28)
-		buildWarpPipe("EntryPipe", entryXY)
-		local exitPipe = buildWarpPipe("ExitPipe", exitXY)
-		if spec.exitDir then
-			exitPipe:SetAttribute("ExitDir", spec.exitDir)
-		end
-		if spec.exitPos then
-			exitPipe:SetAttribute("ExitPos", spec.exitPos)
-		end
-		return m
-	end
-
-	-- Anti-Gravity Crystal Flip: purple-aqua FlipGate (-1), chevron crystal ceiling runway, ReturnGate (+1), enclosing Zone.
-	function FK.gravityFlip(spec: { [string]: any }, parent: Instance): Model
-		local cf: CFrame = spec.cf
-		local length: number = spec.length or 90
-		local height: number = spec.height or 24
-		local width: number = spec.width or 18
-		local m = model(spec.name or "GravityFlip", "GravityFlip", cf, parent)
-		local amethyst, aquaTrim = hex("A474EC"), hex("5BE7FF")
-
-		local function buildArch(gateName: string, gcf: CFrame, targetGravity: number): BasePart
-			local gate = part({ Name = gateName, Size = Vector3.new(width - 2, 13, 2.2), CFrame = gcf * CFrame.new(0, 6.5, 0),
-				Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = true }, m)
-			gate:SetAttribute("TargetGravity", targetGravity)
-			local archColor = if targetGravity < 0 then amethyst else aquaTrim
-			for _, sx in { -1, 1 } do
-				variant(prop({ Name = "Plinth", Size = Vector3.new(3.2, 2.6, 3.6), CFrame = gcf * CFrame.new(sx * (width / 2), 1.3, 0),
-					Color = STONE, Material = Enum.Material.Slate }, gate), "L2_Flagstone")
-				prop({ Name = "Pillar", Size = Vector3.new(2.2, 9.6, 2.2), CFrame = gcf * CFrame.new(sx * (width / 2), 7.2, 0),
-					Color = archColor, Material = Enum.Material.Glass, Transparency = 0.22 }, gate)
-				prop({ Name = "PillarTrim", Size = Vector3.new(0.45, 9.8, 2.45), CFrame = gcf * CFrame.new(sx * (width / 2 - 1.0), 7.2, 0),
-					Color = if targetGravity < 0 then aquaTrim else amethyst, Material = NEON }, gate)
-			end
-			for k = -4, 4 do
-				local a = k * math.pi / 10
-				local acf = gcf * CFrame.new(math.sin(a) * (width / 2), 12 + math.cos(a) * 5.2, 0) * CFrame.Angles(0, 0, -a)
-				prop({ Name = "ArchCrystal", Size = Vector3.new(2.8, 2.0, 2.2), CFrame = acf,
-					Color = if k % 2 == 0 then archColor else aquaTrim, Material = Enum.Material.Glass, Transparency = 0.22 }, gate)
-			end
-			return gate
-		end
-
-		buildArch("FlipGate", cf, -1)
-		local returnCF = cf * CFrame.new(0, height - 13, -length)
-		buildArch("ReturnGate", returnCF, 1)
-
-		local ceilCF = cf * CFrame.new(0, height, -length / 2)
-		part({ Name = "Body", Size = Vector3.new(width, 2, length + 8), CFrame = ceilCF,
-			Color = hex("966CD8"), Material = Enum.Material.Glass, Transparency = 0.2 }, m)
-		for _, sx in { -1, 1 } do
-			variant(prop({ Name = "TrimRail", Size = Vector3.new(1.5, 2.8, length + 10), CFrame = ceilCF * CFrame.new(sx * (width / 2 + 0.5), 0, 0),
-				Color = hex("DCC296"), Material = Enum.Material.Slate }, m), "L2_Flagstone")
-			prop({ Name = "GlowRail", Size = Vector3.new(0.28, 0.35, length + 8), CFrame = ceilCF * CFrame.new(sx * (width / 2 - 0.6), -1.06, 0),
-				Color = aquaTrim, Material = NEON }, m)
-		end
-		for z = -length / 2 + 8, length / 2 - 8, 12 do
-			for _, sx in { -1, 1 } do
-				prop({ Name = "CeilChevron", Size = Vector3.new(0.55, 0.14, 3.2),
-					CFrame = ceilCF * CFrame.new(sx * 1.15, -1.08, z) * CFrame.Angles(0, sx * math.rad(38), 0),
-					Color = aquaTrim, Material = NEON }, m)
-			end
-		end
-		zone(cf * CFrame.new(0, height / 2, -length / 2), Vector3.new(width + 6, height + 10, length + 12), m)
-		return m
-	end
-
 	-- Interactive Tutorial Signpost matching v2_04 visual language and TutorialSign.luau runtime contract.
 	-- Floating prompt/modal is owned solely by TutorialSign.luau (no duplicate PopLabel BillboardGui).
 	function FK.tutorialSign(cf: CFrame, topic: string, title: string, caption: string, icon: string, parent: Instance): Model
@@ -1563,6 +1420,59 @@ return function(Kit)
 			Material = SMOOTH,
 		}, hit)
 		return hit
+	end
+
+	-- Little planet you can run all the way round. The map places the mesh; this is its gravity and its solid ball.
+	function FK.planet(center: Vector3, radius: number, reach: number, parent: Instance): Model
+		local m = model("Planet", "GravityField", CFrame.new(center), parent)
+		for k, v in { Kind = "Planet", Center = center, Radius = radius, Reach = reach } do m:SetAttribute(k, v) end
+		part({ Name = "Body", Shape = Enum.PartType.Ball, Size = Vector3.one * radius * 2, CFrame = CFrame.new(center), Transparency = 1, CastShadow = false }, m)
+		return m
+	end
+
+	-- The inside of a giant curve: run up it, over, and upside down. See FeatureLib/GravityField for the angle convention.
+	function FK.gravityLoop(frame: CFrame, radius: number, halfWidth: number, fromDeg: number, toDeg: number, reach: number, parent: Instance): Model
+		local m = model("GravityLoop", "GravityField", frame, parent)
+		for k, v in { Kind = "Loop", Frame = frame, Radius = radius, HalfWidth = halfWidth, FromDeg = fromDeg, ToDeg = toDeg, Reach = reach } do m:SetAttribute(k, v) end
+		local n = math.ceil((toDeg - fromDeg) / 5)
+		local st = math.rad(toDeg - fromDeg) / n
+		local chord = 2 * radius * math.tan(st / 2) + 0.15
+		for i = 1, n do
+			local a = math.rad(fromDeg) + (i - 0.5) * st
+			part({ Name = "Body", Size = Vector3.new(halfWidth * 2, 3, chord), CFrame = frame * CFrame.Angles(a, 0, 0) * CFrame.new(0, -radius - 1.5, 0), Transparency = 1, CastShadow = false }, m)
+		end
+		return m
+	end
+
+	-- One-way glass warp tube along pts (first point = the mouth you drop into). opts: speed, exit (launch velocity), color.
+	function FK.tube(pts: { Vector3 }, parent: Instance, opts: { [string]: any }?): Model
+		local o = opts or {}
+		local m = model("Tube", "Tube", CFrame.new(pts[1]), parent)
+		m:SetAttribute("Speed", o.speed or 60)
+		m:SetAttribute("Exit", o.exit or Vector3.new(0, 40, 0))
+		local line = part({ Name = "TrackLine", Size = Vector3.one, CFrame = CFrame.new(pts[1]), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, m)
+		for i, p in pts do
+			local a = Instance.new("Attachment")
+			a.Name, a.Parent = "P" .. i, line
+			a.WorldPosition = p
+			if i > 1 then
+				local q = pts[i - 1]
+				part({ Name = "Wall", Shape = Enum.PartType.Cylinder, Size = Vector3.new((p - q).Magnitude + 0.5, 9.2, 9.2), CFrame = CFrame.lookAt((p + q) / 2, p) * CFrame.Angles(0, math.rad(90), 0),
+					Color = o.color or hex("BDF3FF"), Material = Enum.Material.Glass, Transparency = 0.72, CastShadow = false }, m)
+			end
+		end
+		return m
+	end
+
+	-- 2D stage: writes what FeatureLib/Stage2D needs. The map builds every visible piece itself, in the plane frame * CFrame.new(x, y, -3).
+	function FK.stage2d(spec: { [string]: any }, parent: Instance): Model
+		local m = model(spec.name, "Stage2D", spec.cf, parent)
+		for _, e in spec.items do
+			if e.move then e.move = { e.move.dx or 0, e.move.dy or 0, e.move.period, e.move.phase or 0 } end
+		end
+		for k, v in { Frame = spec.cf, Size = spec.size, Entry = spec.entry, Exit = spec.exit, EntryMouth = spec.entryMouth, ExitMouth = spec.exitMouth, ExitFling = spec.exitFling, Banana = spec.banana,
+			Items = game:GetService("HttpService"):JSONEncode(spec.items) } do m:SetAttribute(k, v) end
+		return m
 	end
 
 	return FK
