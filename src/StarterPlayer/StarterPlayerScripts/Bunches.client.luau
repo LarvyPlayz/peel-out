@@ -307,6 +307,29 @@ local function moment(b: BasePart, n: number, opened: any)
 	end)
 end
 
+-- the story, in one picture: you beat the thing under the bed, and far away somebody turned over in his sleep (tools/w3/BigPeel). The shot is the
+-- last one of that world's fly-over, which is known to touch nothing
+local function meanwhile()
+	local sky = Vector3.new(9000, 300, 11000)
+	Pop.wipe(function()
+		task.spawn(Cutaway.play, function(setView, g)
+			player:SetAttribute("PreviewSnap", true)
+			player:SetAttribute("PreviewLighting", "KING")
+			setView(function(t)
+				local u = Cutaway.ease(t / 3.4)
+				return CFrame.lookAt(sky + Vector3.new(14, 40, 66):Lerp(Vector3.new(9, 43, 56), u), sky + Vector3.new(0, 46, 0)), 50
+			end)
+			Cutaway.bars(g)
+			Cutaway.wait(0.7)
+			Pop.text(g, "somewhere, a very large banana felt that", 40, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(1300, 50), TextColor3 = CREAM }, true)
+			Sfx.cue("bricks", 0.6)
+			Cutaway.wait(2.6)
+			player:SetAttribute("PreviewLighting", nil)
+			player:SetAttribute("PreviewSnap", nil)
+		end)
+	end)
+end
+
 -- a world just opened: go and look at it, right now
 local function unveil(w: any)
 	local f: any = nil
@@ -373,6 +396,7 @@ local function get(b: BasePart)
 		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 		paint(b)
 		refresh()
+		if b:GetAttribute("Gives") and not opened and not Cutaway.racing() then meanwhile() end
 		if opened then
 			open[opened.id] = true
 			if not Cutaway.racing() then unveil(opened) end

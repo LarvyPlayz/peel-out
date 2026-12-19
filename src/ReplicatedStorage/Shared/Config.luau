@@ -630,7 +630,7 @@ Config.Combat = { Hearts = 3, SafeTime = 1, NoHearts = { BigPeel = true }, Heart
 	Teeth = { LungeAt = 11, Windup = 0.5, Lunge = 0.38, LungeSpeed = 2, Rest = 0.8, Wait = 0.7 } } -- wind-up teeth: this near they stop, wind up (the tell), throw themselves at you (x their walk: 34, a sprint is 36.6, so running gets you clear), and need a rest. Wait: one at a time, the others hold back this long after it
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
 Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it
-Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
+Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 6 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Bounce = 44, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
