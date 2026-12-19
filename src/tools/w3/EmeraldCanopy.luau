@@ -12,7 +12,7 @@ return function(W, _fetch)
 	local terrain = workspace.Terrain
 	local O = V(9000, 200, 6000)
 	W.map("VinewildCanopy", O, { DisplayName = "Emerald Canopy", Biome = "Vinewild", LightingPreset = "JUNGLE", FinishLast = false,
-		Goal = "Climb the great tree and find all 15 bunches" })
+		Goal = "Climb the great tree and find all 16 bunches" })
 	local rng = Random.new(7)
 	local PI = math.pi
 

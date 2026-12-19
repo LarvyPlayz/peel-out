@@ -95,15 +95,14 @@ return function(W, _fetch)
 		end
 	end
 
-	---------------------------------------------------------------- stops: a pad on the path, its little Peelway behind, a flag for what you found
+	---------------------------------------------------------------- stops: a pad on the path, its gate behind, a flag for what you found
 	for id, d in Land.nodes do
 		local y = if d.field then Land.fields[d.field].y else d.at[3]
 		local m = W.group("Node_" .. id, cf(d.at[1], y, d.at[2]))
 		put("P7_Node", cf(d.at[1], y - 0.95, d.at[2], 180), { solo = true, ghost = true, parent = m }).Name = "Pad"
 		if d.kind == "shop" or d.kind == "gifts" then continue end
 		local at, k = cf(d.at[1], y, d.at[2] - 8.5, 180), if d.kind == "flat" then 0.48 else 0.66
-		put("K7_PeelBase", at, { solo = true, ghost = true, scale = k, parent = m }).Name = "Base"
-		for i = 0, 3 do put("K7_Petal", at * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 1.6 * k, -4.6 * k), { solo = true, ghost = true, scale = k, parent = m }).Name = "Petal" .. (i + 1) end
+		W.gate(at, k, m, true)
 		if d.kind ~= "lobby" then put("P7_Flag", cf(d.at[1] + 6.6, y, d.at[2] - 5, 180), { solo = true, ghost = true, parent = m }).Name = "Flag" end
 		W.light(part("PadGlow", cf(d.at[1], y + 4, d.at[2] - 8.5), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), if d.kind == "flat" then "FF9CC8" else "FFE08A", 16, 0.9)
 	end

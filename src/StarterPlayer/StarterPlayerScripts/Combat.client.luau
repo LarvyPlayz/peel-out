@@ -3,7 +3,8 @@
 --   the tail spin (Q, left click, R1, SPIN): one quick turn that pops whatever is in reach. FeatureLib/Baddies reads the player attribute
 --     SpinUntil (os.clock); PeelBody draws the turn, for everybody. It never touches your velocity: spin at a full run, mid-jump, mid-slide.
 --   the Bananarang (X, middle click, L1, THROW): flies to the enemy or switch you are looking at and comes back. An enemy it reaches sees
---     stars for Config.Combat.StunTime (attribute StunUntil, server time); a part tagged "RangSwitch" gets RangHit (server time).
+--     stars for Config.Combat.StunTime (attribute StunUntil, server time); a part tagged "RangSwitch" gets RangHit (server time). You get it
+--     from the thing under the bed (player attribute HasRang, set by Bunches from the bunch Config.Combat.RangBunch).
 -- An InputContext of its own, switched off wherever fighting makes no sense (menus, films, the map, the flat stages). Movement is not touched.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -16,6 +17,8 @@ local Juice = require(script.Parent:WaitForChild("Juice")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sfx")) :: any
 local C = Config.Combat
 local me = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenEvent") :: RemoteEvent
+local function hasRang(): boolean return C.RangFromStart or me:GetAttribute("HasRang") == true end
 
 ---------------------------------------------------------------- input
 local touchGui = Instance.new("ScreenGui")
@@ -50,8 +53,9 @@ local function action(name: string, keys: { Enum.KeyCode }, button: GuiButton?):
 	return a
 end
 local spinAction = action("Spin", { Enum.KeyCode.Q, Enum.KeyCode.ButtonR1 }, touchButton("SPIN", 78, UDim2.new(1, -278, 1, -24)))
+local throwButton = touchButton("THROW", 66, UDim2.new(1, -284, 1, -112))
 local clickAction = action("SpinClick", { Enum.KeyCode.MouseLeftButton }) -- on its own: a finger on a touchscreen must not count as a click
-local throwAction = action("Throw", { Enum.KeyCode.X, Enum.KeyCode.MouseMiddleButton, Enum.KeyCode.ButtonL1 }, touchButton("THROW", 66, UDim2.new(1, -284, 1, -112)))
+local throwAction = action("Throw", { Enum.KeyCode.X, Enum.KeyCode.MouseMiddleButton, Enum.KeyCode.ButtonL1 }, throwButton)
 
 local OFF_RIDES = { Stage2D = true, PullStar = true, Tube = true, Pipe = true, Cannon = true }
 local function fighting(): boolean
@@ -82,6 +86,10 @@ local rang: Rang? = nil
 
 -- where a tagged thing is right now (a popped enemy is hidden, and is nowhere)
 local function whereIs(m: Instance): Vector3?
+	if m:HasTag("Chomper") then -- only while it is in the air: it waits at the bottom of the world
+		local fish = m:FindFirstChildWhichIsA("Model")
+		return if fish and fish:GetPivot().Y > -500 then fish:GetPivot().Position else nil
+	end
 	local p = if m:IsA("BasePart") then m else m:FindFirstChildWhichIsA("BasePart", true)
 	return if p and p.LocalTransparencyModifier < 1 then p.Position else nil
 end
@@ -89,7 +97,7 @@ end
 local function pick(from: Vector3): Instance?
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local best, score = nil, math.cos(math.rad(C.RangAngle))
-	for _, tag in { "Baddie", "RangSwitch" } do
+	for _, tag in { "Baddie", "RangSwitch", "Chomper" } do
 		for _, m in CollectionService:GetTagged(tag) do
 			local at = whereIs(m)
 			local d = at and at - from
@@ -106,12 +114,23 @@ end
 local function throw()
 	local char = me.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local src = ReplicatedStorage.Assets:FindFirstChild("LooseBanana") -- shortcut: the loose banana stands in for it, until the W8_Foes art pack brings the real one
-	if rang or not root or not src or not (C.RangFromStart or me:GetAttribute("HasRang")) then return end
+	local src = ReplicatedStorage.Assets:FindFirstChild("Bananarang")
+	if rang or not root or not src then return end
+	if not hasRang() then
+		Sfx.cue("nope")
+		Juice.CalloutFired:Fire("THROW WHAT? LOOK UNDER THE BED", Color3.fromHex("FFD43F"))
+		return
+	end
 	local m = src:Clone() :: Model
 	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false end end
-	m:ScaleTo(m:GetScale() * 1.5)
 	m.Name, m.Parent = "Bananarang", workspace
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment") -- a gold line behind it: you can follow it with your eyes
+	a0.Position, a1.Position = Vector3.new(0, 0, 2.4), Vector3.new(0, 0, 0.6)
+	local skin = m:FindFirstChildWhichIsA("BasePart", true) :: BasePart
+	a0.Parent, a1.Parent = skin, skin
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1, trail.Lifetime, trail.LightEmission = a0, a1, 0.22, 0.6
+	trail.Color, trail.Transparency, trail.Parent = ColorSequence.new(Color3.fromHex("FFE27A")), NumberSequence.new(0.35, 1), skin
 	local from = root.Position + Vector3.yAxis * 1.5
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	rang = { m = m, p = from, target = pick(from), aim = from + look * C.RangThrow, back = false, t = 0 }
@@ -120,8 +139,9 @@ end
 throwAction.Pressed:Connect(throw)
 
 local function land(target: Instance, at: Vector3)
-	if target:HasTag("Baddie") then
+	if not target:HasTag("RangSwitch") then
 		target:SetAttribute("StunUntil", workspace:GetServerTimeNow() + C.StunTime)
+		remote:FireServer("stun")
 		Sfx.cueAt("pot", at, 1.5)
 		Juice.CalloutFired:Fire("DIZZY!", Color3.fromHex("FFD43F"))
 	else
@@ -133,6 +153,7 @@ end
 RunService.PreRender:Connect(function(dt: number)
 	local on = fighting()
 	if context.Enabled ~= on then context.Enabled = on end
+	throwButton.Visible = hasRang()
 	touchGui.Enabled = on and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local r = rang
 	if not r then return end
@@ -165,5 +186,5 @@ RunService.PreRender:Connect(function(dt: number)
 	else
 		r.p += d.Unit * step
 	end
-	r.m:PivotTo(CFrame.new(r.p) * CFrame.Angles(0, r.t * 24, math.rad(80)))
+	r.m:PivotTo(CFrame.new(r.p) * CFrame.Angles(math.rad(14), 0, math.rad(10)) * CFrame.Angles(0, r.t * 26, 0)) -- flat, like a thrown plate
 end)

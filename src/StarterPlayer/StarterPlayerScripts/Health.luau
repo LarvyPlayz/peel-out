@@ -16,6 +16,7 @@ local C = Config.Combat
 assert(C.Hearts >= 1 and C.SafeTime > 0 and C.HeartDrop >= 0 and C.HeartDrop <= 1, "Config.Combat")
 
 local me = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenEvent") :: RemoteEvent
 local worlds: { [string]: boolean } = {}
 for _, w in Config.Worlds do worlds[w.id] = true end
 
@@ -100,6 +101,7 @@ function Health.hurt(): boolean
 	bounce(hearts)
 	hearts -= 1
 	draw()
+	remote:FireServer("hurt", me:GetAttribute("InCourse"))
 	red.BackgroundTransparency = 0.55
 	Pop.tween(red, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 	if hearts <= 0 then task.spawn(out) end
@@ -117,10 +119,15 @@ end
 local drops: { { part: BasePart, at: Vector3, born: number } } = {}
 function Health.drop(at: Vector3)
 	if not Health.missing() or math.random() > C.HeartDrop then return end
+	local src = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Heart")
+	if not src then return end
 	local p = Pop.new("Part", { Name = "HeartDrop", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, CFrame = CFrame.new(at) }, workspace)
-	local b = Pop.new("BillboardGui", { Size = UDim2.fromScale(3.2, 3.2), AlwaysOnTop = false, LightInfluence = 0 }, p)
-	Pop.new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "❤️", TextScaled = true }, b)
-	table.insert(drops, { part = p, at = at + Vector3.yAxis * 2.5, born = os.clock() })
+	Pop.new("PointLight", { Color = Color3.fromHex("FF5A6E"), Range = 9, Brightness = 1.2, Shadows = false }, p)
+	p:AddTag("LootDrop") -- a pet may bring it (attribute FetchedBy)
+	local m = src:Clone() :: Model
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
+	m.Parent = p
+	table.insert(drops, { part = p, at = at + Vector3.yAxis * 1.4, born = os.clock() })
 end
 
 RunService.Heartbeat:Connect(function()
@@ -134,7 +141,13 @@ RunService.Heartbeat:Connect(function()
 		local d = drops[i]
 		local age = now - d.born
 		d.part.CFrame = CFrame.new(d.at + Vector3.yAxis * 0.5 * math.sin(age * 3))
-		local got = root ~= nil and (root.Position - d.at).Magnitude < 5
+		local beat = 1 + 0.12 * math.max(0, math.sin(age * 7)) -- it beats
+		local look = d.part:FindFirstChildWhichIsA("Model")
+		if look then
+			look:ScaleTo(beat * math.min(1, age * 5 + 0.05))
+			look:PivotTo(d.part.CFrame * CFrame.Angles(0, age * 2.2, 0) * CFrame.new(0, -1.3, 0))
+		end
+		local got = root ~= nil and (root.Position - d.at).Magnitude < 5 or d.part:GetAttribute("FetchedBy") == me.UserId
 		if got then Health.heal(1) end
 		if got or age > C.HeartLife or not Health.on() then
 			d.part:Destroy()

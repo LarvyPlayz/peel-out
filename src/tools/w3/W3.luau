@@ -15,9 +15,31 @@ return function(fetch)
 		W.M, W.model, W.maps, W.O = M, map, maps, origin
 		W.geo, W.deco = M.Geometry, M.Decor
 		W.placed, W.nB, W.snaps = {}, 0, {}
-		for _, w in require(game:GetService("ReplicatedStorage").Shared.Config:Clone()).Worlds do if w.id == id then W.prefix, W.total = w.prefix, w.total end end
+		for _, w in require(game:GetService("ReplicatedStorage").Shared.Config:Clone()).Worlds do if w.id == id then W.prefix, W.total = w.prefix, w.total - (w.foes or 0) end end -- Foes brings the rest
 		map:SetAttribute("MapKind", "Course")
 		return map
+	end
+	-- A map that stands already: work on it without building it again. Everything you put goes into `folder` (a child of the map), and only there.
+	function W.open(id: string, origin: Vector3, folder: Instance)
+		local map = workspace.Maps:FindFirstChild(id)
+		assert(map, "no map " .. id)
+		W.model, W.maps, W.O = map, workspace.Maps, origin
+		W.geo, W.deco = folder, folder
+		W.placed, W.snaps = {}, {}
+		for _, w in require(game:GetService("ReplicatedStorage").Shared.Config:Clone()).Worlds do if w.id == id then W.prefix = w.prefix end end
+		return map
+	end
+	function W.settle() -- things that stand on whatever is really there (W.snap)
+		local down = RaycastParams.new()
+		down.FilterType, down.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+		for _, s in W.snaps do
+			down.FilterDescendantsInstances = { s.m }
+			local at = s.m:GetPivot()
+			local hit = workspace:Raycast(at.Position + Vector3.yAxis * s.up, Vector3.yAxis * -(s.up + 45), down)
+			assert(hit, "nothing under " .. s.m.Name)
+			s.m:PivotTo(at + Vector3.yAxis * (hit.Position.Y - at.Y))
+		end
+		W.snaps = {}
 	end
 	function W.snap(m: Model, up: number?): Model -- settle it onto the ground under its pivot once the map stands
 		table.insert(W.snaps, { m = m, up = up or 12 })
@@ -153,15 +175,7 @@ return function(fetch)
 		end
 		map.Parent = maps
 		task.wait(0.5)
-		local down = RaycastParams.new() -- things that stand on whatever is really there (W.snap)
-		down.FilterType, down.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
-		for _, s in W.snaps do
-			down.FilterDescendantsInstances = { s.m }
-			local at = s.m:GetPivot()
-			local hit = workspace:Raycast(at.Position + Vector3.yAxis * s.up, Vector3.yAxis * -(s.up + 45), down)
-			assert(hit, "nothing under " .. s.m.Name)
-			s.m:PivotTo(at + Vector3.yAxis * (hit.Position.Y - at.Y))
-		end
+		W.settle()
 		local owner: { [Instance]: Model } = {}
 		for _, m in W.placed do
 			for _, p in m:GetDescendants() do

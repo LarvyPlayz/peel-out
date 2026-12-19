@@ -8,14 +8,7 @@ return function(W, _fetch)
 	W.map("BigPeel", V(9000, 300, 11000), { DisplayName = "The Big Peel", LightingPreset = "KING", Goal = "Take it all back", FallDepth = 46 })
 	local solo, ghost = { solo = true }, { solo = true, ghost = true }
 
-	local function cloud(x: number, y: number, z: number, r: number, tint: string)
-		part("CloudTop", cf(x, y - 2.5, z) * CFrame.Angles(0, 0, PI / 2), V(5, r * 2 + 3, r * 2 + 3), tint, SM, { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CastShadow = false })
-		local n = math.max(7, math.floor(r * 0.62))
-		for i = 1, n do
-			local a, q = i / n * 2 * PI, r * 0.42 * (0.8 + 0.4 * ((i * 7) % 5) / 5)
-			part("CloudPuff", cf(x + r * math.cos(a), y - q * 0.55, z + r * math.sin(a)), V(q * 2, q * 1.5, q * 2), tint, SM, { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false, CastShadow = false })
-		end
-	end
+	local cloud = W.cloudBed
 
 	---------------------------------------------------------------- the way there
 	put("G8_SliceS", cf(0, -15, 172, 20), { solo = true, scale = 2.1 })

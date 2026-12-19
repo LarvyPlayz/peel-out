@@ -584,12 +584,13 @@ Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, colo
 Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
 -- The worlds, in the order bunches open them (need = bunches found anywhere). Total = bunches in it; the map builder asserts it.
 Config.Worlds = {
-	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 16 },
-	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
-	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 18 },
-	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 19 },
+	-- foes = how many of them tools/w3/Foes puts in (not the map's own builder, and not part of a race)
+	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 18, foes = 2 },
+	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 16, foes = 1 },
+	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 19, foes = 1 },
+	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 20, foes = 1 },
 	{ id = "BigPeel", name = "The Big Peel", prefix = "BP_", need = 40, total = 4 }, -- the boss: more than half of everything there is
-} :: { { id: string, name: string, prefix: string, need: number, total: number } }
+} :: { { id: string, name: string, prefix: string, need: number, total: number, foes: number? } }
 Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
 	Origin = Vector3.new(-4000, 200, 4000), -- Maps.WorldMap (tools/w3/WorldMap), walked by WorldMap.client
@@ -619,10 +620,13 @@ Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.2
 Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31, FlatView = 1.2 } -- FeatureLib/Stage2D, stage units. FlatView: a stage with attribute Flat is a screen (the laptop); the camera stands this far back and stays there, so you see the monitor round the game (1 = the screen fills the picture)
 -- Fighting (owner, 2026-12-19). Hearts: Health.luau. The tail spin and the Bananarang: Combat.client. What enemies do with them: FeatureLib/Baddies.
 -- The spin never changes your velocity, so no jump, medal time or record moves. NoHearts: worlds that keep their own count (the King).
--- RangFromStart: until the Giant Room's mini-boss hands it over, everybody has the Bananarang.
+-- RangFromStart = false: the thing under the bed in the Giant Room has the Bananarang (bunch GR_bed). true: everybody has it.
 Config.Combat = { Hearts = 3, SafeTime = 1, NoHearts = { BigPeel = true }, HeartDrop = 0.34, HeartLife = 12,
 	SpinTime = 0.28, SpinGap = 0.42, SpinReach = 6,
-	RangFromStart = true, RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	RangFromStart = false, RangBunch = "GR_bed", RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	Robot = { LungeAt = 13, Windup = 0.75, Lunge = 0.45, LungeSpeed = 3.2, Rest = 1.3, Wait = 0.7 }, -- the tin guard: puts his shield down while he rests
+	Jack = { Near = 15, Wind = 1.15, Out = 2.6, Rest = 1.6, Bite = 7.5, Rise = 78 }, -- jack-in-the-box: you come this near, the tune runs this long, he is out this long; Rise = studs his head throws you
+	Chatter = { Hits = 3, Wake = 30, Speed = 13, Windup = 0.85, Lunge = 0.75, LungeSpeed = 50, Stuck = 3.2, Faster = 0.16 }, -- Big Chatter: every hit makes him this much quicker
 	Teeth = { LungeAt = 11, Windup = 0.5, Lunge = 0.38, LungeSpeed = 2, Rest = 0.8, Wait = 0.7 } } -- wind-up teeth: this near they stop, wind up (the tell), throw themselves at you (x their walk: 34, a sprint is 36.6, so running gets you clear), and need a rest. Wait: one at a time, the others hold back this long after it
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
 Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it

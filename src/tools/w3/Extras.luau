@@ -28,7 +28,7 @@ return function(W)
 		local o = opts or {}
 		W.nB += 1
 		local at = W.L(x, y, z)
-		local hit = Kit.part({ Name = "B" .. W.nB, Size = V(5, 5.4, 5), CFrame = CFrame.new(at), Transparency = 1, CanCollide = false, CanTouch = true, CanQuery = false }, W.M.Bananas)
+		local hit = Kit.part({ Name = (W.mark or "B") .. W.nB, Size = V(5, 5.4, 5), CFrame = CFrame.new(at), Transparency = 1, CanCollide = false, CanTouch = true, CanQuery = false }, W.M.Bananas)
 		local look = lib.K_Bunch:Clone()
 		look.Name = "Look"
 		look:PivotTo(CFrame.new(at) * CFrame.Angles(0, W.nB * 0.7, 0))
@@ -37,7 +37,7 @@ return function(W)
 		local hl = Instance.new("Highlight")
 		hl.Name, hl.Enabled, hl.FillTransparency, hl.OutlineTransparency, hl.OutlineColor, hl.DepthMode, hl.Parent = "Outline", false, 1, 0.1, hex("FFF3B0"), Enum.HighlightDepthMode.Occluded, look
 		W.light(hit, "FFD43F", 13, 1.3)
-		for k, v in { GoldenId = W.prefix .. key, Key = key, Title = title, Hint = hint, View = o.view, Roam = o.roam, RevealBy = o.revealBy } do hit:SetAttribute(k, v) end
+		for k, v in { GoldenId = W.prefix .. key, Key = key, Title = title, Hint = hint, View = o.view, Roam = o.roam, RevealBy = o.revealBy, Gives = o.gives } do hit:SetAttribute(k, v) end
 		CS:AddTag(hit, "BananaSpin")
 		CS:AddTag(hit, "Bunch")
 		return hit
@@ -51,17 +51,24 @@ return function(W)
 		CS:AddTag(m, "PipeLid")
 		sub("K_LidHinge", "LidHinge", at, W.geo, { scale = k, ghost = true })
 	end
+	-- the two pieces of a gate, at any size: used here, on the world map, and by Polish to change the old buds. Only the stone round and two unseen
+	-- posts are solid: a hull round the leaning bananas would close the mouth.
+	function W.gate(at: CFrame, k: number, parent: Instance, ghost: boolean?)
+		local g = sub("N8_Gate", "Gate", at, parent, { scale = k, ghost = ghost })
+		for _, d in g:GetDescendants() do if d:IsA("BasePart") and d.Name ~= "Rock" then d.CanCollide, d.CanQuery = false, false end end
+		sub("N8_Swirl", "Swirl", at * CFrame.new(0, 7.3 * k, 0), parent, { scale = k, ghost = true, noShadow = true })
+		for _, s in if ghost then {} else { -1, 1 } do
+			Kit.part({ Name = "Post", Size = V(2.2, 11, 2.2) * k, CFrame = at * CFrame.new(6.1 * k * s, 6 * k, 0), Transparency = 1, CastShadow = false }, parent)
+		end
+		return g
+	end
 	-- THE PEELWAY (FeatureLib/Peelway): our warp pipe. Same shape, colour and sound everywhere. o: home (opens the world map), link (its twin has the same
 	-- word), out (how it throws you), scale. Looks (and throws) along -Z of at.
 	function W.peelway(at: CFrame, o: { [string]: any }): Model
 		local k = o.scale or 1
 		local m = model("Peelway", at)
-		sub("K7_PeelBase", "Base", at, m, { scale = k })
-		for i = 0, 3 do
-			local p = sub("K7_Petal", "Petal" .. (i + 1), at * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 1.6 * k, -4.6 * k), m, { scale = k })
-			for _, d in p:GetDescendants() do if d:IsA("BasePart") then d.CanCollide, d.CanQuery = false, false end end
-		end
-		W.light(W.part("PeelGlow", at * CFrame.new(0, 2.4 * k, 0), V(1, 1, 1), "5BF2DA", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "7FF6E2", 18 * k, 1.8)
+		W.gate(at, k, m)
+		W.light(W.part("PeelGlow", at * CFrame.new(0, 7.3 * k, -2 * k), V(1, 1, 1), "5BF2DA", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "7FF6E2", 18 * k, 1.8)
 		for a, v in { Home = o.home, Link = o.link, Out = o.out } do m:SetAttribute(a, v) end
 		CS:AddTag(m, "Peelway")
 		return m
@@ -218,18 +225,72 @@ return function(W)
 			{ "E_CrabLeg", "Leg1", CFrame.new(2.6, 1.6, -0.6), 1 }, { "E_CrabLeg", "Leg2", CFrame.new(2.8, 1.6, 0.4), 2 }, { "E_CrabLeg", "Leg3", CFrame.new(2.5, 1.6, 1.4), 3 },
 			{ "E_CrabLeg", "Leg4", CFrame.new(-2.6, 1.6, -0.6) * CFrame.Angles(0, math.pi, 0), 1 }, { "E_CrabLeg", "Leg5", CFrame.new(-2.8, 1.6, 0.4) * CFrame.Angles(0, math.pi, 0), 2 }, { "E_CrabLeg", "Leg6", CFrame.new(-2.5, 1.6, 1.4) * CFrame.Angles(0, math.pi, 0), 3 } },
 		Blob = { { "E_Blob", "Body", CFrame.identity } },
+		Robot = { { "E8_RobotBody", "Body", CFrame.identity }, { "E8_RobotLeg", "LegL", CFrame.new(-0.95, 1.55, 0), -1 }, { "E8_RobotLeg", "LegR", CFrame.new(0.95, 1.55, 0), 1 }, { "E8_RobotShield", "Shield", CFrame.new(0, 4, 0) },
+			{ "E_TeethKey", "Key", CFrame.new(0, 3.7, 1.5) * CFrame.Angles(0, -math.pi / 2, 0) } },
 	}
 	W.BODY = BODY
-	function W.baddie(kind: string, x: number, y: number, z: number, range: number?, guard: string?)
+	function W.baddie(kind: string, x: number, y: number, z: number, range: number?, guard: string?, drop: number?) -- drop = studs up in a tree it waits
 		local at = W.cf(x, y, z)
 		local m = model("Baddie" .. kind, at)
 		for _, b in BODY[kind] do
 			local p = sub(b[1], b[2], at * b[3], m, { ghost = true })
 			if b[4] then p:SetAttribute("Side", b[4]) end
 		end
-		for k, v in { Kind = kind, Range = range or 18, Guard = guard } do m:SetAttribute(k, v) end
+		for k, v in { Kind = kind, Range = range or 18, Guard = guard, Drop = drop } do m:SetAttribute(k, v) end
 		CS:AddTag(m, "Baddie")
 		return W.snap(m)
+	end
+
+	-- a jack-in-the-box (FeatureLib/JackBox); he looks along -Z of yaw
+	function W.jack(x: number, y: number, z: number, yaw: number): Model
+		local at = W.cf(x, y, z, yaw)
+		local m = model("JackBox", at)
+		sub("E8_JackBox", "Box", at, m, { ghost = true })
+		Kit.part({ Name = "Body", Size = V(7.2, 6.5, 7.2), CFrame = at * CFrame.new(0, 3.25, 0), Transparency = 1, CastShadow = false }, m)
+		for n, c in { Lid = CFrame.new(0, 6.6, 3.6), Crank = CFrame.new(3.6, 3.4, 0), Spring = CFrame.new(0, 0.8, 0), Head = CFrame.new(0, 1.4, 0) } do sub("E8_Jack" .. n, n, at * c, m, { ghost = true }) end
+		CS:AddTag(m, "JackBox")
+		return W.snap(m)
+	end
+	-- crystals for the Bananarang (FeatureLib/RangSwitch): light all of `points` (local studs) within `time` s of each other
+	function W.crystals(key: string, name: string, middle: Vector3, points: { Vector3 }, time: number): Model
+		local m = model("Crystals_" .. key, CFrame.new(W.L(middle.X, middle.Y, middle.Z)))
+		for k, v in { Banana = key, Name = name, Time = time } do m:SetAttribute(k, v) end
+		for i, p in points do
+			local at = W.cf(p.X, p.Y, p.Z, i * 50)
+			local c = model("Crystal" .. i, at, m)
+			sub("N8_SwitchBase", "Base", at, c, { ghost = true })
+			Kit.part({ Name = "Foot", Shape = Enum.PartType.Cylinder, Size = V(1.1, 3.6, 3.6), CFrame = at * CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 1, CastShadow = false }, c)
+			local gem = sub("N8_SwitchGem", "Gem", at * CFrame.new(0, 3.6, 0), c, { ghost = true, glow = 1 })
+			local part = gem:FindFirstChildWhichIsA("BasePart") :: BasePart
+			W.light(part, "FF6B5C", 14, 0.8)
+			CS:AddTag(part, "RangSwitch")
+			W.snap(c, 4)
+		end
+		CS:AddTag(m, "RangGroup")
+		return m
+	end
+	-- Big Chatter (FeatureLib/BigChatter): three times the teeth by the door, with eyes on springs. radius = how far from here it ever goes
+	function W.chatter(key: string, x: number, y: number, z: number, yaw: number, radius: number): Model
+		local k = 3
+		local at = W.cf(x, y, z, yaw)
+		local m = model("BigChatter", at)
+		for _, b in { { "E_TeethLow", "Low", V(0, 0, 0) }, { "E_TeethTop", "Top", V(0, 2.1, 2) }, { "E8_ChatterEyes", "Eyes", V(0, 2.1, 2) }, { "E_TeethKey", "Key", V(2.5, 1.1, 0.9) } } do sub(b[1], b[2], at * CFrame.new(b[3] * k), m, { ghost = true, scale = k }) end
+		m:SetAttribute("Banana", key)
+		m:SetAttribute("Radius", radius)
+		CS:AddTag(m, "BigChatter")
+		return m
+	end
+	-- a bed of real clouds under something round: r = its radius, top = y of what stands on it
+	function W.cloudBed(x: number, top: number, z: number, r: number, tint: string)
+		local names = { "C", "A", "B", "D" }
+		local n = math.max(5, math.floor(r / 7))
+		for i = 1, n do
+			local a, q = i / n * 2 * math.pi + r, 0.62 + 0.3 * ((i * 7) % 5) / 4
+			local name = "H_Cloud_" .. names[i % 4 + 1]
+			local size = select(2, (lib:FindFirstChild(name) :: Model):GetBoundingBox())
+			local k = r * 1.5 / size.X * (0.85 + 0.3 * ((i * 3) % 4) / 3)
+			W.put(name, W.cf(x + r * q * math.cos(a), top - size.Y * k * (0.72 + 0.18 * (i % 3)), z + r * q * math.sin(a), math.deg(-a) + 90), { solo = true, ghost = true, scale = k, color = hex(tint), noShadow = true })
+		end
 	end
 
 	-- a block of air where `up` is the other way. cf = its middle (cf.UpVector = the way your head points in there), arrows on the floor you leave
