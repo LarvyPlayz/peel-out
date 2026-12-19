@@ -54,6 +54,7 @@ local sentMode: string?, sentData: any = nil, nil
 local function localMode(): (string?, any)
 	local pose = me:GetAttribute("Pose") :: string? -- holding up a bunch, or just walked into a crate
 	if pose then return pose, nil end
+	if me:GetAttribute("Form") == "Fish" then return "fish", nil end -- FeatureLib/FinFruit draws it, for everybody
 	local point = Juice.getGrapplePoint()
 	if point then return "swing", point end
 	local ride = me:GetAttribute("Ride") :: string?
@@ -80,6 +81,7 @@ local function step(b: Body, dt: number)
 	else
 		mode, data = b.player:GetAttribute("BodyMode") :: string?, b.player:GetAttribute("BodyData")
 	end
+	if mode == "fish" then mode = "swim" end -- the body is hidden under the fish: it may as well swim
 	local now = workspace:GetServerTimeNow() % 3600
 	local cf, v3 = root.CFrame, root.AssemblyLinearVelocity
 	local field = mode == "field" or mode == "fieldair"

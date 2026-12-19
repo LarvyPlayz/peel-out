@@ -151,7 +151,7 @@ return function(W, _fetch)
 	local POOL = -58 -- the water's surface in the Sunken Hall
 	block("DryHall", V(18, POOL + 18, -22), V(132, 36, 100))
 	block("DryShaft", V(SHAFT.X, POOL + 32, SHAFT.Z), V(30, 64, 30))
-	block("CurrentReef", V(50, -40, 80), V(30, 50, 54), V(9, 25, 28)) -- the hole in the reef blows out, harder than a monkey can swim
+	block("CurrentReef", V(50, -40, 80), V(30, 50, 54), V(7.4, 20.5, 23)) -- the hole in the reef blows out, harder than a monkey can swim (25) and softer than a fish (Config.Fish.Speed 36)
 	local function skin(p: BasePart, tu: number, tv: number, speed: number, alpha: number)
 		for _, f in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
 			local t = Instance.new("Texture")
@@ -367,7 +367,7 @@ return function(W, _fetch)
 			local q = pts[i % #pts + 1]
 			put("I6_BubbleRing", CFrame.lookAt(L(p[1], y, p[2]), L(q[1], y, q[2])), ghost)
 		end
-		W.snap(W.trial("fast", cf(52, ground(52, 184) + 1, 184), out, 6.4, "Shrimp"))
+		W.snap(W.trial("fast", cf(52, ground(52, 184) + 1, 184), out, 7.8, "Shrimp")) -- 6.4 s when a fish swam 44
 	end
 
 	---------------------------------------------------------------- north-east: the wreck

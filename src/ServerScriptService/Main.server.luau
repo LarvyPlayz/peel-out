@@ -165,7 +165,7 @@ returnToHub.OnServerEvent:Connect(function(player)
 	end
 end)
 -- What a player's body is doing right now (wall run, swing...), so every other client can pose it (PeelBody.client).
-local BODY_MODES: { [string]: boolean } = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, hold = true, bonk = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true }
+local BODY_MODES: { [string]: boolean } = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, hold = true, bonk = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true, fish = true }
 for _, pose in require(ReplicatedStorage.Shared.Poses).List do BODY_MODES[pose.id] = true end
 local bodyMode = remotes.BodyMode :: RemoteEvent
 bodyMode.OnServerEvent:Connect(function(player, mode: any, data: any)

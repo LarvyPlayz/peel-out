@@ -418,19 +418,12 @@ local function xpForLevel(n: number): number
 end
 
 local level, streak, wallet, shownWallet, shownInt = 0, 0, 0, 0, -1
-local function setWallet(n: any)
-	if typeof(n) ~= "number" then
-		return
-	end
-	if level == 0 then
-		shownWallet = n -- first sync: no count-up from 0
-	end
-	wallet = n
-end
-
-local function flyPlusOne()
-	local l = label("PlusOne", UDim2.fromScale(0.56, 0.33), UDim2.fromScale(0.1, 0.035), YELLOW)
-	l.Text = "+1 🍌"
+-- what the server just paid, flying into the wallet chip. It used to say +1 on every pickup, paid or not; in a world the purse by the
+-- Finder says it instead (Rewards.client), because this chip is hidden there.
+local function flyGain(n: number)
+	if not levelLabel.Visible then return end
+	local l = label("Gain", UDim2.fromScale(0.56, 0.33), UDim2.fromScale(0.1, 0.035), YELLOW)
+	l.Text = ("+%d 🍌"):format(n)
 	pop(l, 1.4)
 	TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = levelLabel.Position }):Play()
 	task.delay(0.3, function()
@@ -439,6 +432,18 @@ local function flyPlusOne()
 	task.delay(0.65, function()
 		l:Destroy()
 	end)
+end
+
+local function setWallet(n: any)
+	if typeof(n) ~= "number" then
+		return
+	end
+	if level == 0 then
+		shownWallet = n -- first sync: no count-up from 0
+	elseif n > wallet then
+		flyGain(n - wallet)
+	end
+	wallet = n
 end
 
 remotes:WaitForChild("Profile").OnClientEvent:Connect(function(p: any)
@@ -715,7 +720,6 @@ local function pickup(r: RunState, b: BasePart)
 	Sfx.playBanana(n, r.total)
 	Juice.onGrab()
 	Juice.burst("banana", b.Position)
-	flyPlusOne()
 	bananaLabel.Text = string.format("🍌 %d/%d", n, r.total)
 	pop(bananaLabel, 1.1)
 	showSplit(r, n)

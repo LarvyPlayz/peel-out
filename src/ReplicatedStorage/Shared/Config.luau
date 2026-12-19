@@ -136,7 +136,7 @@ local Config = {
 		KickSpeed = 50, -- you are thrown into the arc at no less than this, the way you are looking or steering
 		Lift = 0.5, -- share of gravity the swing takes off you: the arc carries through instead of dying at the bottom
 		DriveAccel = 85, DriveSpeed = 62, -- steering along the arc keeps adding speed up to this
-		Regrab = 1.6, -- s before the ring you just left can be caught again without touching the ground first
+		Regrab = 0.35, -- s before the ring you just left can be caught again without touching the ground first (owner, 2026-12-19: 1.6 felt like no re-grab at all, none felt like spam)
 		ReleaseBoost = 1.1, -- velocity multiplier on release
 		ReleaseUp = 12, -- extra upward speed on release
 		RopeThickness = 0.15,
@@ -614,9 +614,9 @@ Config.WorldMap = {
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
-Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31 } -- FeatureLib/Stage2D, stage units
+Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31, FlatFill = 0.1 } -- FeatureLib/Stage2D, stage units. FlatFill: on a stage with attribute Flat (the laptop) runner and minis are one colour, this see-through (1 = as they are)
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
-Config.Fish = { Speed = 44, Dash = 82, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again
+Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it
 Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Bounce = 44, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {

@@ -68,8 +68,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 	if now > 0 then track(now) end
 	for id, p in tracks do
 		local target = if id == now then vol else 0
-		local step = dt * math.max(vol, 0.05) / math.max(M.Fade, 0.01)
-		p.Volume = if p.Volume < target then math.min(p.Volume + step, target) else math.max(p.Volume - step, target)
+		local step = dt * math.max(vol, p.Volume, 0.05) / math.max(M.Fade, 0.01) -- from the louder of where it is and where it goes: a step from the new volume alone took 18 s to reach 0%
+		p.Volume = if vol <= 0 then 0 elseif p.Volume < target then math.min(p.Volume + step, target) else math.max(p.Volume - step, target) -- 0% is silence now, not a fade
 		if p.Volume > 0 and not p.IsPlaying then
 			p:Play()
 		elseif target == 0 and p.Volume <= 0 and p.IsPlaying then

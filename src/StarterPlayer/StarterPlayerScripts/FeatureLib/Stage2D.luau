@@ -275,6 +275,15 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	local glow = Instance.new("Highlight") -- cut-out edge, so the runner never gets lost in the scenery
 	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency, glow.DepthMode = 1, Color3.fromHex("FFF8E6"), 0, Enum.HighlightDepthMode.Occluded
 	glow.Parent = runner
+	if s.m:GetAttribute("Flat") then -- a stage ON a screen (Kevin's laptop, FeatureLib/Laptop): runner and minis are one flat colour each, like sprites
+		glow.FillColor, glow.FillTransparency, glow.OutlineColor = Color3.fromHex("FFF7E6"), C.FlatFill, Color3.fromHex("12131C")
+		for _, it in s.items do
+			if it.mini and not it.mini:FindFirstChildOfClass("Highlight") then
+				local h = Instance.new("Highlight")
+				h.FillColor, h.FillTransparency, h.OutlineColor, h.DepthMode, h.Parent = Color3.fromHex("FFD43F"), C.FlatFill, Color3.fromHex("12131C"), Enum.HighlightDepthMode.Occluded, it.mini
+			end
+		end
+	end
 	runner.Parent = s.m
 	local hidden, solid = {}, {}
 	for _, d in (root.Parent :: Instance):GetDescendants() do
