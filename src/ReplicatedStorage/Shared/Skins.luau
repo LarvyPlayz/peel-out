@@ -25,12 +25,13 @@ do -- peel strips: front right, back right, back left, front left; A from the co
 end
 
 type Look = { [string]: string } -- material name -> tint
-export type Skin = { id: string, name: string, line: string, rarity: string, set: string, look: Look, wear: { string }?, whole: boolean?, shine: string?, fx: string?, cost: number?, earn: string?, earnText: string?, pass: string? }
+export type Skin = { id: string, name: string, line: string, rarity: string, set: string, look: Look, wear: { string }?, whole: boolean?, shine: string?, fx: string?, cost: number?, earn: string?, earnText: string?, pass: string?, crate: boolean? }
 local BASE: Look = { Peel = "FFD01F", Flesh = "FFF0C4", Limb = "FFC400", Shoe = "FFFFFF", Sole = "FFFFFF", Trim = "FF2D3A", Sock = "FFFFFF", Jacket = "1B1B24", Gold = "FFC93C", Hat = "15151B", Ice = "E8FBFF" }
 local KEVIN: Look = { Cape = "C2203A", Fur = "8A5230", Skin = "FFCF9E", Hair = "4A2A1A", Top = "FF3B30", Pants = "1E2233", Shoe = "1E2233", Trim = "FFFFFF", Sock = "FFFFFF" }
 
 -- name = what the card says, line = the one-liner under it. cost = bananas; earn = given free by RewardService when that goal is met;
 -- pass = a Config.Shop pass that also unlocks it. whole = not peeled (no strips, yellow to the stem).
+-- crate = only out of a Peel Crate (Config.Crates); its cost is the fixed price for players who may not buy crates. The lobby stands show the first 8: add at the end.
 Skins.List = {
 	{ id = "kevin", name = "Kevin", line = "No thoughts. Just Kevin.", rarity = "Common", set = "P", look = {}, cost = 0 },
 	{ id = "kevin_mint", name = "Minty Kevin", line = "Brushed his teeth once.", rarity = "Common", set = "P", look = { Fur = "5FD9B4", Skin = "E9FFF4", Hair = "1E7F6B", Top = "FF5FA2", Pants = "FFFFFF", Shoe = "FF5FA2" }, cost = 600, earn = "B:5", earnText = "Find 5 bunches" },
@@ -45,6 +46,13 @@ Skins.List = {
 		wear = { "X_Shades", "X_Chain", "X_Grill", "X_Cap", "X_Puffer", "X_SleeveLeft", "X_SleeveRight" }, cost = 12000, pass = "Drip" },
 	{ id = "aura", name = "+1000 Aura", line = "Stood up once. Everyone saw.", rarity = "Mythic", set = "P", look = { Glove = "C58BFF", Fur = "2A1560", Skin = "C58BFF", Hair = "B46BFF", Top = "120A2E", Pants = "120A2E", Shoe = "120A2E", Trim = "D9A8FF", Sock = "B46BFF" }, fx = "Aura",
 		cost = 15000, earn = "AllWorlds", earnText = "Find every bunch in every world" },
+	{ id = "crate_unripe", name = "Unripe", line = "Come back Tuesday.", rarity = "Common", set = "N", look = { Peel = "8CC63F", Limb = "6FA52E", Flesh = "F2F8D8", Trim = "3E6B1F" }, cost = 600, crate = true },
+	{ id = "crate_photo", name = "School Photo", line = "Blinked. Every year.", rarity = "Common", set = "P", look = { Top = "3F7BD8", Pants = "C9B28A", Hair = "2B1A10", Shoe = "5B3A1E" }, cost = 600, crate = true },
+	{ id = "crate_npc", name = "NPC Kevin", line = "Says one thing. You have heard it.", rarity = "Rare", set = "P", look = { Glove = "C9CDD2", Fur = "9AA0A8", Skin = "C9CDD2", Hair = "6C727A", Top = "7E858E", Pants = "5B6169", Shoe = "5B6169", Trim = "C9CDD2" }, cost = 1500, crate = true },
+	{ id = "crate_berry", name = "Blueberry", line = "Thinks he is a banana. Let him.", rarity = "Rare", set = "N", look = { Glove = "E3DEFF", Peel = "4A5BD8", Limb = "3846B0", Flesh = "E3DEFF", Trim = "FF86B2" }, cost = 1500, crate = true },
+	{ id = "crate_micro", name = "Microwaved", line = "Two minutes too long.", rarity = "Epic", set = "N", look = { Peel = "FF6A2B", Limb = "E04A12", Flesh = "FFE0A8", Trim = "5B1A08" }, fx = "Smoke", cost = 3500, crate = true },
+	{ id = "crate_chrome", name = "Chrome Kevin", line = "You can see yourself. So can he.", rarity = "Legendary", set = "P", look = { Glove = "E6EEF5", Fur = "DDE6EE", Skin = "F4F8FB", Hair = "AEB9C4", Top = "2A2F3A", Pants = "DDE6EE", Trim = "AEB9C4" }, shine = "Foil", fx = "Sparkle", cost = 8000, crate = true },
+	{ id = "crate_404", name = "Kevin Not Found", line = "Did not load. Came anyway.", rarity = "Mythic", set = "P", look = { Glove = "FF00DC", Fur = "FF00DC", Skin = "17171C", Hair = "17171C", Top = "17171C", Pants = "FF00DC", Shoe = "17171C", Trim = "FF00DC", Sock = "FF00DC" }, fx = "Aura", cost = 15000, crate = true },
 } :: { Skin }
 Skins.DEFAULT = "kevin"
 Skins.ById = {} :: { [string]: Skin }

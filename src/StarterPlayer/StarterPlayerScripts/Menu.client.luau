@@ -23,6 +23,7 @@ local S: { [string]: { Min: number, Max: number, Step: number, Default: number? 
 
 local UI = require(script.Parent:WaitForChild("UIStyle"))
 local PetLook = require(ReplicatedStorage.Shared:WaitForChild("PetLook")) :: any
+local PET_REACH: { [string]: number } = (Config :: any).PetReach
 
 local MINT = UI.MINT
 local LAVENDER = UI.LAVENDER
@@ -398,6 +399,18 @@ new("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	VerticalAlignment = Enum.VerticalAlignment.Center,
 }, barRow)
+do -- a small phone: the whole row shrinks a little before it runs under Roblox's own buttons
+	local barScale = new("UIScale", {}, bar)
+	local function fit()
+		local wide = barRow.AbsoluteSize.X / barScale.Scale
+		local s = if wide > 0 then math.clamp((barGui.AbsoluteSize.X - 8) / wide, 0.7, 1) else 1
+		if math.abs(s - barScale.Scale) > 0.01 then
+			barScale.Scale = s
+		end
+	end
+	barGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	barRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+end
 
 -- Unified in-course compact hamburger pill + slide-down drawer (replaces full nav bar + duplicate HUB button).
 local drawerGui = new("ScreenGui", {
@@ -812,6 +825,7 @@ do
 		{ key = "race", label = "RACE", fn = openRace },
 		{ key = "skins", label = "SKINS", fn = function() popPanel("Skins") end },
 		{ key = "poses", label = "POSES", fn = function() popPanel("Poses") end },
+		{ key = "crates", label = "CRATES", fn = function() popPanel("Crates") end },
 		{ key = "free", label = "FREE", fn = function() popPanel("Free") end },
 		{ key = "settings", label = "\u{2699}", fn = function() toggle("settings") end },
 	}
@@ -824,7 +838,7 @@ do
 			btn.TextColor3 = GLASS_AQUA
 		end
 		tabs[item.key] = btn
-		if item.key == "quests" or item.key == "skins" or item.key == "free" then
+		if item.key == "quests" or item.key == "skins" or item.key == "free" or item.key == "crates" then
 			local d = new("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -839,7 +853,7 @@ do
 			if item.key == "quests" then
 				dot = d
 			else -- Rewards.client says when there is something to take
-				local attr = if item.key == "skins" then "SkinReady" else "FreeReady"
+				local attr = if item.key == "skins" then "SkinReady" elseif item.key == "crates" then "CrateReady" else "FreeReady"
 				local function show()
 					local on = player:GetAttribute(attr) == true
 					if on and not d.Visible then -- a hop, so you look
@@ -1215,15 +1229,17 @@ end
 
 ---------------------------------------------------------------- SHOP
 
-local function robux(n: any): string
-	return "R$ " .. tostring(n)
-end
-
 renderers.shop = function(root)
 	if not shop then
 		text(root, "Shop opens soon", 22)
 		return
 	end
+	local free = tonumber(shop.freeCrates) or 0
+	rightButton(row(root, "Peel Crates", if free > 0 then `You earned {free}. Nobody knows what is in there` else "One thing in each: a skin, a pet, a trail or a pose", nil, function(c)
+		emojiTile(c, "📦")
+	end), if free > 0 then "OPEN" else "LOOK", PRIMARY, function()
+		popPanel("Crates")
+	end)
 	if #(shop.passes or {}) > 0 then
 		section(root, "PASSES")
 	end
@@ -1231,11 +1247,14 @@ renderers.shop = function(root)
 		local f = row(root, p.name, p.desc, nil, function(c)
 			emojiTile(c, PASS_ICON[p.key] or "✨")
 		end)
-		rightButton(f, if p.owned then "✓ OWNED" else robux(p.robux), if p.owned then SUCCESS else PRIMARY, if p.owned
+		local b = rightButton(f, "✓ OWNED", if p.owned then SUCCESS else PRIMARY, if p.owned
 			then nil
 			else function()
 				fire("ShopBuy", "pass", p.key)
 			end)
+		if not p.owned then
+			UI.price(b, p.id, true)
+		end
 	end
 	if #(shop.products or {}) > 0 then
 		section(root, "EXTRAS")
@@ -1247,9 +1266,9 @@ renderers.shop = function(root)
 		if not p.finders then
 			bananas(f, tonumber(p.bananas) or 0, 18, { Position = UDim2.fromOffset(ICON + 18, 36), Size = UDim2.fromOffset(140, 22) })
 		end
-		rightButton(f, robux(p.robux), PRIMARY, function()
+		UI.price(rightButton(f, "", PRIMARY, function()
 			fire("ShopBuy", "product", p.key)
-		end)
+		end), p.id)
 	end
 	if #(shop.trails or {}) > 0 then
 		section(root, "TRAILS")
@@ -1295,12 +1314,12 @@ renderers.shop = function(root)
 		eggTile.AnchorPoint, eggTile.Position = Vector2.new(0, 0), UDim2.fromOffset(8, 8)
 		text(f, tostring(egg.name), 19, { Position = UDim2.fromOffset(ICON + 18, 8), Size = UDim2.new(1, -(ICON + 150), 0, 24) })
 		if egg.currency == "Robux" then
-			text(f, robux(egg.cost), 18, {
+			UI.price(text(f, "", 18, {
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -12, 0, 6),
 				Size = UDim2.fromOffset(120, 24),
 				TextXAlignment = Enum.TextXAlignment.Right,
-			})
+			}), egg.productId)
 		else
 			bananas(f, tonumber(egg.cost) or 0, 18, {
 				AnchorPoint = Vector2.new(1, 0),
@@ -1353,7 +1372,7 @@ renderers.shop = function(root)
 	for _, pet in shop.pets or {} do
 		local on = table.find(equipped, pet.uid) ~= nil
 		local bonus = math.floor((tonumber(pet.bonus) or 0) * 100 + 0.5)
-		local f = row(root, tostring(pet.name), `{pet.rarity}  +{bonus}% bananas`, nil, function(c)
+		local f = row(root, tostring(pet.name), `{pet.rarity}  +{bonus}% bananas, fetches drops from {PET_REACH[pet.rarity] or 0} studs`, nil, function(c)
 			petTile(c, tostring(pet.kind), pet.rarity)
 		end)
 		if on then

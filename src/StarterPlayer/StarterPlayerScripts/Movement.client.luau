@@ -39,11 +39,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local MoveMath = require(Shared:WaitForChild("MoveMath"))
+local Charms = require(Shared:WaitForChild("Charms")) -- four of them live here; without the charm every hook leaves the numbers as they are
 local Juice = require(script.Parent:WaitForChild("Juice"))
 
 local Ground, Momentum, Air, Jump, LA = Config.Ground, Config.Momentum, Config.Air, Config.Jump, Config.LegacyArc
 local Slide, WJ, G, P = Config.Slide, Config.WallJump, Config.Grapple, Config.Powerups
 local Ice, MB, LH = Config.Ice, Config.MonkeyBar, Config.LaunchHoop
+local ICE_GRIP = table.clone(WJ) -- Ice Grip: the same wall rules, a longer hang
+ICE_GRIP.SlideTicks = math.round(WJ.SlideTicks * Charms.num("IceGrip"))
+local SPRING_TIME = 0.6 -- s after a slide in which the jump still counts as the first one (Spring Heels)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -99,6 +103,7 @@ type State = {
 	slideTrack: AnimationTrack?,
 	slidePressedAt: number, -- Slide pressed in the air: slide on landing if within Slide.BufferTime (or still held)
 	lastSlideImpulse: number, -- slide start impulse has its own cooldown
+	springUntil: number, -- Spring Heels: a jump before this is the first one after a slide
 	slideN: Vector3, -- smoothed ground normal while sliding
 	lastPos: Vector3?,
 	legacyArc: boolean, -- authored launch in flight: air uses Config.LegacyArc until landing or a wall kick
@@ -294,8 +299,11 @@ local function findWall(s: State): (BasePart?, Vector3, BasePart?, Vector3, { Ve
 	return a and a.part, if a then a.n else Vector3.zero, k and k.part, if k then k.n else Vector3.zero, normals, if k then k.raw else Vector3.zero
 end
 
-local function applyJumpPower(s: State)
+local function applyJumpPower(s: State, now: number)
 	local m = if powerupActive("SuperJump") then P.SuperJumpMult else 1
+	if now < s.springUntil and Charms.has("SpringHeels") then
+		m *= Charms.num("SpringHeels")
+	end
 	if m ~= s.jumpMult then
 		s.jumpMult = m
 		s.hum.JumpHeight = s.baseJumpHeight * m
@@ -325,6 +333,7 @@ local function takeOff(s: State, now: number, airVel: Vector3, jumped: boolean)
 	s.airVel = airVel
 	s.jumpedSinceGround = jumped
 	s.heading = Vector3.zero
+	s.springUntil = math.min(s.springUntil, now + 0.1) -- one jump only; not at once, the Humanoid may still be about to read the height
 end
 
 ---------------------------------------------------------------- slide collision profile
@@ -447,6 +456,7 @@ end
 
 local function updateSlide(s: State, dt: number, now: number)
 	local hum, root = s.hum, s.root
+	s.springUntil = now + SPRING_TIME
 	local v = root.AssemblyLinearVelocity
 
 	-- ground plane under us: slides follow it (downhill velocity points down the slope, so gravity never fights us)
@@ -921,6 +931,13 @@ end
 
 ---------------------------------------------------------------- per-frame
 
+-- the jump button is down (a touchscreen repeats JumpRequest while it is held)
+local function jumpHeld(s: State): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.Space)
+		or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA)
+		or os.clock() - s.lastJumpRequest < 0.16
+end
+
 local function airStep(s: State, dt: number, now: number)
 	if now - s.kickPressedAt <= WJ.BufferTime and tryWallJump(s, now) then
 		s.kickPressedAt, s.jumpPressedAt = -math.huge, -math.huge -- one press, one action: no second pop on the ledge
@@ -994,9 +1011,12 @@ local function airStep(s: State, dt: number, now: number)
 		vy -= ((if vy < 0 then Jump.FallGravity else Jump.Gravity) - g0) * dt
 	end
 	vy = math.max(vy, -Jump.MaxFall)
+	if jumpHeld(s) and Charms.has("Parasol") then
+		vy = math.max(vy, -Charms.num("Parasol"))
+	end
 
 	-- reference wall slide (hang): see MoveMath.wallSlideTick
-	vy = MoveMath.wallSlideTick(s.wallSlide, wallNs, vy, wish, s.lastWallNormal, s.legacyArc, WJ)
+	vy = MoveMath.wallSlideTick(s.wallSlide, wallNs, vy, wish, s.lastWallNormal, s.legacyArc, if Charms.has("IceGrip") then ICE_GRIP else WJ)
 
 	-- clamp last, after air control, so input can never re-inject speed into a wall
 	local v2, hit = clampVelocity(s, Vector3.new(av.X, vy, av.Z), dt)
@@ -1067,6 +1087,7 @@ local function groundStep(s: State, dt: number, now: number, touchOnly: boolean)
 			UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 			or UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse
 		)
+		or Charms.has("JetPeel") -- always, sideways and backwards too
 	local ice = onIce(s, groundRay(s))
 	local mult = speedMult()
 	local cap = (if sprinting then Ground.SprintCap else Ground.WalkCap) * mult * (if ice then Ice.TopSpeedMult else 1)
@@ -1095,7 +1116,7 @@ local function step(s: State, dt: number, now: number)
 	local touchdown = s.touchdown -- consumed by this tick whatever branch runs
 	s.touchdown = false
 	s.wish = readWish(hum) -- this frame's real input (see readWish)
-	applyJumpPower(s)
+	applyJumpPower(s, now)
 	if s.lowProfile and (s.sliding or not tryStand(s)) then
 		setLow(s, true) -- re-assert every tick in case anything switched body collision back on
 	end
@@ -1243,6 +1264,7 @@ local function onCharacter(char: Model)
 		slideTrack = nil,
 		slidePressedAt = -math.huge,
 		lastSlideImpulse = -math.huge,
+		springUntil = 0,
 		slideN = UP,
 		legacyArc = false,
 		lastWallNormal = nil,

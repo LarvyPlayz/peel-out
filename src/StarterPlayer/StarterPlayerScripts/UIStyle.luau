@@ -2,6 +2,7 @@
 -- One look for every PEEL OUT screen (docs/art-revamp2/style.md, launch polish 2026-12-11): cream panels with a soft
 -- lavender outline and a lavender drop shadow, Fredoka One everywhere, chunky buttons with a darker lip, ONE teal for
 -- primary actions, gold ONLY for banana amounts. Used by Menu, Onboarding and the Pets hatch card.
+local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 
 local UI = {}
@@ -108,6 +109,29 @@ function UI.paint(b: GuiObject, style: string)
 	local p = b:FindFirstChildOfClass("UIPadding") or Instance.new("UIPadding")
 	p.PaddingBottom = UDim.new(0, 5)
 	p.Parent = b
+end
+
+-- What it costs this player, on a button or a label: Roblox's own answer (prices differ by region), never the number in Config. Until it is
+-- in: "R$ ...". If Roblox does not say: BUY, and the purchase window has the last word.
+local prices: { [string]: number } = {}
+function UI.price(b: any, id: number, pass: boolean?)
+	local key = (if pass then "pass" else "product") .. id
+	b:SetAttribute("PriceOf", key)
+	b.Text = if prices[key] then "R$ " .. prices[key] else "R$ ..."
+	if prices[key] then
+		return
+	end
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return MarketplaceService:GetProductInfoAsync(id, if pass then Enum.InfoType.GamePass else Enum.InfoType.Product)
+		end)
+		if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+			prices[key] = info.PriceInRobux
+		end
+		if b:GetAttribute("PriceOf") == key then -- the button may be about something else by now
+			b.Text = if prices[key] then "R$ " .. prices[key] else "BUY"
+		end
+	end)
 end
 
 -- Tab-bar style: no face until selected.
