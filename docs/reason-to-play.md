@@ -73,13 +73,31 @@ bring friends. Named:
 Run `Deploy("build", "Foes")` after any map rebuild. Not placed on purpose: the bramble hopper, slam totem and puff drone from `Enemies.luau`: they are still grey-box cushions
 and would look cheap next to the rest.
 
+## Stage 2 and the code half of stage 4: done, deployed, opened once (2026-12-19)
+
+| What | Where | Checked |
+|---|---|---|
+| Nine Charms, one slot, unlocked by a skin, worn with any | `Shared/Charms`, hooks in `Movement`, `Dive`, `Health`, `Baddies`, `BigChatter`, `Pets` | self-test; the strip in SKINS seen. No charm was felt in play |
+| Perks off on every clock that counts; a time with perks on is refused | `SpeedrunService.setPerks`, `mayRecord` | self-test |
+| Peel Crates: 300 / 600 / 1,000 bananas, odds per item, a free one for the first pop, each boss, day 7, every 5 levels, 3 duel wins (once a day) | `Config.Crates`, `ShopService`, `Rewards.client` | earned one by popping teeth, opened it, reel and reveal seen |
+| Titles, duel streak, three quests, the lead pet fetches drops | `Titles.client`, `EconomyService`, `Pets.client` | not seen |
+| Shop prices read from Roblox; Heart Refill, Royal Crate and the two rewarded-ad offers | `ShopService`, `AdOffer` | off until the products have ids |
+
+Owner's step, not done: create the passes and products (VIP 399, 2x Bananas 299, Pet Slots 149, bundles 25 / 49 / 99 / 199, Galaxy Egg 75, Royal Crate 99, Heart Refill 10) and put the ids
+into `Config.Shop` / `Config.Crates`. Everything with id 0 is hidden.
+
 ## Stage 3: partly done (2026-12-19)
 
 Done: real clouds under the Big Peel; late sun through the bedroom window onto the rug; darker, golden Canopy; grass, ferns and flowers lean away from you and the spin (tag Brush);
 raised wall panels; knitted socks; heart, Bananarang and crystals are models with their own light. `tools/w3/Polish.luau` does all of it to the live maps, once.
 Left alone on purpose: Starlight's light (tried darker, no better) and the Big Peel's and the Isles' (already good).
-Not done: Starlight's tubes and gravity loop, shards that stay after a smash, map paths that animate open, a four-beat story. The intro film and the stage fly-overs were not remade;
-the Giant Room's got one more shot (the bed). Every shot checked: none clips.
+Smashed things lie in pieces for 6 s. The story has its middle: the theft (intro film), the thing under the bed, the King turning over in his sleep when you take its Bananarang, the King.
+Not done: Starlight's tubes and gravity loop, a bounce chain on one planet. The intro film and the stage fly-overs were not remade; the Giant Room's got one more shot (the bed). Every
+shot checked: none clips.
+
+## Next, not started
+Fighting friends (owner, 2026-12-19). Roblox's own docs list "intentional co-play days per user" among the discovery signals (create.roblox.com/docs/discovery), so this also helps
+people find the game. Needs a decision on where it is allowed, and two real players to test.
 
 ## Things found on the way (for later stages)
 - F / R2 / click fire an active Peel Pop, and F is the Banana Finder in a world. A click also spins now: harmless, both happen.
