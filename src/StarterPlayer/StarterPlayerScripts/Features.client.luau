@@ -19,9 +19,9 @@ local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config") :: ModuleScript)
-local FeatureMath = require(Shared:WaitForChild("FeatureMath") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
+local Config = require(Shared:WaitForChild("Config"))
+local FeatureMath = require(Shared:WaitForChild("FeatureMath"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
 
 local player = Players.LocalPlayer
 local STEP_RANGE = 400 -- features farther than this from the camera are not stepped (their state is a function of time)
@@ -37,6 +37,60 @@ local F: any = {
 	fallVy = 0, -- most negative vertical speed over the last 0.2 s (landing speed for soft bounces)
 	shared = {} :: { [string]: any }, -- cross-module state (plate -> gate)
 }
+
+local moveAction: InputAction? = nil
+task.spawn(function()
+	local pm = game:GetService("StarterPlayer"):WaitForChild("PlayerModule", 30)
+	local ctx = pm and pm:WaitForChild("InputContexts", 10)
+	local char = ctx and ctx:WaitForChild("CharacterContext", 10)
+	moveAction = char and char:WaitForChild("MoveAction", 10) :: any
+end)
+
+function F.getWish(): Vector3
+	if moveAction then
+		local mv = moveAction:GetState() :: Vector2
+		if mv.Magnitude < 0.01 then
+			return Vector3.zero
+		end
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return Vector3.zero
+		end
+		local look = cam.CFrame.LookVector
+		local f = Vector3.new(look.X, 0, look.Z)
+		if f.Magnitude < 0.01 then
+			return Vector3.zero
+		end
+		f = f.Unit
+		local w = Vector3.new(-f.Z, 0, f.X) * mv.X + f * mv.Y
+		return if w.Magnitude > 0.01 then w.Unit * math.min(mv.Magnitude, 1) else Vector3.zero
+	end
+	local hum = F.hum
+	if hum then
+		local md = hum.MoveDirection
+		return Vector3.new(md.X, 0, md.Z)
+	end
+	return Vector3.zero
+end
+
+function F.getMoveInput(): Vector2
+	if moveAction then
+		return moveAction:GetState() :: Vector2
+	end
+	local hum = F.hum
+	local cam = workspace.CurrentCamera
+	if hum and cam then
+		local md = hum.MoveDirection
+		local look = cam.CFrame.LookVector
+		local f = Vector3.new(look.X, 0, look.Z)
+		if f.Magnitude > 0.01 then
+			f = f.Unit
+			local r = Vector3.new(-f.Z, 0, f.X)
+			return Vector2.new(md:Dot(r), md:Dot(f))
+		end
+	end
+	return Vector2.zero
+end
 
 -- 11 shipped sounds only (docs/Memory/roblox-builtin-sounds.md)
 local SND: { [string]: string } = {
@@ -171,9 +225,12 @@ function F.zone(m: Instance): BasePart?
 end
 
 ---------------------------------------------------------------- module registry
+-- Auto-discovers every ModuleScript in FeatureLib, including TrickShelf, PullStar, Pipe2D,
+-- GravityFlip, HydroWater, and TutorialSign.
 type Mod = { tags: { string }, attach: (Instance, string, any) -> any, step: (any, number, number, any) -> () }
 type Entry = { mod: Mod, state: any, inst: Instance }
 local entries: { Entry } = {}
+local loadedModules: { [string]: boolean } = {}
 local folder = script.Parent:WaitForChild("FeatureLib")
 for _, ms in folder:GetChildren() do
 	if ms:IsA("ModuleScript") then
@@ -182,6 +239,7 @@ for _, ms in folder:GetChildren() do
 			warn("[Features] " .. ms.Name .. " failed to load: " .. tostring(mod))
 			continue
 		end
+		loadedModules[ms.Name] = true
 		for _, tag in (mod :: Mod).tags do
 			local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 			local function add(inst: Instance)
@@ -252,7 +310,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			continue
 		end
 		local pv = e.inst :: any
-		if (pv:GetPivot().Position - eye).Magnitude < STEP_RANGE then
+		if e.state.keepAlive == true or (pv:GetPivot().Position - eye).Magnitude < STEP_RANGE then
 			local ok, err = pcall(e.mod.step :: any, e.state, now, dt, F)
 			if not ok then
 				warn("[Features] step " .. e.inst:GetFullName() .. ": " .. tostring(err))

@@ -11,9 +11,9 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config") :: ModuleScript)
-local AirRideMath = require(Shared:WaitForChild("AirRideMath") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
+local Config = require(Shared:WaitForChild("Config"))
+local AirRideMath = require(Shared:WaitForChild("AirRideMath"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
 
 local RideBody = {}
 
@@ -32,6 +32,7 @@ export type Body = {
 	face: Vector3?,
 	caughtAt: number,
 	lastPos: Vector3,
+	maxStepDist: number?,
 }
 
 -- the Hang pose (Config.Rides.Anims.Hang), loaded once per character
@@ -59,6 +60,17 @@ player.CharacterAdded:Connect(loadPose)
 
 function RideBody.free(): boolean
 	return player:GetAttribute("Ride") == nil
+end
+
+-- live character (grounded or airborne), else nil
+function RideBody.live(): (Humanoid?, BasePart?)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if hum and root and root:IsA("BasePart") and hum.Health > 0 then
+		return hum, root
+	end
+	return nil, nil
 end
 
 -- live, airborne character (the only state a ride catches from), else nil
@@ -129,10 +141,20 @@ function RideBody.drive(b: Body, v: Vector3, face: Vector3, dt: number, speed: n
 	end
 end
 
+-- body velocity v; arbitrary 3D orientation (inverted ceiling / 2D wall / star bank)
+function RideBody.driveCF(b: Body, v: Vector3, orient: CFrame, _dt: number, speed: number)
+	player:SetAttribute("RideSpeed", speed)
+	b.lv.VectorVelocity = v
+	b.root.AssemblyLinearVelocity = v
+	b.align.CFrame = orient.Rotation
+	b.root.AssemblyAngularVelocity = Vector3.zero
+end
+
 -- true if the ride must end quietly: death, removal, teleport, or something else took the Humanoid out of Physics
 function RideBody.lost(b: Body): boolean
 	local gone = b.hum.Health <= 0 or not b.root:IsDescendantOf(workspace)
-	local jumped = (b.root.Position - b.lastPos).Magnitude > 60
+	local limit = b.maxStepDist or 60
+	local jumped = (b.root.Position - b.lastPos).Magnitude > limit
 	b.lastPos = b.root.Position
 	return gone or jumped or b.hum:GetState() ~= HState.Physics
 end

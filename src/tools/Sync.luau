@@ -1,5 +1,5 @@
 -- Pull every script from src/ into Studio (Edit mode). Needs: `python -m http.server 34873 --bind 127.0.0.1` running in src/,
--- and 127.0.0.1:34873 in Assistant Settings → MCP Permissions → HTTP allow list.
+-- and 127.0.0.1:34873 in Assistant Settings -> MCP Permissions -> HTTP allow list.
 local Http = game:GetService("HttpService")
 local SES = game:GetService("ScriptEditorService")
 local base = "http://127.0.0.1:34873/"
@@ -72,6 +72,8 @@ local files = {
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Sway.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Sway" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Track.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Track" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Boulder.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Boulder" },
+	{ "StarterPlayer/StarterPlayerScripts/BloomShape.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, nil, "BloomShape" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Shallows.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Shallows" },
 	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/RingRun.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "RingRun" },
 	{ "StarterPlayer/StarterPlayerScripts/Features.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "Features" },
 	{ "ServerScriptService/PeelPopService.luau", "ModuleScript", game.ServerScriptService, nil, "PeelPopService" },
@@ -81,7 +83,24 @@ local files = {
 	{ "ReplicatedStorage/Shared/Sets.luau", "ModuleScript", game.ReplicatedStorage, "Shared", "Sets" },
 	{ "ServerScriptService/SetService.luau", "ModuleScript", game.ServerScriptService, nil, "SetService" },
 	{ "StarterPlayer/StarterPlayerScripts/SetsMenu.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "SetsMenu" },
+	{ "ReplicatedStorage/Shared/WallRunMath.luau", "ModuleScript", game.ReplicatedStorage, "Shared", "WallRunMath" },
+	{ "StarterPlayer/StarterPlayerScripts/WallRun.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "WallRun" },
+	{ "StarterPlayer/StarterPlayerScripts/SetMapGates.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "SetMapGates" },
+	{ "StarterPlayer/StarterPlayerScripts/StartMenu.client.luau", "LocalScript", game.StarterPlayer.StarterPlayerScripts, nil, "StartMenu" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/SlingRing.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "SlingRing" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/CatchPeg.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "CatchPeg" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/MovingGrapple.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "MovingGrapple" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/HydroWater.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "HydroWater" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Enemies.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Enemies" },
+	-- 1000x Nintendo/Steam Upgrade (Lane A & C): new FeatureLib mechanics + StarlightPipeway course builder
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/PullStar.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "PullStar" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/Pipe2D.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "Pipe2D" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/GravityFlip.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "GravityFlip" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/TutorialSign.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "TutorialSign" },
+	{ "StarterPlayer/StarterPlayerScripts/FeatureLib/TrickShelf.luau", "ModuleScript", game.StarterPlayer.StarterPlayerScripts, "FeatureLib", "TrickShelf" },
 }
+-- Map builders fetched on demand in Edit mode (not synced into runtime services):
+--   tools/maps/StarlightPipeway.luau, tools/maps/VinewildCanopy.luau, tools/maps/ApexGauntlet.luau, tools/maps/Lobby2.luau, tools/maps/Lobby2Dress.luau
 local out = {}
 for _, f in files do
 	local src = Http:GetAsync(base .. f[1] .. "?t=" .. os.clock())
@@ -109,4 +128,6 @@ for _, f in files do
 	end)
 	table.insert(out, f[5])
 end
+local oldGate = game.StarterPlayer.StarterPlayerScripts:FindFirstChild("Stormkeep")
+if oldGate and oldGate:IsA("LocalScript") then oldGate:Destroy() end
 return "synced: " .. table.concat(out, ", ")

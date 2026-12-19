@@ -43,3 +43,10 @@ S21_rides_kit.png
 KR1_kiterun_start_paintover_r1.png
 S22a_pinwheel_turnaround_r1.png
 S22b_kite_kit_r1.png
+# AAA Leap (2026-12-18, Gemini 4 Neon + Nano Banana concept sheets anchored to K1/KR1/S13/S20/S21)
+AAA_01_kinetic_parkour_kit.png
+AAA_02_powerups_and_enemies.png
+AAA_03_apex_gauntlet_keyart.png
+AAA_04_biome_mastery_progression.png
+AAA_05_world_map_ui.png
+AAA_06_castle_and_aurora_rift.png

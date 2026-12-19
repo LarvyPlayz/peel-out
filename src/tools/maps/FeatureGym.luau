@@ -1,12 +1,12 @@
 -- Builds Workspace.Maps.FeatureGym: one teach station per Feature Library feature (docs/art-revamp2/feature-library.md), on
 -- the plaza between Peelhaven (south) and Lantern Rooftops (north). Run in Studio Edit (execute_luau), re-runnable:
---   return loadstring(game:GetService("HttpService"):GetAsync("http://127.0.0.1:34873/tools/maps/FeatureGym.luau?t=" .. os.clock()))()
+--   return assert(loadstring(game:GetService("HttpService"):GetAsync("http://127.0.0.1:34873/tools/maps/FeatureGym.luau?t=" .. os.clock())))()
 -- Origin R = (6000, 200, 5860) (Lantern Rooftops' origin); local x east, z south. Cells 20 wide, walked from south to north,
 -- sign at each cell's south-west corner. Gym floor top 2; pits are 3 deep (top -1): a jump gets you out (apex 4.89).
 -- Not a course: no Start / Bananas. LightingPreset LANTERN.
 local Http = game:GetService("HttpService")
-local Kit = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Kit.luau?t=" .. os.clock()))()
-local FK = loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/FeatureKit.luau?t=" .. os.clock()))()(Kit)
+local Kit = assert(loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Kit.luau?t=" .. os.clock())))()
+local FK = assert(loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/FeatureKit.luau?t=" .. os.clock())))()(Kit)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config:Clone())
 local part = Kit.part
 local hex = Color3.fromHex
@@ -249,6 +249,11 @@ end
 
 Kit.sign("TRAINING YARD", L(-62, 0, 0).X + 6, L(0, FLOOR, 0).Y, L(0, 0, -13).Z, deco, Vector3.new(0, 0, 1), 9)
 slab("Approach", -62, 108, -5, -16, FLOOR) -- the walk-in strip from Peelhaven's side
+
+local tideworks = assert(loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/Tideworks.luau?t=" .. os.clock())))()
+tideworks(Kit, FK, map)
+local KineticWing = assert(loadstring(Http:GetAsync("http://127.0.0.1:34873/tools/maps/KineticWing.luau?t=" .. os.clock())))()
+KineticWing(Kit, FK, map)
 
 ---------------------------------------------------------------- checks
 for _, d in map:GetDescendants() do

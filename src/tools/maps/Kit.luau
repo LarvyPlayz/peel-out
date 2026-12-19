@@ -9,7 +9,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local Kit = { count = 0 }
 
--- Saturated toy-box palette (docs/burg-maps.md §3): each mechanic owns a colour family —
+-- Saturated toy-box palette (docs/burg-maps.md sec. 3): each mechanic owns a colour family -
 -- bounce = mushroomRed / backyard trampoline, wall kick = cream plaster + one matte amber band, sticky = stickyGreen, slide = ice, grab = gold.
 local C = {
 	cream = Color3.fromHex("FFF7E8"), mint = Color3.fromHex("7FE3A6"), lav = Color3.fromHex("B9A2FF"),
@@ -22,14 +22,14 @@ local C = {
 	woodWarm = Color3.fromHex("E89D4F"), slate = Color3.fromHex("2E3440"),
 	plaster = Color3.fromHex("FFF4E0"), amber = Color3.fromHex("FFB870"), stone = Color3.fromHex("F4E9D4"),
 	charcoal = Color3.fromHex("2A2D34"), vinyl = Color3.fromHex("2B6BE6"), steel = Color3.fromHex("A7ADB4"),
-	-- glow kit + Starlight dressing (Fable §2.5 / §2.8 B)
+	-- glow kit + Starlight dressing (Fable sec. 2.5 / sec. 2.8 B)
 	timber = Color3.fromHex("4A3525"), iron = Color3.fromHex("3C3D42"), brass = Color3.fromHex("E5B94E"),
 	lantern = Color3.fromHex("FFB45A"), bulb = Color3.fromHex("FFD080"), fungi = Color3.fromHex("45F0DF"),
 	ivy = Color3.fromHex("2E9E56"), ivyLight = Color3.fromHex("48C76A"), ivyDeep = Color3.fromHex("23694A"),
 	aquaTile = Color3.fromHex("35C6D9"), signWood = Color3.fromHex("6B4A2E"), medallion = Color3.fromHex("A99A84"),
 }
 local SMOOTH, NEON, WOOD, METAL = Enum.Material.SmoothPlastic, Enum.Material.Neon, Enum.Material.Wood, Enum.Material.Metal
-local UP = CFrame.Angles(0, 0, math.rad(90)) -- cylinder axis (X) → vertical
+local UP = CFrame.Angles(0, 0, math.rad(90)) -- cylinder axis (X) -> vertical
 Kit.C = C
 local assets = RS:FindFirstChild("Assets")
 
@@ -161,7 +161,7 @@ function Kit.island(name: string, x: number, topY: number, z: number, radius: nu
 	return m
 end
 
--- Deck is 2 thick (no collidable part thinner than 2 studs, spec §2.8); its top runs along a→b.
+-- Deck is 2 thick (no collidable part thinner than 2 studs, spec sec. 2.8); its top runs along a->b.
 function Kit.bridge(a: Vector3, b: Vector3, width: number, parent: Instance, name: string?)
 	local len = (b - a).Magnitude
 	local top = CFrame.lookAt((a + b) / 2, b)
@@ -175,7 +175,7 @@ function Kit.bridge(a: Vector3, b: Vector3, width: number, parent: Instance, nam
 	return deck, rails[1], rails[2]
 end
 
--- Downhill ramp + 6-stud 5° up-lip; returns the lip end and every part (decks, rails) for restyling.
+-- Downhill ramp + 6-stud 5 deg up-lip; returns the lip end and every part (decks, rails) for restyling.
 local function ramp(a: Vector3, dir: Vector3, len: number, parent: Instance, name: string, width: number?, pitch: number?): (Vector3, { BasePart }, { BasePart })
 	local p = math.rad(pitch or 15)
 	local down = a + Vector3.new(0, -len * math.sin(p), 0) + dir * (len * math.cos(p))
@@ -185,7 +185,7 @@ local function ramp(a: Vector3, dir: Vector3, len: number, parent: Instance, nam
 	return lipEnd, { d1, d2 }, { r1, r2, r3, r4 }
 end
 
--- Downhill ramp of length len from top point `a` along flat unit `dir` at `pitch`° (default 15), then a 6-stud 5° up-lip.
+-- Downhill ramp of length len from top point `a` along flat unit `dir` at `pitch` deg (default 15), then a 6-stud 5 deg up-lip.
 -- Returns the lip's end point (the take-off edge).
 function Kit.rampWithLip(a: Vector3, dir: Vector3, len: number, parent: Instance, name: string, width: number?, pitch: number?): Vector3
 	return (ramp(a, dir, len, parent, name, width, pitch))
@@ -205,10 +205,10 @@ function Kit.iceRamp(a: Vector3, dir: Vector3, len: number, parent: Instance, na
 		sheen:SetAttribute("Speed", 2.5)
 		CollectionService:AddTag(sheen, "WaterFlow")
 	end
-	for i, r in rails do -- rails come in (−1, +1) side pairs; Kit.bridge put them at x ±(w/2 − 0.3), 1.8 above the deck top
+	for i, r in rails do -- rails come in (-1, +1) side pairs; Kit.bridge put them at x +/-(w/2 - 0.3), 1.8 above the deck top
 		local side = if i % 2 == 1 then -1 else 1
 		r.Size = Vector3.new(0.6, 2.2, r.Size.Z)
-		r.CFrame = r.CFrame * CFrame.new(side * 0.6, -2.7, 0) -- spans deck top −2 … +0.2, outer face 0.6 past the deck side
+		r.CFrame = r.CFrame * CFrame.new(side * 0.6, -2.7, 0) -- spans deck top -2 ... +0.2, outer face 0.6 past the deck side
 		r.Color, r.Material, r.Reflectance = C.aquaTile, Enum.Material.CeramicTiles, 0.08
 	end
 	return lipEnd
@@ -220,7 +220,7 @@ function Kit.ladder(x: number, y0: number, y1: number, z: number, parent: Instan
 end
 
 -- Visual sleeve wrapped round a thin wall slab (both broad faces), `proud` past each. Face coords: `along` the long axis,
--- `y` up, extent w × h; `roll` turns it in the face plane (leaf diamonds). Props, so wall rays only ever see the body.
+-- `y` up, extent w x h; `roll` turns it in the face plane (leaf diamonds). Props, so wall rays only ever see the body.
 local function sleeve(cf: CFrame, size: Vector3, parent: Instance, name: string, along: number, y: number, w: number, h: number,
 	proud: number, color: Color3, mat: Enum.Material?, roll: number?): BasePart
 	local thinX = size.X <= size.Z
@@ -230,9 +230,9 @@ local function sleeve(cf: CFrame, size: Vector3, parent: Instance, name: string,
 		Material = mat or SMOOTH }, parent)
 end
 
--- Wall-jumpable wall (2B canon): clean cream plaster body in a dark timber frame — end posts, cap + sill rails, a post every
--- ~15 studs on long walls — and one matte amber band, so cream kick walls are the lightest verticals in any scene.
--- Frame 0.15 proud, band 0.1 (≤ 0.18 rule). Body CFrame / Size untouched. 6 parts + 1 per extra post.
+-- Wall-jumpable wall (2B canon): clean cream plaster body in a dark timber frame - end posts, cap + sill rails, a post every
+-- ~15 studs on long walls - and one matte amber band, so cream kick walls are the lightest verticals in any scene.
+-- Frame 0.15 proud, band 0.1 (<= 0.18 rule). Body CFrame / Size untouched. 6 parts + 1 per extra post.
 -- `trim` (garden wall): the two timber rails become a 2-stud slate base course + a 1.2-stud tile coping, 0.18 proud, flush with
 -- the wall's bottom / top. Same part count.
 function Kit.wjWall(cf: CFrame, size: Vector3, parent: Instance, trim: { base: Color3, cap: Color3 }?)
@@ -257,7 +257,7 @@ function Kit.wjWall(cf: CFrame, size: Vector3, parent: Instance, trim: { base: C
 end
 
 -- Sticky wall: the ONE surface you may kick again and again (tag "StickyWall"). Deep-green body overgrown with matte garden ivy:
--- 4 vine strands tilted ±4° (never parallel) + 12 staggered leaf clusters in 3 sizes and 2 greens (≤ 0.15 proud, ZERO Neon) —
+-- 4 vine strands tilted +/-4 deg (never parallel) + 12 staggered leaf clusters in 3 sizes and 2 greens (<= 0.15 proud, ZERO Neon) -
 -- unmistakably not a cream kick wall. Leaves stay inside the face on a 10-wide wall. 17 parts.
 local LEAVES = { -- x, y (fractions of the face), size, green (1 light / 2 mid)
 	{ -0.3, -0.38, 1.4, 1 }, { 0.22, -0.3, 2.2, 2 }, { -0.12, -0.16, 3.0, 1 }, { 0.36, -0.06, 1.4, 2 }, { -0.33, 0.04, 2.2, 2 },
@@ -278,11 +278,11 @@ function Kit.stickyWall(cf: CFrame, size: Vector3, parent: Instance)
 	return w
 end
 
--- Overhead grab bar along flat `dir`: gold bar + cobalt end knobs + invisible "MonkeyBar" trigger (width × 2.8 × 3.6). 4 parts.
+-- Overhead grab bar along flat `dir`: gold bar + cobalt end knobs + invisible "MonkeyBar" trigger (width x 2.8 x 3.6). 4 parts.
 -- Trigger is CanTouch only (no collide / query) so it never reads as a wall or floor to movement rays.
 function Kit.monkeyBar(pos: Vector3, width: number, dir: Vector3, parent: Instance): BasePart
 	local flat = Vector3.new(dir.X, 0, dir.Z).Unit
-	local cf = CFrame.lookAt(pos, pos + flat) * CFrame.Angles(0, math.rad(90), 0) -- local X → dir
+	local cf = CFrame.lookAt(pos, pos + flat) * CFrame.Angles(0, math.rad(90), 0) -- local X -> dir
 	local trig = part({ Name = "MonkeyBar", Size = Vector3.new(width, 2.8, 3.6), CFrame = cf, Transparency = 1,
 		CanCollide = false, CanTouch = true, CanQuery = false }, parent)
 	CollectionService:AddTag(trig, "MonkeyBar")
@@ -294,7 +294,7 @@ function Kit.monkeyBar(pos: Vector3, width: number, dir: Vector3, parent: Instan
 	return trig
 end
 
--- `count` bars from `a` to `b` (bars lie across the travel line), tied into one ladder by two cobalt side rails. 4·count + 2 parts.
+-- `count` bars from `a` to `b` (bars lie across the travel line), tied into one ladder by two cobalt side rails. 4/count + 2 parts.
 function Kit.monkeyBarRow(a: Vector3, b: Vector3, count: number, parent: Instance, width: number?)
 	local w = width or 8
 	local travel = b - a
@@ -324,7 +324,7 @@ function Kit.grapple(pos: Vector3, parent: Instance, craneBase: Vector3?)
 		end
 	else
 		local a, side = RING_R * math.cos(math.pi / 8), 2 * RING_R * math.sin(math.pi / 8) + 0.12
-		for k = 0, 7 do -- octagon in the XY plane, each segment tangent at angle θ
+		for k = 0, 7 do -- octagon in the XY plane, each segment tangent at angle theta
 			local th = k * math.pi / 4
 			prop({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(side, 0.5, 0.5),
 				CFrame = CFrame.new(pos + Vector3.new(math.cos(th) * a, math.sin(th) * a, 0)) * CFrame.Angles(0, 0, th + math.pi / 2),
@@ -350,14 +350,14 @@ function Kit.grapple(pos: Vector3, parent: Instance, craneBase: Vector3?)
 	return anchor
 end
 
--- Rotation that tips a pad's UpVector `deg`° toward flat direction `dir` (for angled bounce pads).
+-- Rotation that tips a pad's UpVector `deg` deg toward flat direction `dir` (for angled bounce pads).
 function Kit.tiltToward(dir: Vector3, deg: number): CFrame
 	local flat = Vector3.new(dir.X, 0, dir.Z).Unit
-	return CFrame.lookAt(Vector3.zero, flat) * CFrame.Angles(-math.rad(deg), 0, 0) -- lookAt forward is -Z; −angle about X tips +Y toward it
+	return CFrame.lookAt(Vector3.zero, flat) * CFrame.Angles(-math.rad(deg), 0, 0) -- lookAt forward is -Z; -angle about X tips +Y toward it
 end
 
 -- Invisible generous bounce hitbox (tag "BouncePad", attrs Power + BounceStyle); the visible prop rides inside it.
--- `tilt` rotates it (angled pads launch along UpVector × Power).
+-- `tilt` rotates it (angled pads launch along UpVector x Power).
 local function padHitbox(pos: Vector3, power: number, parent: Instance, tilt: CFrame?, size: Vector3, style: string): (BasePart, CFrame)
 	local cf = CFrame.new(pos) * (tilt or CFrame.identity)
 	local hit = part({ Name = "BouncePad", Size = size, CFrame = cf, Transparency = 1, CanCollide = true }, parent)
@@ -367,15 +367,15 @@ local function padHitbox(pos: Vector3, power: number, parent: Instance, tilt: CF
 	return hit, cf
 end
 
--- Spotted red toadstool. Hitbox 10 × 1.8 × 10 centred on `pos` (top = pos + 0.9); the dome "Cap" crowns 0.3 above it
--- (feet sink in a touch = squish), cream gills + stem hang below (stem bottom pos − 6: floats fine over the void). 9 parts.
+-- Spotted red toadstool. Hitbox 10 x 1.8 x 10 centred on `pos` (top = pos + 0.9); the dome "Cap" crowns 0.3 above it
+-- (feet sink in a touch = squish), cream gills + stem hang below (stem bottom pos - 6: floats fine over the void). 9 parts.
 local DOTS = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 1 } } -- {angle step, ring}: top dot + 4 round the shoulder
 function Kit.mushroom(pos: Vector3, power: number, parent: Instance, tilt: CFrame?): BasePart
 	local hit, cf = padHitbox(pos, power, parent, tilt, Vector3.new(10, 1.8, 10), "Mushroom")
 	prop({ Name = "Stem", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4.2, 4.2, 4.2), CFrame = cf * CFrame.new(0, -3.9, 0) * UP, Color = C.cream }, hit)
 	prop({ Name = "Gills", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 9.4, 9.4), CFrame = cf * CFrame.new(0, -1.7, 0) * UP, Color = C.wall2 }, hit)
 	ellipsoid({ Name = "Cap", Size = Vector3.new(10.5, 3.2, 10.5), CFrame = cf * CFrame.new(0, -0.4, 0), Color = C.mushroomRed }, hit)
-	-- cap = ellipsoid centre −0.4, semi-axes 5.25 / 1.6: shoulder dots at r 3.3 sit at y −0.4 + 1.6·√(1 − (3.3/5.25)²) ≈ 0.84, surface tilt ≈ 14°
+	-- cap = ellipsoid centre -0.4, semi-axes 5.25 / 1.6: shoulder dots at r 3.3 sit at y -0.4 + 1.6/sqrt(1 - (3.3/5.25)^2) ~ 0.84, surface tilt ~ 14 deg
 	for _, d in DOTS do
 		local r = d[2] * 3.3
 		ellipsoid({ Name = "Dot", Size = Vector3.new(2.3, 0.8, 2.3), Color = Color3.new(1, 1, 1),
@@ -384,9 +384,9 @@ function Kit.mushroom(pos: Vector3, power: number, parent: Instance, tilt: CFram
 	return hit
 end
 
--- Backyard trampoline (Fable's seating ruling). Hitbox 10 × height × 10 centred on `pos` (height 1.4 default: Flow Lab / Kit.bounce
+-- Backyard trampoline (Fable's seating ruling). Hitbox 10 x height x 10 centred on `pos` (height 1.4 default: Flow Lab / Kit.bounce
 -- hitboxes stay byte-identical; C2/C3 pass 2.6 with pos = deck + 1.3). The bed top is ALWAYS flush with the hitbox top (+h/2):
--- Blender mesh at uniform 0.935 (10.4 wide × 2.57 tall) with its feet origin at top − 2.57 (on h 1.4 the bottom 1.17 of leg tucks
+-- Blender mesh at uniform 0.935 (10.4 wide x 2.57 tall) with its feet origin at top - 2.57 (on h 1.4 the bottom 1.17 of leg tucks
 -- into the deck, ~1.07 of open air stays under the pad). Fallback: open 6-tube steel ring, 4 splayed legs down to the deck (no
 -- under-disc), royal-blue vinyl pad, pale stitch ring, charcoal rubber "Mat" (WorldFX squashes it). No Neon. 13 parts.
 function Kit.trampoline(pos: Vector3, power: number, parent: Instance, tilt: CFrame?, height: number?): BasePart
@@ -409,7 +409,7 @@ function Kit.trampoline(pos: Vector3, power: number, parent: Instance, tilt: CFr
 		prop({ Name = "Frame", Shape = Enum.PartType.Cylinder, Size = Vector3.new(R + 0.2, 0.4, 0.4),
 			CFrame = cf * CFrame.Angles(0, th, 0) * CFrame.new(0, ringY, -a), Color = C.steel, Material = METAL }, hit)
 	end
-	for k = 0, 3 do -- legs splay from under the ring (r 4.5) out to the deck (r 5.3, y −h/2)
+	for k = 0, 3 do -- legs splay from under the ring (r 4.5) out to the deck (r 5.3, y -h/2)
 		local yaw = cf * CFrame.Angles(0, math.pi / 6 + k * math.pi / 2, 0)
 		rod("Leg", yaw * Vector3.new(0, ringY - 0.1, -4.5), yaw * Vector3.new(0, -h / 2, -5.3), 0.4, C.steel, METAL, hit)
 	end
@@ -427,7 +427,7 @@ end
 
 -- Stylised tree: Blender `asset` when named and present, else a warm trunk + a lumpy 6-lobe crown in 3 greens (7 parts, all props).
 -- PuffyCloudTree is never used: its baked grey / candy TextureID ignores tinting (Fable C1 B2). Interim until the wave-2 tree mesh.
--- No `asset`: alternates the RoundTree_A / RoundTree_B meshes (art revamp, locked.md §3), same fallback when they're missing.
+-- No `asset`: alternates the RoundTree_A / RoundTree_B meshes (art revamp, locked.md sec. 3), same fallback when they're missing.
 local CROWN_LIGHT, CROWN_DEEP = Color3.fromHex("5ED47E"), Color3.fromHex("2FA352")
 local treeN = 0
 function Kit.tree(pos: Vector3, parent: Instance, scale: number?, asset: string?): Instance
@@ -436,7 +436,7 @@ function Kit.tree(pos: Vector3, parent: Instance, scale: number?, asset: string?
 		asset = if treeN % 2 == 1 then "RoundTree_A" else "RoundTree_B"
 	end
 	if asset ~= "PuffyCloudTree" then
-		local found = Kit.dress(asset, pos, parent, scale)
+		local found = Kit.dress(asset :: string, pos, parent, scale)
 		if found then
 			return found
 		end
@@ -462,7 +462,7 @@ function Kit.banner(pos: Vector3, color: Color3, parent: Instance)
 	prop({ Name = "Pennant", Size = Vector3.new(0.2, 2.8, 4.2), CFrame = cf * CFrame.new(0, 8.4, 2.3), Color = color }, parent)
 end
 
--- Sculpted fallback banana (spec §3.1 step 3): five overlapping golden segments on an arc + brown stem + dark tip. 7 parts.
+-- Sculpted fallback banana (spec sec. 3.1 step 3): five overlapping golden segments on an arc + brown stem + dark tip. 7 parts.
 local BANANA_DIA = { 0.5, 0.78, 0.9, 0.78, 0.5 }
 local function sculptBanana(pose: CFrame, parent: Instance): Model
 	local m = Instance.new("Model")
@@ -519,20 +519,25 @@ function Kit.sign(text: string, x: number, topY: number, z: number, parent: Inst
 	local f = facing or Vector3.zAxis
 	local base = CFrame.lookAt(Vector3.new(x, topY, z), Vector3.new(x, topY, z) + Vector3.new(f.X, 0, f.Z))
 	local w = width or math.clamp((utf8.len(text) or #text) * 0.3, 5, 9)
-	local board = prop({ Name = "Sign", Size = Vector3.new(w, 2.6, 0.4), CFrame = base * CFrame.new(0, 3.9, 0), Color = C.signWood, Material = WOOD }, parent)
+	local board = prop({ Name = "Sign", Size = Vector3.new(w, 2.6, 0.32), CFrame = base * CFrame.new(0, 3.9, 0),
+		Color = Color3.fromHex("FFF1CF"), Material = Enum.Material.Plaster, Variant = "L2_Stucco" }, parent)
 	for _, s in { -1, 1 } do
-		prop({ Name = "SignPost", Size = Vector3.new(0.8, 5.6, 0.8), CFrame = base * CFrame.new(s * (w / 2 + 0.4), 2.8, 0), Color = C.timber,
-			Material = WOOD }, parent)
+		local xPost = s * (w / 2 + 0.22)
+		prop({ Name = "SignPost", Size = Vector3.new(0.48, 5.68, 0.52), CFrame = base * CFrame.new(xPost, 2.84, 0),
+			Color = Color3.fromHex("B47142"), Material = Enum.Material.WoodPlanks, Variant = "L2_Planks" }, parent)
+		prop({ Name = "Rail", Size = Vector3.new(w + 1.18, 0.28, 0.57), CFrame = base * CFrame.new(0, 3.9 + s * 1.4, 0),
+			Color = Color3.fromHex("D59954"), Material = Enum.Material.WoodPlanks, Variant = "L2_Planks" }, parent)
+		prop({ Name = "Binding", Size = Vector3.new(0.55, 0.25, 0.58), CFrame = base * CFrame.new(xPost, 2.2, 0), Color = Color3.fromHex("2FB8A6") }, parent)
 	end
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local g = Instance.new("SurfaceGui")
-		g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence = face, Enum.SurfaceGuiSizingMode.PixelsPerStud, 40, 0.2
+		g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence = face, Enum.SurfaceGuiSizingMode.PixelsPerStud, 64, 0.12
 		local t = Instance.new("TextLabel")
 		t.Size, t.Position = UDim2.fromScale(0.92, 0.8), UDim2.fromScale(0.04, 0.1)
 		t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.FredokaOne, true
-		t.Text, t.TextColor3 = text, Color3.fromHex("FFF1DC")
+		t.Text, t.TextColor3 = text, Color3.fromHex("392542")
 		local st = Instance.new("UIStroke")
-		st.Color, st.Thickness = Color3.fromHex("2B1E14"), 2
+		st.Color, st.Thickness = Color3.fromHex("FFF9E5"), 1
 		st.Parent = t
 		t.Parent = g
 		g.Parent = board
@@ -541,7 +546,7 @@ function Kit.sign(text: string, x: number, topY: number, z: number, parent: Inst
 end
 
 -- Checkpoint CP#: flush matte stone floor medallion (top 0.05 above `top`, a point on the ground) with a brass inset disc.
--- No glow plate; never trips you (spec §2.8). 2 parts.
+-- No glow plate; never trips you (spec sec. 2.8). 2 parts.
 function Kit.checkpoint(i: number, top: Vector3, parent: Instance)
 	local cf = CFrame.new(top - Vector3.new(0, 0.1, 0)) * UP
 	local cp = prop({ Name = "CP" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8, 8), CFrame = cf, Color = C.medallion }, parent)
@@ -550,9 +555,9 @@ function Kit.checkpoint(i: number, top: Vector3, parent: Instance)
 	return cp
 end
 
--- Hanging lantern, origin = its top iron ring (the Sway hinge), body hangs 3.4 below. Mesh when imported (Glass → amber Neon),
+-- Hanging lantern, origin = its top iron ring (the Sway hinge), body hangs 3.4 below. Mesh when imported (Glass -> amber Neon),
 -- else iron hood + amber Neon glass + flared tassel. Warm PointLight; tagged "Sway" (WorldFX swings it, flickers the light).
--- `bracketDir` (wall → lantern) adds a static timber wall arm + brace, outside the swinging Model. 3 (+2) parts.
+-- `bracketDir` (wall -> lantern) adds a static timber wall arm + brace, outside the swinging Model. 3 (+2) parts.
 function Kit.hangingLantern(pos: Vector3, parent: Instance, bracketDir: Vector3?): Instance
 	local m = visual("HangingLantern", CFrame.new(pos), 1, parent)
 	local glass: BasePart? = nil
@@ -588,7 +593,7 @@ function Kit.hangingLantern(pos: Vector3, parent: Instance, bracketDir: Vector3?
 	return lamp
 end
 
--- Bioluminescent fungi cluster at pos (ground point). Mesh FungiCluster_<variant> when imported (Caps → teal Neon), else a mossy
+-- Bioluminescent fungi cluster at pos (ground point). Mesh FungiCluster_<variant> when imported (Caps -> teal Neon), else a mossy
 -- mound + 3 cream stems + 3 teal Neon caps. Soft teal PointLight; tagged "GlowBreathe" (WorldFX breathes it, lights the 4
 -- nearest). Keep clusters away from the red bounce toadstools. 7 parts.
 local SHROOMS = { { 0.3, 0.2, 1.7, 1.5 }, { -0.7, 0.4, 1.2, 1.1 }, { 0.5, -0.8, 0.9, 0.85 } } -- x, z, stem h, cap dia
@@ -625,9 +630,9 @@ function Kit.fungi(pos: Vector3, parent: Instance, variant: string?, scale: numb
 end
 
 -- Cliff skirt module. `cf` = top-centre of its flat back plane on a deck/outer face, +Z pointing OUT (away from the face).
--- CliffSkirt_<variant> mesh (20 × 18 × ~5.5 at scale 1, tileable ends) recoloured via its Rock / Grass objects; fallback = a
--- 0.15-proud grass lip over one tapered faceted rock wedge (overhang lip 1.2 down, tapering back to the face 18·scale down;
--- the variant skews its width / yaw so neighbours don't repeat). `width` (default 20·scale) stretches the module along its face only,
+-- CliffSkirt_<variant> mesh (20 x 18 x ~5.5 at scale 1, tileable ends) recoloured via its Rock / Grass objects; fallback = a
+-- 0.15-proud grass lip over one tapered faceted rock wedge (overhang lip 1.2 down, tapering back to the face 18/scale down;
+-- the variant skews its width / yaw so neighbours don't repeat). `width` (default 20/scale) stretches the module along its face only,
 -- so one height can tile any run. Non-colliding / non-query. 2 parts.
 function Kit.cliffSkirt(cf: CFrame, parent: Instance, variant: string?, rockColor: Color3?, grassColor: Color3?, scale: number?, width: number?): Instance?
 	local s = scale or 1
@@ -651,7 +656,7 @@ function Kit.cliffSkirt(cf: CFrame, parent: Instance, variant: string?, rockColo
 		return m
 	end
 	prop({ Name = "CliffGrass", Size = Vector3.new(w, 1.2, 0.6), CFrame = cf * CFrame.new(0, -0.6, -0.15), Color = grass }, parent)
-	-- Rx(π) flips a wedge so its right angle sits at (back, top): top face juts out `d`, the slope tapers back to the face below
+	-- Rx(pi) flips a wedge so its right angle sits at (back, top): top face juts out `d`, the slope tapers back to the face below
 	local yaw = if variant == "B" then 4 elseif variant == "C" then -4 else 0
 	local d, h = 4.2 * s, 18 * s - 1.2
 	prop({ Class = "WedgePart", Name = "CliffRock", Size = Vector3.new(if variant == "A" then w else w * 0.94, h, d),
@@ -660,7 +665,7 @@ function Kit.cliffSkirt(cf: CFrame, parent: Instance, variant: string?, rockColo
 end
 
 -- Festoon: dark cord sagging from a to b with `bulbCount` (6) warm Neon bulbs on tiny dark sockets. The cord is Beams between
--- the sockets (no parts); no PointLights. 2 + 2·n parts.
+-- the sockets (no parts); no PointLights. 2 + 2/n parts.
 function Kit.stringLights(a: Vector3, b: Vector3, parent: Instance, bulbCount: number?)
 	local n = bulbCount or 6
 	local sag = math.max(1, (b - a).Magnitude * 0.07)
@@ -750,7 +755,7 @@ function Kit.cloudSea(center: Vector3, rMin: number, rMax: number, n: number, se
 	return sea
 end
 
--- ── Trim helpers. All props: no collide / touch / query. ──
+-- -- Trim helpers. All props: no collide / touch / query. --
 
 -- Matte light-stone trim line (was a neon glow line): ledge edges, start rings. 1 part.
 function Kit.glow(cf: CFrame, size: Vector3, parent: Instance): BasePart

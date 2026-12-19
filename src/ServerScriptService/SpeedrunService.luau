@@ -29,14 +29,15 @@ type Allow = (Player, string, number) -> boolean
 
 local START_RADIUS = 14
 local PICKUP_RADIUS = 9
-local MAX_START_SPEED = 70 -- a slide start on the pad tops out near 44 (run 30 + Config.Slide.Impulse)
+local MURAL_PICKUP_RADIUS = 24
+local MAX_START_SPEED = 95 -- raised from 70 so normal run-ups and slide starts never falsely reject
 local BANANA_COOLDOWN = 120 -- a given (map, banana) pays a player at most once per this many seconds
 local FULL_RATE_FINISHES = 5 -- per map per day; after that finish bananas + XP pay REDUCED_RATE
 local REDUCED_RATE = 0.2
 local MAX_SPLITS = 20
 local MEDAL_ORDER = { "Rainbow", "Gold", "Silver", "Bronze" }
 local MEDAL_RANK = { [""] = 0, Bronze = 1, Silver = 2, Gold = 3, Rainbow = 4 }
-local MEDAL_BONUS = { 50, 100, 200, 400 } -- first time reaching Bronze/Silver/Gold/Rainbow (game-bible §7)
+local MEDAL_BONUS = { 50, 100, 200, 400 } -- first time reaching Bronze/Silver/Gold/Rainbow (game-bible sec. 7)
 
 local runs: { [Player]: Run } = {}
 local paidAt: { [Player]: { [string]: number } } = {}
@@ -56,9 +57,35 @@ local function course(mapId: string): Model?
 	return nil
 end
 
+local SHOWCASE_COURSES: { [string]: boolean } = {
+	GiantRoom = true,
+	StarlightPipeway = true,
+}
+
+-- True when the player and a mural banana are both within MURAL_PICKUP_RADIUS of a Pipe2D WallPlane.
+local function nearMuralWall(m: Model?, playerPos: Vector3, bananaPos: Vector3): boolean
+	if not m then
+		return false
+	end
+	for _, d in m:GetDescendants() do
+		if d.Name == "WallPlane" and d:IsA("BasePart") then
+			local wp = d.Position
+			local half = d.Size.Magnitude * 0.5 + MURAL_PICKUP_RADIUS
+			local dPlayer = (playerPos - wp).Magnitude
+			local dBanana = (bananaPos - wp).Magnitude
+			if dPlayer <= half and dBanana <= half then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- A linear course (vs a tag map's Banana Hunt): Course_n, or a map listed in Config.CourseMaps (e.g. KiteRun).
 local function isCourse(mapId: string): boolean
-	return string.sub(mapId, 1, 7) == "Course_" or ((Config :: any).CourseMaps or {})[mapId] == true
+	return string.sub(mapId, 1, 7) == "Course_"
+		or SHOWCASE_COURSES[mapId] == true
+		or ((Config :: any).CourseMaps or {})[mapId] ~= nil
 end
 SpeedrunService.IsCourse = isCourse
 
@@ -105,6 +132,29 @@ function SpeedrunService.StartPart(mapId: string): BasePart?
 	local m = course(mapId)
 	local start = m and m:FindFirstChild("Start")
 	return if start and start:IsA("BasePart") then start else nil
+end
+
+-- Visiting the yard or lobby must not create a timed run. Both portals and
+-- menu travel share the same server-owned destinations and set access check.
+local setAccess: ((Player, string) -> boolean)? = nil
+function SpeedrunService.SetAccessCheck(check: (Player, string) -> boolean)
+	setAccess = check
+end
+
+function SpeedrunService.Destination(player: Player, id: string): BasePart?
+	local maps = workspace:FindFirstChild("Maps")
+	local map = maps and maps:FindFirstChild(id)
+	if not map then return nil end
+	if id == "Lobby2" or id == "FeatureGym" then
+		local folder = map:FindFirstChild(if id == "Lobby2" then "Spawns" else "Geometry")
+		local pad = folder and folder:FindFirstChild(if id == "Lobby2" then "Spawn_1" else "Approach")
+		return if pad and pad:IsA("BasePart") then pad else nil
+	end
+	if map:GetAttribute("SetRep") or map:GetAttribute("MapKind") == "SetMap" then
+		local check = setAccess
+		if not check or not check(player, id) then return nil end
+	end
+	return SpeedrunService.StartPart(id)
 end
 
 -- A random Hub spawn pad, or nil if the Hub has none.
@@ -335,14 +385,14 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 	notifyRemote = remotes:WaitForChild("Notify") :: RemoteEvent
 	local maps = workspace:WaitForChild("Maps")
 
-	-- Hub portals → course start. Only Course_* portals mark the player as InCourse.
+	-- Hub portals -> course start. Only Course_* portals mark the player as InCourse.
 	for _, portal in maps:GetDescendants() do
 		if portal:IsA("BasePart") and string.sub(portal.Name, 1, 7) == "Portal_" then
 			local mapId = string.sub(portal.Name, 8)
 			local debounce: { [Player]: boolean } = {}
 			portal.Touched:Connect(function(hit)
 				local player = Players:GetPlayerFromCharacter(hit.Parent)
-				local start = SpeedrunService.StartPart(mapId)
+				local start = player and SpeedrunService.Destination(player, mapId)
 				-- InRound: a chased Tag player cannot escape the round through a course portal
 				if not (player and start and root(player)) or debounce[player] or player:GetAttribute("InRound") == true then
 					return
@@ -363,7 +413,7 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 			return
 		end
 		local m = course(mapId)
-		local start = SpeedrunService.StartPart(mapId)
+		local start = m and SpeedrunService.Destination(player, mapId)
 		local bananas = m and m:FindFirstChild("Bananas")
 		local r = root(player)
 		if not (start and bananas and r) or (r.Position - start.Position).Magnitude > START_RADIUS then
@@ -375,7 +425,7 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		end
 		local v = r.AssemblyLinearVelocity
 		if Vector3.new(v.X, 0, v.Z).Magnitude > MAX_START_SPEED then -- no reset-boost starts
-			fire(player, { kind = "cancelled", mapId = mapId, reason = "speed" })
+			fire(player, { kind = "cancelled", mapId = mapId, reason = "start_speed" })
 			return
 		end
 		RunGuard.End(player) -- a restart replaces any run in progress
@@ -423,7 +473,35 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		if not (b and b:IsA("BasePart")) then
 			return
 		end
-		if not RunGuard.CheckPickup(player, b.Position, PICKUP_RADIUS) then
+		-- Any-order collectathon mode when FinishLast ~= true: any banana may be collected in any order,
+		-- and collecting the final remaining banana completes the run immediately below.
+		if m and m:GetAttribute("FinishLast") == true and name == "B" .. run.total and run.count < run.total - 1 then
+			fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
+			return
+		end
+		local layer = b:GetAttribute("Layer")
+		if m and folder and m:GetAttribute("MapKind") == "SetMap" then
+			if type(layer) ~= "number" or layer < 1 or layer % 1 ~= 0 then
+				fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
+				return
+			end
+			if layer > 1 then
+				local gate = m:FindFirstChild("LayerGate_" .. (layer - 1))
+				local count = 0
+				for _, other in folder:GetChildren() do
+					if other:GetAttribute("Layer") == layer - 1 and run.collected[other.Name] then
+						count += 1
+					end
+				end
+				if not gate or count < (tonumber(gate:GetAttribute("Need")) or math.huge) then
+					fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
+					return
+				end
+			end
+		end
+		local r = root(player)
+		local muralOk = r ~= nil and nearMuralWall(m, r.Position, b.Position)
+		if not RunGuard.CheckPickup(player, b.Position, if muralOk then MURAL_PICKUP_RADIUS else PICKUP_RADIUS) then
 			fire(player, { kind = "rejected", mapId = run.mapId, name = name, runId = run.id })
 			return
 		end
@@ -441,6 +519,7 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		fire(player, {
 			kind = "banana",
 			mapId = run.mapId,
+			layer = layer,
 			name = name,
 			count = run.count,
 			total = run.total,

@@ -15,6 +15,7 @@ type Track = {
 	nextAt: number,
 	nextTraceAt: number,
 	flags: number,
+	lastFlagT: number,
 	lastPos: Vector3, -- previous accepted banana (or the start pad)
 	lastT: number,
 	onFlag: (reason: string) -> (),
@@ -25,10 +26,13 @@ local RunGuard = {}
 local SAMPLE_RATE = 20
 local BUFFER_TIME = 1.0
 local WINDOW = 0.5
-local WINDOW_LIMIT = Config.Momentum.MaxSpeed * 1.25 * WINDOW + 8 -- studs of horizontal travel per 0.5 s window
+-- Allow burst launches from PullStar, Pipe2D, SlingRing and GravityFlip while still catching teleports.
+local WINDOW_LIMIT = Config.Momentum.MaxSpeed * 1.5 * WINDOW + 20 -- studs of horizontal travel per 0.5 s window
+local TELEPORT_STEP = 160 -- single-step horizontal displacement threshold for instant flagging
+local FLAG_DECAY_S = 2.0 -- isolated legit burst flags decay after clean movement
 local FLAGS_TO_CANCEL = 2
-local LEG_SPEED = 120 -- studs/s, straight line between consecutive bananas
-local LEG_FALL_SPEED = 200 -- vertical studs/s allowance (terminal fall is 150)
+local LEG_SPEED = 155 -- studs/s, straight line between consecutive bananas
+local LEG_FALL_SPEED = 240 -- vertical studs/s allowance (terminal fall + launch bursts)
 local LEG_MIN_DT = 0.05
 local DEFAULT_RADIUS = 9
 local LEAD_TIME = 0.15 -- a touch report can beat position replication: extend the sweep along velocity this far
@@ -104,6 +108,7 @@ end
 
 local function sample(track: Track, r: BasePart, t: number): boolean
 	local samples = track.samples
+	local prev = samples[#samples]
 	table.insert(samples, { t = t, pos = r.Position })
 	while #samples > 1 and t - samples[1].t > BUFFER_TIME do
 		table.remove(samples, 1)
@@ -112,8 +117,13 @@ local function sample(track: Track, r: BasePart, t: number): boolean
 		track.nextTraceAt = t + 1 / TRACE_RATE
 		table.insert(track.trace, { t = t, pos = r.Position })
 	end
-	if RunGuard.WindowTravel(samples, WINDOW) > WINDOW_LIMIT then
+	if track.flags > 0 and t - track.lastFlagT > FLAG_DECAY_S then
+		track.flags = 0
+	end
+	local stepDist = if prev then flat(r.Position - prev.pos).Magnitude else 0
+	if stepDist > TELEPORT_STEP or RunGuard.WindowTravel(samples, WINDOW) > WINDOW_LIMIT then
 		track.flags += 1
+		track.lastFlagT = t
 		-- Start a fresh window so one teleport counts once, not once per sample it stays in view.
 		track.samples = { samples[#samples] }
 		return track.flags >= FLAGS_TO_CANCEL
@@ -129,7 +139,7 @@ local function step()
 			local r = rootOf(player)
 			if r and sample(track, r, t) then
 				tracks[player] = nil
-				task.spawn(track.onFlag, "speed")
+				task.spawn(track.onFlag, "guard_speed")
 			end
 		end
 	end
@@ -139,7 +149,7 @@ local function step()
 	end
 end
 
--- Start guarding a run. onFlag fires once (reason "speed") if the run must be cancelled.
+-- Start guarding a run. onFlag fires once (reason "guard_speed") if the run must be cancelled.
 function RunGuard.Begin(player: Player, startPos: Vector3, onFlag: (reason: string) -> ())
 	local t = os.clock()
 	local r = rootOf(player)
@@ -150,6 +160,7 @@ function RunGuard.Begin(player: Player, startPos: Vector3, onFlag: (reason: stri
 		nextAt = t,
 		nextTraceAt = t,
 		flags = 0,
+		lastFlagT = 0,
 		lastPos = startPos,
 		lastT = t,
 		onFlag = onFlag,
@@ -213,7 +224,7 @@ function RunGuard._selfTest()
 	-- Teleport: 200 studs in one sample.
 	local tp = { { t = 0, pos = Vector3.zero }, { t = 0.05, pos = Vector3.new(200, 0, 0) } }
 	assert(RunGuard.WindowTravel(tp, WINDOW) > WINDOW_LIMIT, "teleport not flagged")
-	-- Two teleports through the sampler cancel with "speed"; one does not.
+	-- Two teleports through the sampler cancel with "guard_speed"; one does not.
 	local track: Track = {
 		player = (nil :: any) :: Player,
 		samples = {},
@@ -221,6 +232,7 @@ function RunGuard._selfTest()
 		nextAt = 0,
 		nextTraceAt = 0,
 		flags = 0,
+		lastFlagT = 0,
 		lastPos = Vector3.zero,
 		lastT = 0,
 		onFlag = function() end,

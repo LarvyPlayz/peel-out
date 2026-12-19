@@ -76,7 +76,13 @@ local function protected(p: BasePart, map: Instance): boolean
 	end
 	local a: Instance? = p
 	while a and a ~= map do
-		if SKIP_FOLDER[a.Name] or PROTECT_NAME[a.Name] or #CS:GetTags(a) > 0 then
+		-- Layered courses mark their architecture NoWallJump too. Keep the tag and
+		-- only trim opaque decks and bastions wide enough for the edge meshes.
+		local tags = CS:GetTags(a)
+		local structure = a == p and #tags == 1 and tags[1] == "NoWallJump"
+			and p.Transparency == 0 and math.min(p.Size.X, p.Size.Z) >= 8
+			and (p:GetAttribute("Role") == "Deck" or p.Name == "Bastion")
+		if SKIP_FOLDER[a.Name] or PROTECT_NAME[a.Name] or (#tags > 0 and not structure) then
 			return true
 		end
 		a = a.Parent
@@ -186,6 +192,27 @@ local function dressMap(map: Model): string
 	end
 	local function rod(name: string, a: Vector3, b: Vector3, w: number, role: string)
 		roleSlab(name, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0), Vector3.new((b - a).Magnitude, w, w), role, Enum.PartType.Cylinder)
+	end
+
+	-- Keep the covered halls readable, including the landing beneath the first arch.
+	if map:GetAttribute("MapKind") == "SetMap" then
+		local start = map:FindFirstChild("Start") :: BasePart
+		local lamp = if key == "Stormkeep" then hex("FFBA78") elseif key == "Frostpeel" then hex("85FFE4") else hex("FFACEE")
+		for floor = 0, 3 do
+			for _, x in { -105, -42, -11, 11, 42, 105 } do
+				local at = start.Position + Vector3.new(x, floor * 60 + 13, -17)
+				local pod = put("L2_HangingPod", CFrame.new(at), 0.8)
+				if pod then
+					rod("LampChain", at, at + Y * 21, 0.21, "Pier")
+					local glow = pod:FindFirstChild("L2_HangingPod__Glow")
+					if glow and glow:IsA("BasePart") then
+						glow.Color = lamp
+						light(glow, lamp, 36)
+					end
+				end
+			end
+			task.wait()
+		end
 	end
 
 	-- collidable geometry used to keep trims off other parts
@@ -672,6 +699,71 @@ local function dressMap(map: Model): string
 			rod("ChandelierChain", at.Position, at.Position + Vector3.new(0, 10 * s, 0), 0.25 * s, "Pier")
 		end,
 	}
+	-- The finale is open to the sky. All skyline geometry sits past the outer wall.
+	if map:GetAttribute("MapKind") == "SetMap" then
+		local summit = origin + Y * 240
+		local storm, frost = key == "Stormkeep", key == "Frostpeel"
+		local accent = if storm then hex("FFB686") elseif frost then hex("79EFDB") else hex("EE90E0")
+		local other = if storm then hex("DB8C86") elseif frost then hex("F3AACA") else hex("9997FF")
+		local function glow(cf: CFrame, size: Vector3, color: Color3, shape: Enum.PartType?)
+			local p = slab("SummitLight", cf, size, "", Enum.Material.Neon, color, shape)
+			p.CastShadow = false
+			return p
+		end
+		for i = 0, 15 do
+			local angle = i * math.pi / 8
+			local radial = CFrame.new(summit) * CFrame.Angles(0, angle, 0)
+			local base = radial * CFrame.new(0, -44 + 13 * (i % 4), -258 - 9 * (i % 3))
+			if storm then
+				put("L2_FarIsle_A", base * CFrame.new(0, -80, 0), 0.91, hex("AAA1D9"))
+				put("L2_YardTower", base, 2.6 + (i % 3) * 0.5, hex("C6BFEA"))
+				for _, side in { -1, 1 } do
+					HERO.Tower(base * CFrame.new(29 * side, -6, 4), 2.3)
+					put("L2_HangingPod", base * CFrame.new(29 * side, 34, 17), 1.75)
+				end
+			elseif frost then
+				for j = -2, 2 do
+					local h = 90 + 40 * math.cos(i * 2 + j) + 20 * (i % 2)
+					local at = base * CFrame.new(j * 20, 0, 12 * math.sin(i + j)) * CFrame.Angles(0, j, j * -0.15)
+					local spike = slab("Glacier", at, Vector3.new(24, h * 1.8, 25), "", Enum.Material.Ice, hex("75ABD8"))
+					spike.Reflectance = 0.14
+					glow(at * CFrame.new(0, h * 0.9, 0), Vector3.new(24.1, 0.65, 25.1), accent)
+				end
+			else
+				put("L2_FloatRock", base, 3.8, hex("BA8ACF"))
+				put("L2_SkyMast", base, 4 + i % 3, hex("CC9BCD"))
+			end
+			if not storm then
+				for lane = 1, 3 do
+					local function knot(u: number): Vector3
+						local theta = angle + u * math.pi / 8
+						local y = 98 + lane * 10 + 32 * math.sin(theta * 3 + lane * 0.45) + 12 * math.cos(theta * 5)
+						local r = 256 - 9 * lane
+						return summit + Vector3.new(-math.sin(theta) * r, y, -math.cos(theta) * r)
+					end
+					local color = if lane == 2 then other else accent
+					for j = 1, 5 do
+						local a, b = knot((j - 1) / 5), knot(j / 5)
+						local ribbon = glow(CFrame.lookAt((a + b) / 2, b), Vector3.new(0.6, if frost then 14 else 0.65, (b-a).Magnitude + 0.24), color)
+						ribbon.Transparency = if frost then 0.76 else 0.3
+					end
+					if not frost then glow(CFrame.new(knot(0)), Vector3.one * 3, color, Enum.PartType.Ball) end
+				end
+			end
+			task.wait()
+		end
+		for _, p in map:GetDescendants() do
+			if not p:IsA("BasePart") or not p.CanCollide or p.Position.Y < summit.Y + 7 then continue end
+			if p.Name == "Dais" or p.Name:match("^V%d+$") or p.Name:match("^Petal%d+$") or p.Name:match("^Knot%d+$") then
+				local bottom = p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)
+				glow(bottom, Vector3.new(p.Size.X + 0.06, 0.26, p.Size.Z + 0.06), accent)
+				if p.Position.Y > summit.Y + 22 then
+					put("L2_FloatRock", bottom * CFrame.new(0, -0.3, 0), math.min(0.85, math.min(p.Size.X, p.Size.Z) / 17), tint("Rock"))
+					put("L2_HangingPod", bottom * CFrame.new(0, -10, 0), 0.65)
+				end
+			end
+		end
+	end
 	local heroes = 0
 	for _, m in map:GetDescendants() do
 		if m:IsA("BasePart") and m.Name:sub(1, 5) == "Hero_" then

@@ -13,21 +13,19 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Config = require(ReplicatedStorage.Shared.Config)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript) :: any
-local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Juice = require(script.Parent:WaitForChild("Juice")) :: any
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local Menu = (Config :: any).Menu
 assert(Menu, "Config.Menu missing: append docs/ship/config-append-A.luau to Config.luau")
 local Cam = Config.Camera :: any
 local S: { [string]: { Min: number, Max: number, Step: number, Default: number? } } = Menu.Settings
 
-local UI = require(script.Parent:WaitForChild("UIStyle") :: ModuleScript)
-local PetLook = require(ReplicatedStorage.Shared:WaitForChild("PetLook") :: ModuleScript) :: any
+local UI = require(script.Parent:WaitForChild("UIStyle"))
+local PetLook = require(ReplicatedStorage.Shared:WaitForChild("PetLook")) :: any
 
-local PLUM = UI.PLUM
 local MINT = UI.MINT
 local LAVENDER = UI.LAVENDER
-local GOLD = UI.GOLD -- banana amounts ONLY
 local DOT = UI.DOT -- "something to claim" badge
 local WHITE = UI.WHITE
 local FONT = UI.FONT
@@ -88,8 +86,18 @@ local function round(o: Instance, radius: number?)
 	UI.corner(o, radius)
 end
 
+local GLASS_DARK = Color3.fromHex("1B1E28")
+local GLASS_CARD = Color3.fromHex("252A36")
+local GLASS_BORDER = Color3.fromHex("3C4356")
+local GLASS_TOP = Color3.fromHex("3A3F50")
+local GLASS_BOT = Color3.fromHex("14161E")
+local GLASS_TEXT = Color3.fromHex("FFF7E6")
+local GLASS_SUB = Color3.fromHex("B8C0D4")
+local GLASS_GOLD = Color3.fromHex("FFD43F")
+local GLASS_AQUA = Color3.fromHex("5BF2DA")
+
 local function outline(o: Instance)
-	UI.stroke(o, LAVENDER, 2)
+	UI.stroke(o, GLASS_BORDER, 1.5)
 end
 
 local function text(parent: Instance, str: string, size: number, props: { [string]: any }?): TextLabel
@@ -98,7 +106,7 @@ local function text(parent: Instance, str: string, size: number, props: { [strin
 		Font = FONT,
 		Text = str,
 		TextSize = size,
-		TextColor3 = PLUM,
+		TextColor3 = GLASS_TEXT,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Size = UDim2.new(1, 0, 0, size + 8),
@@ -109,11 +117,11 @@ local function text(parent: Instance, str: string, size: number, props: { [strin
 	return l
 end
 
--- Banana amount: gold with a plum outline so it reads on cream.
+-- Banana amount: warm gold with a subtle dark outline so it pops on obsidian glass.
 local function bananas(parent: Instance, n: number, size: number, props: { [string]: any }?): TextLabel
 	local l = text(parent, "🍌 " .. tostring(n), size, props)
-	l.TextColor3 = GOLD
-	new("UIStroke", { Color = PLUM, Thickness = 1.5 }, l)
+	l.TextColor3 = GLASS_GOLD
+	new("UIStroke", { Color = Color3.fromHex("101218"), Thickness = 1.4, Transparency = 0.25 }, l)
 	return l
 end
 
@@ -159,7 +167,7 @@ local function rightButton(f: Instance, label: string, style: string, onClick: (
 end
 
 local function card(parent: Instance, height: number): Frame
-	local f = new("Frame", { BackgroundColor3 = UI.CARD, Size = UDim2.new(1, -8, 0, height) }, parent)
+	local f = new("Frame", { BackgroundColor3 = GLASS_CARD, Size = UDim2.new(1, -8, 0, height) }, parent)
 	round(f, 14)
 	outline(f)
 	return f
@@ -173,7 +181,7 @@ local function tile(f: Instance, color: Color3?): Frame
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
 		Size = UDim2.fromOffset(ICON, ICON),
-		BackgroundColor3 = color or UI.LAVENDER_SOFT,
+		BackgroundColor3 = color or Color3.fromHex("2E3444"),
 		ClipsDescendants = true,
 	}, f)
 	round(t, 12)
@@ -246,7 +254,7 @@ local function row(parent: Instance, title: string, sub: string?, height: number
 		text(f, sub, 14, {
 			Position = UDim2.fromOffset(x, 34),
 			Size = UDim2.new(1, -(x + 132), 0, 28),
-			TextColor3 = UI.PLUM_SOFT,
+			TextColor3 = GLASS_SUB,
 		})
 	end
 	return f
@@ -256,7 +264,7 @@ local function section(parent: Instance, title: string)
 	text(parent, title, 17, {
 		Size = UDim2.new(1, 0, 0, 30),
 		TextYAlignment = Enum.TextYAlignment.Bottom,
-		TextColor3 = UI.PLUM_SOFT,
+		TextColor3 = GLASS_SUB,
 	})
 end
 
@@ -337,8 +345,26 @@ apply()
 
 local playerGui = player:WaitForChild("PlayerGui")
 
--- Menu bar lives IN Roblox's top-bar row (TopbarSafeInsets): it never reaches the thumbstick zone on short phones and
--- keeps the left rim free for the HUB button and hints. Above the scrim so tabs switch panels directly.
+-- Menu bar lives in Roblox's top-bar row (TopbarSafeInsets).
+-- Lobby Free Roam: compact frosted-glass pill bar (WORLD MAP | SHOP | QUESTS | gear).
+-- During courses / runs: full bar hides and collapses into ONE sleek compact top-left hamburger pill + drawer.
+local function styleGlassPill(f: GuiObject, radius: number)
+	f.BackgroundColor3 = GLASS_DARK
+	f.BackgroundTransparency = 0.24
+	f.BorderSizePixel = 0
+	round(f, radius)
+	local st = f:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Color = WHITE
+	st.Thickness = 1.4
+	st.Transparency = 0.56
+	st.Parent = f
+	local g = f:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(GLASS_TOP, GLASS_BOT)
+	g.Parent = f
+end
+
 local barGui = new("ScreenGui", {
 	Name = "PeelMenuBar",
 	ResetOnSpawn = false,
@@ -346,33 +372,111 @@ local barGui = new("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Global,
 	DisplayOrder = 8,
 }, playerGui)
--- one cream pill holding the four tabs (the shadow can't share a frame with the UIListLayout, so the row is inside)
 local bar = new("Frame", {
 	Name = "Bar",
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 0, 0.5, 0),
-	Size = UDim2.fromScale(0, 1),
+	Position = UDim2.new(0, 4, 0.5, 0),
+	Size = UDim2.fromOffset(0, 38),
 	AutomaticSize = Enum.AutomaticSize.X,
 }, barGui)
-UI.surface(bar, 14)
-new("UISizeConstraint", { MaxSize = Vector2.new(math.huge, 50), MinSize = Vector2.new(0, 46) }, bar)
+styleGlassPill(bar, 19)
 local barRow = new("Frame", {
 	BackgroundTransparency = 1,
 	Size = UDim2.fromScale(0, 1),
 	AutomaticSize = Enum.AutomaticSize.X,
 }, bar)
 new("UIPadding", {
-	PaddingLeft = UDim.new(0, 3),
-	PaddingRight = UDim.new(0, 3),
+	PaddingLeft = UDim.new(0, 6),
+	PaddingRight = UDim.new(0, 6),
 	PaddingTop = UDim.new(0, 3),
 	PaddingBottom = UDim.new(0, 3),
 }, barRow)
 new("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 3),
+	Padding = UDim.new(0, 2),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	VerticalAlignment = Enum.VerticalAlignment.Center,
 }, barRow)
+
+-- Unified in-course compact hamburger pill + slide-down drawer (replaces full nav bar + duplicate HUB button).
+local drawerGui = new("ScreenGui", {
+	Name = "PeelCourseDrawer",
+	ResetOnSpawn = false,
+	ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets,
+	ZIndexBehavior = Enum.ZIndexBehavior.Global,
+	DisplayOrder = 8,
+	Enabled = false,
+}, playerGui)
+local drawerCatch = new("TextButton", {
+	Name = "Catch",
+	Size = UDim2.fromScale(4, 20),
+	Position = UDim2.fromOffset(-60, -60),
+	BackgroundTransparency = 1,
+	Text = "",
+	Selectable = false,
+	Visible = false,
+	ZIndex = 1,
+}, drawerGui)
+local hamburger = new("TextButton", {
+	Name = "MenuToggle",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 4, 0.5, 0),
+	Size = UDim2.fromOffset(42, 38),
+	Text = "",
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	AutoButtonColor = false,
+	ZIndex = 5,
+}, drawerGui)
+local hamburgerBack = new("Frame", {
+	Name = "Backing",
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 5,
+}, hamburger)
+styleGlassPill(hamburgerBack, 19)
+for i, dy in { -5.5, 0, 5.5 } do
+	local barLine = new("Frame", {
+		Name = "Bar" .. i,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, dy),
+		Size = UDim2.fromOffset(18, 2.5),
+		BackgroundColor3 = GLASS_TEXT,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, hamburger)
+	round(barLine, 2)
+end
+local hamburgerDot = new("Frame", {
+	Name = "Badge",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(1, -5, 0, 5),
+	Size = UDim2.fromOffset(10, 10),
+	BackgroundColor3 = DOT,
+	Visible = false,
+	ZIndex = 7,
+}, hamburger)
+round(hamburgerDot, 5)
+new("UIStroke", { Color = WHITE, Thickness = 1.5 }, hamburgerDot)
+local drawer = new("Frame", {
+	Name = "Drawer",
+	Position = UDim2.new(0, 4, 1, 6),
+	Size = UDim2.fromOffset(204, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	Visible = false,
+	ZIndex = 5,
+}, drawerGui)
+styleGlassPill(drawer, 16)
+new("UIPadding", {
+	PaddingLeft = UDim.new(0, 8),
+	PaddingRight = UDim.new(0, 8),
+	PaddingTop = UDim.new(0, 8),
+	PaddingBottom = UDim.new(0, 8),
+}, drawer)
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Vertical,
+	Padding = UDim.new(0, 4),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, drawer)
 
 -- Full-screen dim behind an open panel (ScreenInsets None = covers the notch and top bar too); tap it to close.
 local scrimGui = new("ScreenGui", {
@@ -409,7 +513,8 @@ local panel = new("Frame", {
 	Size = UDim2.new(0.94, 0, 0.94, -6),
 	Visible = false,
 }, gui)
-UI.surface(panel, 20)
+styleGlassPill(panel, 20)
+panel.BackgroundTransparency = 0.14
 new("UISizeConstraint", { MaxSize = Vector2.new(720, 520) }, panel)
 local panelScale = new("UIScale", {}, panel)
 local function fitScale(): number
@@ -420,6 +525,7 @@ local title = text(panel, "", 24, {
 	Position = UDim2.fromOffset(18, 8),
 	Size = UDim2.new(1, -220, 0, 44),
 	TextYAlignment = Enum.TextYAlignment.Center,
+	TextColor3 = GLASS_TEXT,
 })
 -- wallet chip in the header (the HUD is hidden while a panel is open)
 local walletChip = new("Frame", {
@@ -427,7 +533,7 @@ local walletChip = new("Frame", {
 	Position = UDim2.new(1, -62, 0, 12),
 	Size = UDim2.fromOffset(0, 36),
 	AutomaticSize = Enum.AutomaticSize.X,
-	BackgroundColor3 = UI.CARD,
+	BackgroundColor3 = GLASS_CARD,
 }, panel)
 round(walletChip, 18)
 outline(walletChip)
@@ -436,14 +542,14 @@ local walletLabel = text(walletChip, "🍌 0", 18, {
 	Size = UDim2.fromScale(0, 1),
 	AutomaticSize = Enum.AutomaticSize.X,
 	TextWrapped = false,
-	TextColor3 = GOLD,
+	TextColor3 = GLASS_GOLD,
 })
-new("UIStroke", { Color = PLUM, Thickness = 1.5 }, walletLabel)
+new("UIStroke", { Color = Color3.fromHex("101218"), Thickness = 1.4, Transparency = 0.25 }, walletLabel)
 new("Frame", {
 	Name = "Divider",
 	Position = UDim2.fromOffset(16, 58),
-	Size = UDim2.new(1, -32, 0, 2),
-	BackgroundColor3 = LAVENDER,
+	Size = UDim2.new(1, -32, 0, 1.5),
+	BackgroundColor3 = GLASS_BORDER,
 	BorderSizePixel = 0,
 }, panel)
 local body = new("ScrollingFrame", {
@@ -455,7 +561,7 @@ local body = new("ScrollingFrame", {
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	ScrollingDirection = Enum.ScrollingDirection.Y,
 	ScrollBarThickness = 6,
-	ScrollBarImageColor3 = LAVENDER,
+	ScrollBarImageColor3 = GLASS_BORDER,
 	Selectable = false,
 }, panel)
 
@@ -467,12 +573,13 @@ local tabs: { [string]: TextButton } = {}
 
 local function paintTabs()
 	for key, b in tabs do
-		if key == "play" then
-			UI.paint(b, PRIMARY) -- the main call to action is always teal
-		elseif key == current then
-			UI.paint(b, SECONDARY)
+		if key == current then
+			b.BackgroundTransparency = 0.2
+			b.BackgroundColor3 = GLASS_AQUA
+			b.TextColor3 = Color3.fromHex("10242A")
 		else
-			UI.ghost(b)
+			b.BackgroundTransparency = 1
+			b.TextColor3 = GLASS_TEXT
 		end
 	end
 end
@@ -488,7 +595,7 @@ local function selectables(): { GuiObject }
 end
 
 local close: () -> ()
-local closeBtn = button(panel, "X", SECONDARY, 44, function() -- Fredoka One has no ✕ glyph (rendered 7 px wide)
+local closeBtn = button(panel, "X", SECONDARY, 44, function() -- Fredoka One has no x glyph (rendered 7 px wide)
 	close()
 end)
 closeBtn.TextSize = 22
@@ -588,8 +695,48 @@ close = function()
 end
 closeAction.Pressed:Connect(close)
 
+local drawerOpen = false
+local function setDrawer(on: boolean)
+	drawerOpen = on
+	drawer.Visible = on
+	drawerCatch.Visible = on
+end
+drawerCatch.Activated:Connect(function()
+	setDrawer(false)
+end)
+hamburger.Activated:Connect(function()
+	Sfx.cue("click")
+	setDrawer(not drawerOpen)
+end)
+
 local runLive = false
+local function refreshChrome()
+	local worldOpen = player:GetAttribute("WorldMenuOpen") == true
+	local inCourse = player:GetAttribute("InCourse") ~= nil
+	local compact = inCourse or runLive
+	if worldOpen or compact then
+		setDrawer(false)
+	end
+	barGui.Enabled = not worldOpen and not compact
+	bar.Visible = not worldOpen and not compact
+	drawerGui.Enabled = not worldOpen and compact
+end
+player:GetAttributeChangedSignal("InCourse"):Connect(refreshChrome)
+player:GetAttributeChangedSignal("WorldMenuOpen"):Connect(refreshChrome)
+
+local function openWorldMap()
+	setDrawer(false)
+	close()
+	local startScript = script.Parent:FindFirstChild("StartMenu")
+	local cmd = startScript and startScript:FindFirstChild("WorldMapCommand")
+	if cmd and cmd:IsA("BindableEvent") then
+		cmd:Fire("open")
+	end
+end
+
 local function toggle(name: string?)
+	if player:GetAttribute("WorldMenuOpen") then return end
+	setDrawer(false)
 	local target = name or lastPanel
 	if current == target or (name == nil and current) then
 		close()
@@ -598,41 +745,116 @@ local function toggle(name: string?)
 	end
 end
 
-local dot: Frame
-for _, key in { "play", "sets", "quests", "shop", "settings" } do
-	local btn = button(barRow, ICONS[key] .. " " .. TITLES[key], SECONDARY, 0, function()
-		toggle(key)
+local function makeGlassNavButton(parent: Instance, name: string, labelText: string, width: number, onClick: () -> ()): TextButton
+	local b = new("TextButton", {
+		Name = name,
+		Text = labelText,
+		Font = FONT,
+		TextSize = 14,
+		TextColor3 = GLASS_TEXT,
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Size = UDim2.new(0, width, 1, 0),
+		AutomaticSize = if width == 0 then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+		ZIndex = 6,
+	}, parent)
+	round(b, 14)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11) }, b)
+	b.MouseEnter:Connect(function()
+		if b.TextColor3 ~= Color3.fromHex("10242A") then
+			b.BackgroundColor3 = WHITE
+			b.BackgroundTransparency = 0.84
+		end
 	end)
-	btn.Size = UDim2.new(0, 0, 1, 0)
-	btn.AutomaticSize = Enum.AutomaticSize.X
-	btn.TextSize = 16
-	btn.Name = key
-	local c = btn:FindFirstChildOfClass("UICorner") :: UICorner
-	c.CornerRadius = UDim.new(0, 11)
-	local p = btn:FindFirstChildOfClass("UIPadding") :: UIPadding
-	p.PaddingLeft, p.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
-	tabs[key] = btn
-	if key == "quests" then
-		dot = new("Frame", {
-			Name = "Badge",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -4, 0, 4),
-			Size = UDim2.fromOffset(14, 14),
-			BackgroundColor3 = DOT,
-			Visible = false,
-		}, btn)
-		round(dot, 7)
-		new("UIStroke", { Color = WHITE, Thickness = 2 }, dot)
+	b.MouseLeave:Connect(function()
+		if b.TextColor3 ~= Color3.fromHex("10242A") then
+			b.BackgroundTransparency = 1
+		end
+	end)
+	b.Activated:Connect(function()
+		Sfx.cue("click")
+		onClick()
+	end)
+	return b
+end
+
+local dot: Frame
+local drawerDot: Frame
+do
+	-- Lobby Free Roam: clean 4-item frosted pill bar (WORLD MAP | SHOP | QUESTS | gear).
+	local lobbyItems: { { key: string, label: string, fn: () -> () } } = {
+		{ key = "world", label = "WORLD MAP", fn = openWorldMap },
+		{ key = "shop", label = "SHOP", fn = function() toggle("shop") end },
+		{ key = "quests", label = "QUESTS", fn = function() toggle("quests") end },
+		{ key = "settings", label = "\u{2699}", fn = function() toggle("settings") end },
+	}
+	for _, item in lobbyItems do
+		local btn = makeGlassNavButton(barRow, item.key, item.label, 0, item.fn)
+		if item.key == "settings" then
+			btn.TextSize = 18
+		end
+		if item.key == "world" then
+			btn.TextColor3 = GLASS_AQUA
+		end
+		tabs[item.key] = btn
+		if item.key == "quests" then
+			dot = new("Frame", {
+				Name = "Badge",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -3, 0, 5),
+				Size = UDim2.fromOffset(10, 10),
+				BackgroundColor3 = DOT,
+				Visible = false,
+				ZIndex = 7,
+			}, btn)
+			round(dot, 5)
+			new("UIStroke", { Color = WHITE, Thickness = 1.5 }, dot)
+		end
 	end
+
+	-- In-Course Drawer items (accessible via compact hamburger pill).
+	local function addDrawerItem(name: string, labelText: string, accent: Color3?, onClick: () -> ()): TextButton
+		local b = makeGlassNavButton(drawer, name, labelText, 188, function()
+			setDrawer(false)
+			onClick()
+		end)
+		b.Size = UDim2.new(1, 0, 0, 36)
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		if accent then
+			b.TextColor3 = accent
+		end
+		return b
+	end
+	addDrawerItem("WorldMap", "WORLD MAP", GLASS_AQUA, openWorldMap)
+	addDrawerItem("ReturnPlaza", "RETURN TO PLAZA", Color3.fromHex("FFD89B"), function()
+		fire("ReturnToHub")
+	end)
+	local dQuests = addDrawerItem("Quests", "QUESTS", nil, function() toggle("quests") end)
+	drawerDot = new("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(10, 10),
+		BackgroundColor3 = DOT,
+		Visible = false,
+		ZIndex = 7,
+	}, dQuests)
+	round(drawerDot, 5)
+	new("UIStroke", { Color = WHITE, Thickness = 1.5 }, drawerDot)
+	addDrawerItem("Shop", "SHOP", nil, function() toggle("shop") end)
+	addDrawerItem("Settings", "SETTINGS", nil, function() toggle("settings") end)
 end
 paintTabs()
+refreshChrome()
 
--- M (keyboard) / Select (gamepad) toggles the last panel. Escape is left to Roblox. Sink false: nothing else uses them.
+-- N (keyboard) / Select (gamepad) toggles the last panel. Escape is left to Roblox. Sink false: nothing else uses them.
 -- AutoSelectGuiEnabled off: Select would otherwise also toggle Roblox's own UI-navigation mode on the same press.
 GuiService.AutoSelectGuiEnabled = false
 local toggleContext = new("InputContext", { Name = "PeelMenu" }, script)
 local toggleAction = new("InputAction", { Name = "ToggleMenu" }, toggleContext)
-for _, k in { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect } do
+for _, k in { Enum.KeyCode.N, Enum.KeyCode.ButtonSelect } do
 	new("InputBinding", { KeyCode = k }, toggleAction)
 end
 toggleAction.Pressed:Connect(function()
@@ -682,9 +904,22 @@ renderers.sets = function(root)
 		text(root, "Loading sets...", 18)
 	end
 end
+local menuCommand = new("BindableEvent", { Name = "MenuCommand" }, script)
+menuCommand.Event:Connect(function(cmd, tab)
+	if cmd == "close" then
+		setDrawer(false)
+		close()
+	elseif cmd == "open" and type(tab) == "string" and renderers[tab] then
+		setDrawer(false)
+		open(tab)
+	end
+end)
+
 setsCommand.Event:Connect(function(cmd)
 	if cmd == "close" then
 		close()
+	elseif cmd == "open" then
+		open("sets")
 	else
 		refresh("sets")
 	end
@@ -717,7 +952,10 @@ onRemote("EconomyState", function(e)
 	if type(e.bananas) == "number" then
 		walletLabel.Text = "🍌 " .. tostring(e.bananas)
 	end
-	dot.Visible = claimable()
+	local hasClaim = claimable()
+	dot.Visible = hasClaim
+	hamburgerDot.Visible = hasClaim
+	drawerDot.Visible = hasClaim
 	refresh("quests")
 end)
 
@@ -745,13 +983,14 @@ onRemote("SpeedrunEvent", function(e)
 	end
 	if e.kind == "started" then
 		runLive = true
+		setDrawer(false)
 		close()
 	elseif e.kind == "finished" or e.kind == "cancelled" then
 		runLive = false
 	else
 		return
 	end
-	bar.Visible = not runLive
+	refreshChrome()
 end)
 
 -- V / CAM changes the camera mode outside the menu: keep the saved preference in step.
@@ -811,13 +1050,13 @@ renderers.play = function(root)
 		text(f, goal, 16, {
 			Position = UDim2.fromOffset(x, 58),
 			Size = UDim2.new(1, -(x + 124), 0, 20),
-			TextColor3 = UI.PLUM_SOFT,
+			TextColor3 = GLASS_SUB,
 		})
 		text(f, restartHint(), 13, {
 			Position = UDim2.fromOffset(x, 80),
 			Size = UDim2.new(1, -(x + 124), 0, 16),
-			TextColor3 = UI.PLUM_SOFT,
-			TextTransparency = 0.25,
+			TextColor3 = GLASS_SUB,
+			TextTransparency = 0.2,
 		})
 		local inTag = player:GetAttribute("InRound") == true
 		rightButton(f, if inTag then "IN TAG" else "GO", if inTag then SECONDARY else PRIMARY, if inTag
@@ -884,12 +1123,12 @@ renderers.quests = function(root)
 		local claimed = i < index or (i == index and not cal.canClaim)
 		local tile = new("Frame", {
 			Size = UDim2.new(1 / #rewards, -6, 1, 0),
-			BackgroundColor3 = if claimed then MINT else UI.CARD,
+			BackgroundColor3 = if claimed then Color3.fromHex("274C45") else GLASS_CARD,
 		}, strip)
 		round(tile, 10)
 		new("UIStroke", {
-			Color = if i == index then UI.TEAL else LAVENDER,
-			Thickness = if i == index then 3 else 2,
+			Color = if i == index then GLASS_AQUA else GLASS_BORDER,
+			Thickness = if i == index then 2.5 else 1.5,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		}, tile)
 		text(tile, (if claimed then "✓ " else "") .. "Day " .. i, 14, {
@@ -1028,7 +1267,7 @@ renderers.shop = function(root)
 			text(f, `{o.name or "?"} ({o.rarity})   {o.pct}%`, 15, {
 				Position = UDim2.fromOffset(ICON + 18, 18 + 20 * i),
 				Size = UDim2.new(1, -(ICON + 40), 0, 20),
-				TextColor3 = UI.PLUM_SOFT,
+				TextColor3 = GLASS_SUB,
 			})
 		end
 		local b = button(f, "BUY EGG", PRIMARY, 140, function()
@@ -1051,7 +1290,7 @@ renderers.shop = function(root)
 		text(f, tostring(d.rarity), 14, {
 			Position = UDim2.fromOffset(ICON + 18, 38),
 			Size = UDim2.fromOffset(84, 20),
-			TextColor3 = UI.PLUM_SOFT,
+			TextColor3 = GLASS_SUB,
 		})
 		bananas(f, tonumber(d.cost) or 0, 16, { Position = UDim2.fromOffset(ICON + 104, 36), Size = UDim2.fromOffset(90, 22) })
 		rightButton(f, "BUY", PRIMARY, function()

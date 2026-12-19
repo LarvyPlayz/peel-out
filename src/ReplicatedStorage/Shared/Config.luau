@@ -3,7 +3,7 @@
 
 local Config = {
 	-- Numbers below implement docs/movement-v4-plan.md; change the spec first, then these.
-	-- v6 port (docs/movement-v6-port.md): reference build 26778557 values × 3.0535 studs/u (k = 30 / 9.8248, so the
+	-- v6 port (docs/movement-v6-port.md): reference build 26778557 values x 3.0535 studs/u (k = 30 / 9.8248, so the
 	-- sprint readout stays 30). Times: ticks / 60. Resistances are per second and unscaled.
 	Ground = {
 		Tick = 1 / 60, -- fixed integrator step; every movement tick runs at this rate whatever the frame rate
@@ -93,12 +93,12 @@ local Config = {
 		SpeedPerPower = 0.558, -- Power 109.5 = the reference default 20 u
 	},
 
-	LaunchHoop = { -- tag "LaunchHoop" or attribute LaunchHoop = true; axis = part LookVector. Fly through along it → launch
+	LaunchHoop = { -- tag "LaunchHoop" or attribute LaunchHoop = true; axis = part LookVector. Fly through along it -> launch
 		Radius = 5, -- crossing point must be this close to the ring centre
 		Boost = 8, -- added to entry speed
 		MinSpeed = 50, -- minimum launch speed along the axis
-		Bullseye = 1.5, -- crossing this close to the centre…
-		BullseyeBonus = 6, -- …adds this much speed
+		Bullseye = 1.5, -- crossing this close to the centre...
+		BullseyeBonus = 6, -- ...adds this much speed
 		Cooldown = 0.4, -- per hoop
 		AimDist = 34, -- launches converge on the centre line this far ahead (about one hoop spacing)
 	},
@@ -148,7 +148,7 @@ local Config = {
 		BaseFOV = 100, -- wide FOV sells speed in first person
 		MaxFOVBoost = 3, -- owner: sprint FOV bump should be barely noticeable
 		FOVSpeedMin = 20, -- no FOV boost below this horizontal speed
-		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30–46 band)
+		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30-46 band)
 		FOVLerp = 8, -- higher = snappier FOV follow
 		MoveKickFOV = 0, -- brief FOV punch on each combo move
 		SpeedLinesMin = 30, -- speed lines start here
@@ -169,7 +169,7 @@ local Config = {
 		EyeLagUp = 0.4,
 		EyeSnap = 12, -- a vertical jump larger than this snaps (teleport, respawn)
 		ViewmodelScale = 0.4, -- hands are drawn this fraction of their size, this fraction of the distance
-		DefaultFirstPerson = true, -- V toggles 1P / 3P
+		DefaultFirstPerson = false, -- 3rd-person default; V toggles 1P / 3P
 		ThirdPersonDist = 12, -- 3P zoom is clamped around this
 	},
 
@@ -179,7 +179,7 @@ local Config = {
 		StopGrace = 0.25, -- combo resets after being stopped this long
 	},
 
-	-- shortcut: guessed before playtesting; retune from real runs (Rainbow ≈ dev best, Min ≈ 60% of that).
+	-- shortcut: guessed before playtesting; retune from real runs (Rainbow ~ dev best, Min ~ 60% of that).
 	MinRunMs = { Course_0 = 12000, Course_1 = 10000, Course_2 = 16000, Course_3 = 20000, Hub = 35000 } :: { [string]: number },
 	Medals = {
 		Course_3 = { Rainbow = 34000, Gold = 42000, Silver = 55000, Bronze = 85000 }, -- Flow Lab (route estimate, untested)
@@ -265,7 +265,7 @@ local Config = {
 
 -- Ship run (2026-12-11): maps that are linear courses although not named Course_n (InCourse, finish pay, board title).
 -- A map only becomes runnable once it has a Start part + Bananas folder (SpeedrunService.course).
-Config.CourseMaps = { KiteRun = true } :: { [string]: boolean }
+Config.CourseMaps = { KiteRun = true } :: { [string]: any }
 
 -- Ship Builder B (2026-12-11): shop / monetization / pets config. Producer: paste above `return Config` in Config.luau.
 -- Prices from docs/ship/prices.md. Every id = 0 means "not created on Creator Hub yet": the item is hidden from
@@ -306,15 +306,15 @@ Config.Shop = {
 	MaxPets = 100, -- inventory cap; hatching / buying refuses when full
 	Rarities = shopOdds,
 	Passes = {
-		{ key = "VIP", id = 0, name = "VIP", desc = "+20% bananas, VIP trail and VIP name tag", robux = 399, multiplier = 1.2 },
-		{ key = "DoubleBananas", id = 0, name = "2x Bananas", desc = "Double every banana you earn", robux = 299, multiplier = 2 },
-		{ key = "PetSlots", id = 0, name = "+2 Pet Slots", desc = "Equip 2 more pets", robux = 149, multiplier = 1, extraSlots = 2 },
+		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
+		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
+		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
-		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 bananas", robux = 25, bananas = 300 },
-		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 bananas", robux = 49, bananas = 700 },
-		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 bananas", robux = 99, bananas = 1650 },
-		{ key = "Bananas_XL", id = 0, name = "Banana Haul", desc = "3,600 bananas", robux = 199, bananas = 3600 },
+		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 cosmetic bananas", robux = 25, bananas = 300 },
+		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 cosmetic bananas", robux = 49, bananas = 700 },
+		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 cosmetic bananas", robux = 99, bananas = 1650 },
+		{ key = "Bananas_XL", id = 0, name = "Banana Haul", desc = "3,600 cosmetic bananas", robux = 199, bananas = 3600 },
 	},
 	Trails = { -- pure cosmetic Trail on the character
 		{ id = "trail_cloud", name = "Cloud Puff", color = Color3.fromRGB(255, 244, 224), cost = 125 },
@@ -456,7 +456,7 @@ Config.Features = {
 	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
 	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
 	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
-	Geyser = { Period = 3.6, Erupt = 1.0, Tell = 0.8, Up = 62 }, -- Up 62: ~31 studs of rise
+	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8, Up = 68 }, -- crest ride after the initial launch
 	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
 }
 
@@ -512,6 +512,7 @@ Config.PeelPops = {
 		MiniZippit = { name = "Mini Zippit", duration = 10, color = Color3.fromRGB(201, 167, 232) }, -- small: fits tiny tunnels
 		BigZippit = { name = "Big Zippit", duration = 8, color = Color3.fromRGB(185, 128, 63) }, -- big and heavy: smashes cracked crates
 		PhaseFruit = { name = "Phase Fruit", duration = 8, color = Color3.fromRGB(150, 140, 230) }, -- pass through lavender ghost blocks
+		BloomPod = { name = "Bloom Pod", duration = 12, color = Color3.fromHex("6FD9AD") },
 		RocketPop = { name = "Rocket Pop", duration = 12, color = Color3.fromRGB(255, 150, 110) }, -- one mid-air burst (press jump)
 	} :: { [string]: { name: string, duration: number, color: Color3, powerup: string? } },
 	LowScale = 0.45, GlideFall = 7, MagnetRadius = 8.5, MiniScale = 0.55, BigScale = 1.5, ShieldDrop = 18,
@@ -537,5 +538,123 @@ if setsModule then
 		end
 	end
 end
+
+Config.WallRun = {
+	MinEntry = 16, Reach = 2.8, Recatch = 0.32, MinSpeed = 34, MaxSpeed = 58,
+	MaxDuration = 1.75, GaleDuration = 2.3, GaleMultiplier = 1.18, Tilt = 11,
+}
+FX.SlingRing = { Power = 92, Lift = 38, ChargeTime = 0.75, SweetMultiplier = 1.22 }
+FX.CatchPeg = { Window = 0.42, VaultForward = 32, VaultUp = 27, RiseSpeed = 35 }
+FX.MovingGrapple = { AmpDeg = 38, Period = 5 }
+FX.HydroWater = { MinSpeed = 24, MaxSkips = 3, SkipUp = 22, Keep = 0.96 }
+FX.Enemies = { HopperUp = 46, PoweredUp = 58, DroneUp = 42, DroneForward = 12 }
+Config.PeelPops.Kinds.GaleStride = { name = "Gale Stride", duration = 14, color = Color3.fromHex("48E5C2") }
+Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, color = Color3.fromHex("FF6E40") }
+Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
+Config.WorldMap = {
+	Images = { giantroom = "", peelhaven = "", vinewild = "", starlight = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+	Flagships = {
+		{
+			id = "GiantRoom",
+			title = "THE GIANT ROOM",
+			subtitle = "Toy-Scale Collectathon Sandbox",
+			difficulty = "FEATURED",
+			camPos = Vector3.new(2400, 272, 6086),
+			camLook = Vector3.new(2400, 250, 5945),
+			lighting = "GIANTROOM",
+			goldPrefix = "GR_",
+			goldTotal = 3,
+		},
+		{
+			id = "VinewildCanopy",
+			title = "EMERALD CANOPY",
+			subtitle = "Sunlit Forest Basin Sandbox",
+			difficulty = "BEGINNER",
+			camPos = Vector3.new(6062, 262, 6695),
+			camLook = Vector3.new(5985, 224, 6755),
+			lighting = "JUNGLE",
+			goldPrefix = "VW_",
+			goldTotal = 4,
+		},
+		{
+			id = "Lobby2",
+			title = "PEELHAVEN PLAZA",
+			subtitle = "Sunlit Sky Village Hub",
+			difficulty = "HUB",
+			visit = true,
+			camPos = Vector3.new(6000, 255, 6168),
+			camLook = Vector3.new(6000, 224, 6000),
+			lighting = "LANTERN",
+			goldPrefix = "HUB_",
+			goldTotal = 3,
+		},
+		{
+			id = "StarlightPipeway",
+			title = "STARLIGHT PIPEWAY",
+			subtitle = "Pull-Stars, 2D Mural & Gravity",
+			difficulty = "ADVANCED",
+			camPos = Vector3.new(2370, 290, 8228),
+			camLook = Vector3.new(2402, 274, 8090),
+			lighting = "STARLIGHT",
+			goldPrefix = "SP_",
+			goldTotal = 3,
+		},
+	} :: {
+		{
+			id: string,
+			title: string,
+			subtitle: string,
+			difficulty: string,
+			visit: boolean?,
+			camPos: Vector3,
+			camLook: Vector3,
+			lighting: string,
+			goldPrefix: string,
+			goldTotal: number,
+		}
+	},
+}
+Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
+Config.Pipe2D = { MoveSpeed = 28, JumpSpeed = 38, RiseGravity = 84, FallGravity = 118, CamFov = 30 }
+Config.GravityFlip = { FlipTime = 0.42, RunSpeed = 30, JumpSpeed = 30, RiseGravity = 68, FallGravity = 96 }
+Config.CourseMaps.GiantRoom = {
+	name = "The Giant Room",
+	bananas = 14,
+	anyOrder = true,
+	rainbow = 65000,
+	gold = 90000,
+	silver = 125000,
+	bronze = 180000,
+	minMs = 15000,
+}
+Config.Menu.Names.GiantRoom = "The Giant Room"
+Config.MinRunMs.GiantRoom = 15000
+Config.Medals.GiantRoom = { Rainbow = 65000, Gold = 90000, Silver = 125000, Bronze = 180000 }
+table.insert(Config.Menu.Order, 1, "GiantRoom")
+Config.CourseMaps.StarlightPipeway = {
+	name = "Starlight Pipeway",
+	bananas = 15,
+	rainbow = 55000,
+	gold = 72000,
+	silver = 95000,
+	bronze = 125000,
+	minMs = 18000,
+}
+Config.Menu.Names.StarlightPipeway = "Starlight Pipeway"
+Config.MinRunMs.StarlightPipeway = 18000
+Config.Medals.StarlightPipeway = { Rainbow = 55000, Gold = 72000, Silver = 95000, Bronze = 125000 }
+table.insert(Config.Menu.Order, table.find(Config.Menu.Order, "Hub") or #Config.Menu.Order + 1, "StarlightPipeway")
+-- Provisional targets in seconds. Calibrate against recorded laps after playtesting.
+local function registerCourse(id: string, minimum: number, rainbow: number, gold: number, silver: number, bronze: number)
+	Config.CourseMaps[id] = true
+	table.insert(Config.Menu.Order, table.find(Config.Menu.Order, "Hub") or #Config.Menu.Order + 1, id)
+	Config.MinRunMs[id] = minimum * 1000
+	Config.Medals[id] = { Rainbow = rainbow * 1000, Gold = gold * 1000, Silver = silver * 1000, Bronze = bronze * 1000 }
+end
+registerCourse("ApexGauntlet", 13, 48, 65, 90, 140)
+registerCourse("VinewildCanopy", 12, 42, 58, 80, 120)
+registerCourse("Stormkeep", 25, 140, 185, 250, 360)
+registerCourse("Frostpeel", 25, 150, 200, 270, 390)
+registerCourse("Flickerweave", 25, 165, 220, 300, 420)
 
 return Config

@@ -26,7 +26,7 @@ export type Profile = {
 	bananas: number,
 	bananasEarned: number,
 	pbs: { [string]: number }, -- keyed by DataService.MapKey(mapId)
-	pbSplits: { [string]: { number } }, -- banana split times (ms) of the PB run, same keys, ≤ 20 per map
+	pbSplits: { [string]: { number } }, -- banana split times (ms) of the PB run, same keys, <= 20 per map
 	finishes: { day: number, counts: { [string]: number } }, -- finishes per map today (payout cap)
 	boardBan: boolean,
 	lock: Lock?,
@@ -75,7 +75,7 @@ local RELEASE_RETRY = 10 -- s between retries of a failed final save (1 s while 
 local SHUTDOWN_BUDGET = 25 -- s BindToClose spends draining final saves (Roblox allows 30)
 
 local sessions: { [Player]: Session } = {}
-local leaving: { [number]: number } = {} -- userId → departures whose final save is still pending (rejoin waits)
+local leaving: { [number]: number } = {} -- userId -> departures whose final save is still pending (rejoin waits)
 local backoff = 1 -- retry delay base in s (_selfTest sets 0)
 local profileStore: () -> any = function() -- _selfTest swaps in a fake
 	return DataStoreService:GetDataStore(PROFILE_STORE)
@@ -85,6 +85,8 @@ local names: { [number]: string } = {}
 local warned = false
 local closing = false
 local DataService = {}
+-- Opt into isolated local profiles for Studio sessions without API access.
+local localStudio = RunService:IsStudio() and script:GetAttribute("LocalStudioData") == true
 
 local function jobId(): string
 	return if game.JobId ~= "" then game.JobId else "studio"
@@ -297,14 +299,14 @@ function DataService.Load(player: Player): Profile?
 	local studio = RunService:IsStudio()
 	local loaded: Profile? = nil
 	local failed = false
-	for attempt = 1, LOCK_RETRIES do
+	for attempt = 1, if localStudio then 0 else LOCK_RETRIES do
 		local locked = false
 		local ok, profile = retry("load " .. player.UserId, function()
 			return profileStore():UpdateAsync("u_" .. player.UserId, function(raw, info)
 				local data = transformLoad(raw, jobId(), session.token, os.time())
 				locked = data == nil
 				if not data then
-					return nil
+					return nil :: Profile?
 				end
 				applyDay(data, day)
 				local metadata: { [string]: any } = if info then info:GetMetadata() else {}
@@ -499,10 +501,13 @@ function DataService.GetTop(mapId: string, n: number): { Entry }
 	local key = DataService.MapKey(mapId)
 	local board = boards[key]
 	if not board or board.expires <= os.clock() or board.limit < n then
-		local ok, page = retry("read PB_" .. key, function()
-			local store = DataStoreService:GetOrderedDataStore("PB_" .. key)
-			return store:GetSortedAsync(true, n):GetCurrentPage()
-		end)
+		local ok, page = false, nil :: any
+		if not localStudio then
+			ok, page = retry("read PB_" .. key, function()
+				local store = DataStoreService:GetOrderedDataStore("PB_" .. key)
+				return store:GetSortedAsync(true, n):GetCurrentPage()
+			end)
+		end
 		local entries: { Entry } = {}
 		if ok then
 			for _, row in ipairs(page) do
@@ -541,7 +546,7 @@ local function writeSnapshot(player: Player, session: Session, snapshot: Profile
 			local data = transformSave(raw, snapshot, jobId(), session.token, final, os.time())
 			stolen = data == nil
 			if not data then
-				return nil
+				return nil :: Profile?
 			end
 			if not info then
 				return data, { player.UserId }

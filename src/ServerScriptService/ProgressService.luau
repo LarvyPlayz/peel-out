@@ -120,7 +120,7 @@ end
 local store: OrderedDataStore? = nil
 local function writeScore(player: Player)
 	local score = scores[player]
-	if not score or written[player] == score or not store then
+	if game:GetService("RunService"):IsStudio() or not score or written[player] == score or not store then
 		return
 	end
 	local s = store :: OrderedDataStore

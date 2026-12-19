@@ -37,9 +37,9 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config") :: ModuleScript)
-local MoveMath = require(Shared:WaitForChild("MoveMath") :: ModuleScript)
-local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript)
+local Config = require(Shared:WaitForChild("Config"))
+local MoveMath = require(Shared:WaitForChild("MoveMath"))
+local Juice = require(script.Parent:WaitForChild("Juice"))
 
 local Ground, Momentum, Air, Jump, LA = Config.Ground, Config.Momentum, Config.Air, Config.Jump, Config.LegacyArc
 local Slide, WJ, G, P = Config.Slide, Config.WallJump, Config.Grapple, Config.Powerups
@@ -486,8 +486,9 @@ local function updateSlide(s: State, dt: number, now: number)
 	end
 	-- drive the humanoid along the slide so its controller agrees with us
 	hum.WalkSpeed = s.slideSpeed
-	s.moveDir = s.slideDir
-	hum:Move(s.moveDir, false)
+	local slideMove = s.slideDir
+	s.moveDir = slideMove
+	hum:Move(slideMove, false)
 	-- flat ground: leave Y to the Humanoid's hip spring
 	root.AssemblyLinearVelocity = Vector3.new(v2.X, if math.abs(along.Y) < 0.03 then v.Y else v2.Y, v2.Z)
 end
@@ -596,6 +597,9 @@ end)
 local COS_VIEW = math.cos(math.rad(G.ViewAngle))
 
 local function findGrapplePoint(s: State): BasePart?
+	if player:GetAttribute("PullStarTarget") == true then
+		return nil
+	end
 	local camCF = workspace.CurrentCamera.CFrame
 	local origin = s.root.Position
 	local best: BasePart?, bestScore = nil, -math.huge
@@ -801,8 +805,12 @@ local function tryBar(s: State, now: number): boolean
 	for _, inst in CollectionService:GetTagged("MonkeyBar") do
 		if inst:IsA("BasePart") and inst:IsDescendantOf(workspace) then
 			local inside = inBar(s, inst)
-			local entered = inside and not s.barInside[inst]
-			s.barInside[inst] = if inside then true else nil
+			local entered = inside and s.barInside[inst] ~= true
+			if inside then
+				s.barInside[inst] = true
+			else
+				s.barInside[inst] = nil
+			end
 			local v = if entered
 				then MoveMath.barHop(s.root.AssemblyLinearVelocity, flat(inst.CFrame.LookVector).Unit, workspace.CurrentCamera.CFrame.LookVector, MB)
 				else nil
@@ -890,6 +898,9 @@ local function onJumpPressed(s: State, now: number)
 	elseif tryWallJump(s, now) then
 		s.jumpPressedAt, s.kickPressedAt = -math.huge, -math.huge
 	else
+		if st == HState.Freefall and not s.grounded then
+			Juice.AirAction:Fire()
+		end
 		s.jumpPressedAt, s.kickPressedAt = now, now -- JumpBufferTicks: kicks on contact within 6 ticks, else jumps on landing
 	end
 end
@@ -987,8 +998,9 @@ local function airStep(s: State, dt: number, now: number)
 	s.lastAirVY = v2.Y
 	-- point the humanoid's own air control at our velocity (now tangent to any wall) so it doesn't brake us or push in
 	hum.WalkSpeed = math.max(av.Magnitude, 1)
-	s.moveDir = if av.Magnitude > 0.1 then av.Unit else Vector3.zero
-	hum:Move(s.moveDir, false)
+	local airMove = if av.Magnitude > 0.1 then av.Unit else Vector3.zero
+	s.moveDir = airMove
+	hum:Move(airMove, false)
 	root.AssemblyLinearVelocity = v2
 end
 
@@ -1052,8 +1064,9 @@ local function groundStep(s: State, dt: number, now: number, touchOnly: boolean)
 	-- the Humanoid's controller targets exactly our velocity, so it neither brakes nor adds between ticks
 	local speed = v.Magnitude
 	hum.WalkSpeed = math.max(speed, 0.01)
-	s.moveDir = if speed > 0.05 then v.Unit else Vector3.zero
-	hum:Move(s.moveDir, false)
+	local groundMove = if speed > 0.05 then v.Unit else Vector3.zero
+	s.moveDir = groundMove
+	hum:Move(groundMove, false)
 	root.AssemblyLinearVelocity = Vector3.new(v.X, vel.Y, v.Z)
 	if hop and hum:GetState() ~= HState.Jumping then
 		hum:ChangeState(HState.Jumping)
@@ -1073,9 +1086,20 @@ local function step(s: State, dt: number, now: number)
 		setLow(s, true) -- re-assert every tick in case anything switched body collision back on
 	end
 
-	-- teleported by the server (portal, void respawn, return to hub): drop all carried momentum, rope included
+	-- Yield to Physics rides (Pull-Stars, 2D Pipes, Gravity Flip) BEFORE the teleport guard
+	-- so high-speed ride motion never triggers a false momentum reset.
 	local pos = s.root.Position
 	local last = s.lastPos
+	local st = hum:GetState()
+	local g = s.grapple
+	if st == HState.Physics and not g then
+		s.lastPos = pos
+		s.aimTarget = nil
+		setAimTarget(nil)
+		return
+	end
+
+	-- teleported by the server (portal, void respawn, return to hub): drop all carried momentum, rope included
 	local moved = last ~= nil and (pos - last).Magnitude > 60
 	s.lastPos = pos
 	if moved then
@@ -1083,12 +1107,10 @@ local function step(s: State, dt: number, now: number)
 		return
 	end
 
-	local g = s.grapple
 	if g then
 		updateGrapple(s, g, dt, now)
 		return
 	end
-	local st = hum:GetState()
 	if st == HState.Dead or st == HState.Seated or st == HState.Swimming or st == HState.Physics then
 		return
 	end
@@ -1415,7 +1437,7 @@ slideAction.Pressed:Connect(function()
 	end
 	slideHeld = true
 	local now = os.clock()
-	local v = flat(s.root.AssemblyLinearVelocity)
+	local _v = flat(s.root.AssemblyLinearVelocity)
 	if s.grounded and s.hum:GetState() ~= HState.Jumping then
 		trySlide(s, now)
 	else -- Slide just after Jump no longer converts the jump into a long jump (that made the boost a free mash)
@@ -1437,7 +1459,7 @@ end)
 
 grappleAction.Pressed:Connect(function()
 	local s = state
-	if not s or s.grapple or typing() then
+	if not s or s.grapple or typing() or player:GetAttribute("PullStarTarget") == true then
 		return
 	end
 	local point = findGrapplePoint(s) -- sticky toward s.aimTarget, so this is the ring the cursor shows
