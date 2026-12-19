@@ -42,5 +42,5 @@ by him, climb the loot hill.
 - Bunches are the first number on the player list. Gifts at 2, 7, 15, 25, 40 and 55 minutes, daily crate, rewarded video and looks-only passes were already there; most passes still have id 0 in `Config.Shop` (owner creates them).
 
 ## State, 2026-12-18 night
-Built and deployed. Run by script: whole boss fight, geysers, fish, turtle, pufferfish and alarm clock walls, banana planet, travel from the map. Entered and moved about in, not finished: theatre, Bark Walk, star chart, bottle. Built but never run: pearl door, clams, pressure puzzle, currents, trials with the new pickups, apple worm hole, chestnut and comet walls. Not played by a person, on a phone or with two players.
+Built and deployed. Run by script: whole boss fight, geysers and their lids, fish, turtle, all four boomer walls, pearls and their door, the trials in Giant Room, Canopy and Starlight, banana planet, worm hole, travel from the map. Entered and moved about in, not finished: theatre, Bark Walk, star chart, bottle. Built but never run: currents. Not played by a person, on a phone or with two players.
 Assets: W7_Two 104440311461018, W7_King 115447638906296, W7_Core 132849245052724, W7_Hands 108986516070096, W7_Land 135779602034860, W7_Map 75406374821246, W7_Deep 95039482677886, W3_Code 115695877685259.

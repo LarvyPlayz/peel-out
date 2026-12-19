@@ -19,7 +19,7 @@ local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 
 type Key = { part: BasePart, n: number, lit: boolean, inside: boolean, shown: number }
-type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean } }
+type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean }, keepAlive: boolean }
 local LIT, REACH = 0.35, 0.7
 
 local function paint(s: State, k: Key, on: boolean)
@@ -116,7 +116,7 @@ return {
 		assert(m:IsA("Model"), "Puzzle must be a Model")
 		local order = {}
 		for _, n in string.split(tostring(m:GetAttribute("Sequence") or ""), ",") do table.insert(order, tonumber(n)) end
-		local s: State = { m = m, kind = tostring(m:GetAttribute("Kind") or "All"), banana = Lock.find(m, m:GetAttribute("Banana") :: any), keys = {}, need = 0, order = order, at = 1, count = 0, first = 0, solved = false, off = 0, crates = {} }
+		local s: State = { m = m, kind = tostring(m:GetAttribute("Kind") or "All"), banana = Lock.find(m, m:GetAttribute("Banana") :: any), keys = {}, need = 0, order = order, at = 1, count = 0, first = 0, solved = false, off = 0, crates = {}, keepAlive = true } -- its keys may lie further apart than features are stepped (the pearls)
 		local total = 0
 		for _, c in m:GetDescendants() do
 			if c:IsA("BasePart") and string.sub(c.Name, 1, 3) == "Key" then

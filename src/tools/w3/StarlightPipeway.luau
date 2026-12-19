@@ -162,7 +162,7 @@ return function(W, _fetch)
 		local a, b = apple * CFrame.new(23.5, 0, 0), apple * CFrame.new(-23.5, 0, 0)
 		local pts = {}
 		for i = 0, 8 do pts[i + 1] = a.Position:Lerp(b.Position, i / 8) end
-		W.FK.tube(pts, W.geo, { speed = 46, exit = apple:VectorToWorldSpace(V(-34, 12, 0)) })
+		W.FK.tube(pts, W.geo, { speed = 46, exit = apple:VectorToWorldSpace(V(-12, 7, 0)) })
 		local worm = put("M7_Worm", apple * CFrame.new(-20, 7, 5) * CFrame.Angles(0, 0, math.rad(62)), { solo = true, ghost = true, tag = "Sway", attrs = { AngleDeg = 10, Period = 2.6, Rooted = true } })
 		_ = worm
 	end
