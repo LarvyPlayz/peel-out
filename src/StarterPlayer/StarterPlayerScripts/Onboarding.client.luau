@@ -24,9 +24,9 @@ local speedrunEvent = remotes:WaitForChild("SpeedrunEvent") :: RemoteEvent
 
 -- Input names per device (Movement.client header: Slide C/LCtrl/ButtonB/SLIDE, Grapple E/ButtonX/GRAB, Reset R/DPadUp/RESET).
 local INPUTS: { [string]: { [string]: string } } = {
-	KeyboardAndMouse = { jump = "Space", slide = "C", grapple = "E", reset = "R", sprint = "Hold Shift while moving" },
-	Gamepad = { jump = "A", slide = "B", grapple = "X", reset = "D-pad Up", sprint = "Push the left stick (you always sprint)" },
-	Touch = { jump = "the jump button", slide = "SLIDE", grapple = "GRAB", reset = "RESET", sprint = "Drag the thumbstick (you always sprint)" },
+	KeyboardAndMouse = { jump = "Space", slide = "C", grapple = "E", reset = "R", sprint = "Hold Shift while moving", spin = "Q or click", throw = "X" },
+	Gamepad = { jump = "A", slide = "B", grapple = "X", reset = "D-pad Up", sprint = "Push the left stick (you always sprint)", spin = "R1", throw = "L1" },
+	Touch = { jump = "the jump button", slide = "SLIDE", grapple = "GRAB", reset = "RESET", sprint = "Drag the thumbstick (you always sprint)", spin = "SPIN", throw = "THROW" },
 }
 local function render(h: Hint): string
 	local inputs = INPUTS[UserInputService.PreferredInput.Name] or INPUTS.KeyboardAndMouse

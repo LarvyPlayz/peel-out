@@ -421,6 +421,8 @@ Config.Hints = {
 		{ id = "grapple", name = "Grapple", tag = "GrapplePoint", text = "Hold {grapple} near a ringed point to swing, let go to fling" },
 		{ id = "bounce", name = "Bounce pad", tag = "BouncePad", text = "Land on a bounce pad to launch up" },
 		{ id = "smash", name = "Smash", tag = "Smash", text = "Slide ({slide}) or charge into things that look breakable" },
+		{ id = "spin", name = "Tail spin", tag = "Baddie", text = "Press {spin} to spin your tail. It pops enemies and you keep your speed. One that touches you first takes a heart" },
+		{ id = "rang", name = "Bananarang", tag = "Baddie", text = "Press {throw} to throw the Bananarang at what you are looking at. An enemy it hits sees stars: pop it" },
 		{ id = "dive", name = "Dive", tag = "DiveWater", text = "Dive in! Swim where you look, {jump} to rise, {slide} to dash. Bubbles are air" },
 		{ id = "hoop", name = "Launch hoop", tag = "LaunchHoop", text = "Fly through a hoop for a big boost" },
 		{ id = "bar", name = "Monkey bars", tag = "MonkeyBar", text = "Fly into monkey bars to hop across" },
@@ -615,6 +617,13 @@ Config.WorldMap = {
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
 Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31, FlatView = 1.2 } -- FeatureLib/Stage2D, stage units. FlatView: a stage with attribute Flat is a screen (the laptop); the camera stands this far back and stays there, so you see the monitor round the game (1 = the screen fills the picture)
+-- Fighting (owner, 2026-12-19). Hearts: Health.luau. The tail spin and the Bananarang: Combat.client. What enemies do with them: FeatureLib/Baddies.
+-- The spin never changes your velocity, so no jump, medal time or record moves. NoHearts: worlds that keep their own count (the King).
+-- RangFromStart: until the Giant Room's mini-boss hands it over, everybody has the Bananarang.
+Config.Combat = { Hearts = 3, SafeTime = 1, NoHearts = { BigPeel = true }, HeartDrop = 0.34, HeartLife = 12,
+	SpinTime = 0.28, SpinGap = 0.42, SpinReach = 6,
+	RangFromStart = true, RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	Teeth = { LungeAt = 11, Windup = 0.5, Lunge = 0.38, LungeSpeed = 2, Rest = 0.8, Wait = 0.7 } } -- wind-up teeth: this near they stop, wind up (the tell), throw themselves at you (x their walk: 34, a sprint is 36.6, so running gets you clear), and need a rest. Wait: one at a time, the others hold back this long after it
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
 Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it
 Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)

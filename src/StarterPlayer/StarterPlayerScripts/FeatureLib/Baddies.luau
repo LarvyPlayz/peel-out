@@ -1,6 +1,8 @@
 --!strict
 -- Things that are cross with you (tag "Baddie"): wind-up teeth, acorns, crabs, moon blobs. They potter about, spot you, hop in surprise and
--- come for you. Land on one, slide through it or dash into it and it pops; just walk into it and you are the one who flies. Nobody dies.
+-- come for you. Land on one, slide through it, dash into it or catch it with a tail spin and it pops; just walk into it and you are the one
+-- who flies, and it costs a heart (Health). A Bananarang leaves one dizzy for a moment (attribute StunUntil, server time): touch it then
+-- and it pops. Wind-up teeth do not just run at you: near enough, they stop, wind up, and throw themselves (Config.Combat.Teeth).
 -- Attributes: Kind ("Teeth" | "Acorn" | "Crab" | "Blob"), Range (how far from home it goes), Guard (bunch key: pop every baddie with that
 -- key and the bunch wakes up). The map builds the body from named sub-models; this moves them.
 local Players = game:GetService("Players")
@@ -11,6 +13,8 @@ local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
 local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
+local Health = require(Scripts:WaitForChild("Health")) :: any
+local COMBAT = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Combat
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenEvent") :: RemoteEvent
 local me = Players.LocalPlayer
 local UP = Vector3.yAxis
@@ -21,6 +25,7 @@ local ray = RaycastParams.new()
 ray.FilterType, ray.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
 local groups: { [string]: { list: { any }, banana: BasePart?, solved: boolean } } = {}
 local chain = 0
+local lungeTurn = 0 -- os.clock: one of them throws itself at you at a time, the rest wait their turn (three at once emptied your hearts in four seconds)
 
 local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
 local function ground(s: any, p: Vector3): number?
@@ -44,6 +49,7 @@ local function pop(s: any, F: any)
 	Juice.bump(0.4)
 	Juice.burst("banana", s.pos + UP * 2)
 	remote:FireServer("stomp")
+	Health.drop(s.pos + UP * 2)
 	local src = ReplicatedStorage.Assets:FindFirstChild("LooseBanana")
 	for i = 1, if src then 3 else 0 do
 		local b = src:Clone()
@@ -84,12 +90,13 @@ end)
 local function pose(s: any, now: number, moving: number)
 	local cf = CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0)
 	local w = now * 13 + s.seed
-	local angry = s.mode == "chase"
+	local angry = s.mode == "chase" or s.mode == "windup" or s.mode == "lunge"
+	local wound = if s.mode == "windup" then math.clamp(s.t / COMBAT.Teeth.Windup, 0, 1) else 0 -- the tell: the jaw gapes and the key screams round
 	for name, p in s.sub do
 		local c = p.rel
 		if s.kind == "Teeth" then
 			c = CFrame.new(0, math.abs(math.sin(w * 0.7)) * 0.75 * moving + s.hop, 0) * c
-			if name == "Top" then c *= CFrame.Angles(math.rad((if angry then 12 + 12 * math.sin(now * 26) else 5 + 4 * math.sin(now * 5))), 0, 0) elseif name == "Key" then c *= CFrame.Angles(now * (if angry then 12 else 3), 0, 0) end
+			if name == "Top" then c *= CFrame.Angles(math.rad((if angry then 12 + 12 * math.sin(now * 26) else 5 + 4 * math.sin(now * 5)) + 34 * wound), 0, 0) elseif name == "Key" then c *= CFrame.Angles(now * (if wound > 0 then 34 elseif angry then 12 else 3), 0, 0) end
 		elseif s.kind == "Acorn" then
 			if name == "Body" then c = CFrame.new(0, 0.16 * math.abs(math.sin(w)) * moving + s.hop, 0) * c * CFrame.Angles(-0.12 * moving, 0, 0.15 * math.sin(w) * moving)
 			else c = CFrame.new(0, math.max(0, math.sin(w + p.side * 1.57)) * 0.7 * moving + s.hop, math.cos(w + p.side * 1.57) * 0.7 * moving) * c end
@@ -169,7 +176,29 @@ return {
 		-- what it is up to
 		local speed, goal = 0, s.goal
 		s.hop = 0
-		if s.mode == "wander" then
+		local stunned = now < ((s.m:GetAttribute("StunUntil") :: number?) or 0)
+		local T = COMBAT.Teeth
+		if s.mode == "alert" or s.mode == "chase" or s.mode == "windup" or s.mode == "lunge" then Health.notice() end
+		if stunned then -- seeing stars: it turns on the spot and anything you do to it pops it
+			if s.mode ~= "wander" then s.mode, s.t = "chase", 0 end
+			s.yaw += dt * 11
+			s.hop = 0.25 * math.abs(math.sin(now * 9))
+			goal = s.pos
+		elseif s.mode == "windup" then
+			goal = root.Position
+			s.hop = 0.18 * math.sin(now * 60) -- shaking with it
+			if s.t > T.Windup then
+				local d = flat(to)
+				s.mode, s.t, s.dir = "lunge", 0, if d.Magnitude > 0.2 then d.Unit else Vector3.zAxis
+				Sfx.cueAt("chomp", s.pos, 1.2)
+			end
+		elseif s.mode == "lunge" then
+			speed, goal = s.K.speed * T.LungeSpeed, s.pos + s.dir * 30 -- where you WERE: step aside and it goes past
+			if s.t > T.Lunge then s.mode, s.t = "rest", 0 end
+		elseif s.mode == "rest" then -- out of spring for a moment: the time to get it
+			goal = s.pos
+			if s.t > T.Rest then s.mode, s.t = "chase", 0 end
+		elseif s.mode == "wander" then
 			speed = 5
 			if flat(goal - s.pos).Magnitude < 1.5 then
 				speed = 0
@@ -189,7 +218,12 @@ return {
 			if s.t > 0.5 then s.mode, s.t = "chase", 0 end
 		elseif s.mode == "chase" then
 			speed, goal = s.K.speed, root.Position
-			if far > LOSE or flat(s.pos - s.home).Magnitude > s.range + 8 or busy then s.mode, s.goal, s.t = "wander", s.home, 0 end
+			if far > LOSE or flat(s.pos - s.home).Magnitude > s.range + 8 or busy then s.mode, s.goal, s.t = "wander", s.home, 0
+			elseif s.kind == "Teeth" and far < T.LungeAt and s.t > 0.6 and math.abs(to.Y) < 6 and os.clock() > lungeTurn then
+				lungeTurn = os.clock() + T.Windup + T.Lunge + T.Wait
+				s.mode, s.t = "windup", 0
+				Sfx.cueAt("key", s.pos, 1.9)
+			end
 		elseif s.mode == "laugh" then
 			s.hop = math.abs(math.sin(s.t * 12)) * 0.9
 			goal = root.Position
@@ -213,12 +247,19 @@ return {
 			end
 		end
 		pose(s, now, moving)
-		-- the meeting
-		if not busy and far < s.K.r + 1.5 and to.Y > -2 and to.Y < s.K.h + 3.6 and s.mode ~= "alert" or (s.mode == "alert" and far < s.K.r + 1 and to.Y < s.K.h + 3.6 and to.Y > 0) then
+		-- the meeting. Measured along the floor: `far` counts height 1.6 times over, and a standing body's middle is 3 up, so teeth, acorns and
+		-- blobs (reach 4.1 and less) could never touch anybody who was not sliding. No bump, no stomp: "he doesn't even damage you".
+		local near = flat(to).Magnitude
+		if not busy and os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) and near < s.K.r + COMBAT.SpinReach and to.Y > -3 and to.Y < s.K.h + 5 then
+			Juice.addMove("spin")
+			pop(s, F)
+			return
+		end
+		if not busy and near < s.K.r + 1.5 and to.Y > -2 and to.Y < s.K.h + 3.6 and s.mode ~= "alert" or (s.mode == "alert" and near < s.K.r + 1 and to.Y < s.K.h + 3.6 and to.Y > 0) then
 			local v = root.AssemblyLinearVelocity
 			local feet = to.Y - (if low then 1.6 else 3)
 			local above = math.min(v.Y, F.fallVy) < -5 and feet > s.K.h * 0.3 and not F.floor
-			if above or low and flat(v).Magnitude > 8 or F.shared.dashing then
+			if above or low and flat(v).Magnitude > 8 or F.shared.dashing or stunned then
 				if above then
 					chain += 1
 					F.launch(flat(v) + UP * 36)
@@ -228,6 +269,7 @@ return {
 				pop(s, F)
 			elseif now > (F.shared.bonkUntil or 0) then
 				F.shared.bonkUntil = now + 1.1
+				Health.hurt()
 				local away = if far > 0.2 then flat(to).Unit else Vector3.xAxis
 				F.launch(away * 30 + UP * 20)
 				Juice.bump(0.6)
