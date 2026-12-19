@@ -301,6 +301,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local cam = workspace.CurrentCamera
 	local eye = if cam then cam.CFrame.Position else Vector3.zero
+	if player:GetAttribute("Cutscene") then return end -- the camera is elsewhere and the body is held: nothing may move on without you
 	local i = 1
 	while i <= #entries do
 		local e = entries[i]

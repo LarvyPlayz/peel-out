@@ -1,7 +1,7 @@
 -- Peelhaven Plaza, rebuilt on its own sky (nothing else within 2500 studs) as a wheel: the Heartroot in the middle, a court and a
 -- canal round it, four avenues. You spawn at the south end of one avenue looking down it; each of the other three ends in one world
--- gate on its own islet. The four quarters between the avenues each do one job: market (SE), play park (SW), set maps (NW), more
--- courses (NE). Map id stays Lobby2.
+-- gate on its own islet. The four quarters between the avenues each do one job: market (SE), play park (SW), the fourth gate (NW), the
+-- daily crate and the hall of looks (NE). Map id stays Lobby2.
 return function(W, _fetch)
 	local V, hex = Vector3.new, W.hex
 	local put, cf, L, part = W.put, W.cf, W.L, W.part
@@ -104,18 +104,21 @@ return function(W, _fetch)
 	end
 	_ = post
 
-	---------------------------------------------------------------- the three world gates
-	local function title(text: string, sub: string, x: number, y: number, z: number, yaw: number, accent: string)
+	---------------------------------------------------------------- the world gates
+	local function title(world: string, text: string, x: number, y: number, z: number, yaw: number, accent: string) -- Bunches.client writes the second line
 		local b = W.Kit.prop({ Name = "GateTitle", Size = V(62, 17, 0.2), CFrame = cf(x, y + 5, z, yaw), Transparency = 1 }, W.deco)
+		b:SetAttribute("World", world)
+		CS:AddTag(b, "GateTitle")
 		for _, f in { Enum.NormalId.Front, Enum.NormalId.Back } do
 			local g = Instance.new("SurfaceGui")
 			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.Brightness = f, Enum.SurfaceGuiSizingMode.PixelsPerStud, 16, 0, 1
-			for i, s in { { text, 0, 0.66, "FFFFFF" }, { sub, 0.68, 0.3, accent } } do
+			for i, s in { { text, 0, 0.66, "FFFFFF" }, { "", 0.68, 0.3, accent } } do
 				local t = Instance.new("TextLabel")
 				t.Position, t.Size, t.BackgroundTransparency = UDim2.fromScale(0, s[2]), UDim2.fromScale(1, s[3]), 1
 				t.Text, t.TextScaled, t.Font, t.TextColor3 = s[1], true, Enum.Font.FredokaOne, hex(s[4])
 				local st = Instance.new("UIStroke")
 				st.Color, st.Thickness, st.Parent = hex("3B2542"), if i == 1 then 5 else 3, t
+				t.Name = if i == 1 then "Name" else "State"
 				t.Parent = g
 			end
 			g.Parent = b
@@ -124,7 +127,7 @@ return function(W, _fetch)
 	-- east: the Giant Room's door, toys spilling out of it
 	put("H_GateRoom", cf(236, 0.4, 0, -90))
 	W.portal("GiantRoom", cf(237.6, 20, 0), V(3, 38, 24))
-	title("THE GIANT ROOM", "You are 5 cm tall", 234, 59, 0, 90, "FFE0A0")
+	title("GiantRoom", "THE GIANT ROOM", 234, 59, 0, 90, "FFE0A0")
 	put("G_Ball", cf(212, 0, -31, 40), { scale = 0.62 })
 	put("G_Teddy", cf(214, 0, 32, -130), { scale = 0.36 })
 	put("G_Block_B", cf(196, 0, -22, 24), { scale = 0.62 })
@@ -135,7 +138,7 @@ return function(W, _fetch)
 	-- north: the Emerald Canopy's stump
 	put("H_GateForest", cf(0, 0.2, -236, 0))
 	W.portal("VinewildCanopy", cf(0, 17, -237.6), V(22, 33, 3))
-	title("EMERALD CANOPY", "Climb the great hollow tree", 0, 60, -234, 0, "C8F59A")
+	title("VinewildCanopy", "EMERALD CANOPY", 0, 60, -234, 0, "C8F59A")
 	for i, t in { { -30, -240, "A", 0.42 }, { 31, -238, "C", 0.4 }, { -20, -252, "B", 0.5 }, { 18, -254, "A", 0.46 } } do
 		put("T_Tree_" .. t[3], cf(t[1], 0, t[2], i * 80), { scale = t[4], solo = true })
 	end
@@ -148,7 +151,7 @@ return function(W, _fetch)
 		for _, n in { "M_Moon", "M_LoopPipes", "M_MoonPipes", "M_MoonFace" } do put(n, moon * CFrame.Angles(0, PI, 0), { ghost = true, solo = true, scale = 0.2 }) end
 	end
 	W.portal("StarlightPipeway", cf(-237, 21, 0), V(3, 28, 26))
-	title("STARLIGHT PIPEWAY", "Run around planets. Wake the moon.", -234, 60, 0, -90, "BFE6FF")
+	title("StarlightPipeway", "STARLIGHT PIPEWAY", -234, 60, 0, -90, "BFE6FF")
 	for i, t in { { -222, 28, "A", 0.8 }, { -224, -29, "B", 0.85 }, { -206, -28, "A", 0.6 } } do put("S_Tree_" .. t[3], cf(t[1], 0, t[2], i * 70), { scale = t[4] }) end
 	put("S_Crystals", cf(-206, 0, 28, 0), { scale = 0.8 })
 	for _, s in { -1, 1 } do put("S_Lamp", cf(-196, 0, s * 17, 90)) end
@@ -175,16 +178,20 @@ return function(W, _fetch)
 		x, z = pol(148, 112)
 		old2("L2_NoticeBoard", x, 0, z, 90 - 148 + 180)
 	end
-	---------------------------------------------------------------- NW quarter: the six set maps, behind the Grand Gate
+	---------------------------------------------------------------- NW quarter: the fourth gate, a sandcastle with the sea behind it
 	do
-		local x, z = pol(225, 134)
-		old2("L2_GrandGate", x, 0, z, 90 - 225 + 180)
-		old2("L2_PortalSwirl_Grand", x, 0.6, z, 90 - 225 + 180, nil, true)
-		local hub = workspace.Maps:FindFirstChild("SetsHub")
-		if hub then
-			local x2, z2 = pol(225, 122)
-			hub:PivotTo(CFrame.new(L(x2, hub:GetPivot().Y - 200, z2)) * CFrame.Angles(0, math.rad(90 - 225 + 180), 0))
-		end
+		local x, z = pol(225, 136)
+		local face = CFrame.lookAt(L(x, 0.2, z), L(0, 0.2, 0))
+		put("I6_GateIsles", face, solo)
+		local p = W.portal("TidepeelIsles", face * CFrame.new(0, 15, 2), V(22, 30, 3))
+		_ = p
+		part("GateSea", face * CFrame.new(0, 15, 3.4), V(24, 31, 0.6), "3CCBE0", Enum.Material.Glass, { Transparency = 0.3, CanCollide = false, CanQuery = false, CastShadow = false })
+		local yaw = select(2, face:ToOrientation())
+		title("TidepeelIsles", "TIDEPEEL ISLES", x, 64, z, math.deg(yaw), "FFE6B0")
+		for i, t in { { -24, 3, "A", 0.7 }, { 25, 2, "A", 0.62 }, { -32, -10, "B", 0.5 } } do put("I6_Palm_" .. t[3], face * CFrame.new(t[1], -0.6, t[2]) * CFrame.Angles(0, i, 0), { solo = true, scale = t[4] }) end
+		put("I6_Conch", face * CFrame.new(19, 0, -9), { solo = true, scale = 0.8 })
+		put("I6_Bucket", face * CFrame.new(-19, 0, -8), { solo = true, scale = 0.7 })
+		put("I6_BeachBall", face * CFrame.new(14, 2.6, -14), { solo = true, scale = 0.45 })
 	end
 	---------------------------------------------------------------- NE quarter: the daily crate on its plinth, and the hall of looks (one figure per unlockable skin)
 	do
@@ -247,20 +254,6 @@ return function(W, _fetch)
 	CS:AddTag(sky, "Spin")
 	sky.Parent = W.deco
 
-	---------------------------------------------------------------- the 24 hidden golden bananas keep their ids, in new hiding places
-	local hide = {
-		{ 0, 3, 0 }, { -3.3, 29, 18.7 }, { -32.5, 17.4, 5 }, { 25.2, 4.6, 41.8 }, { -14.6, 4.6, 41.8 }, -- in and on the Heartroot
-		{ 0, 3.4, 262 }, { 40, 3.4, 222 }, { -40, 3.4, 222 }, -- spawn islet
-		{ 254, 3.4, 0 }, { 214, 27, 32 }, { 212, 22, -31 }, -- Giant Room islet: behind the door, on teddy, on the ball
-		{ 0, 3.4, -256 }, { -32, 3.4, -226 }, { 33, 3.4, -216 }, -- Canopy islet
-		{ -256, 3.4, 0 }, { -222, 3.4, 36 }, { -206, 12, 28 }, -- Starlight islet
-		{ 31, 15, 130 }, { -31, 15, 130 }, -- over the fountains
-		{ 0, -0.2, -97 }, { 68.6, 0.4, 68.6 }, { -68.6, 0.4, 68.6 }, -- under the north bridge, in the canal
-		{ -108, 26, 98 }, { 104, 3.4, 112 }, -- play park, behind the shops
-	}
-	for i, p in hide do
-		W.FK.golden("PH" .. i, L(p[1], p[2], p[3]), W.goldens)
-	end
 	for i, c in { { 0, 26, 262, 0, 14, 0 }, { 120, 60, 190, 0, 10, 0 }, { -260, 90, 260, 0, 0, 0 } } do
 		W.Kit.prop({ Name = "C" .. i, Size = Vector3.one, CFrame = CFrame.lookAt(L(c[1], c[2], c[3]), L(c[4], c[5], c[6])), Transparency = 1, CastShadow = false }, W.M.Cameras)
 	end

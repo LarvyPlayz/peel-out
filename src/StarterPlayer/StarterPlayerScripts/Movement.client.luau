@@ -92,6 +92,7 @@ type State = {
 	slideEntry: Vector3, -- flat travel direction the slide started on: steering bends around it (max 90 deg), never circles
 	slideSpeed: number,
 	grapple: Grapple?,
+	lastRing: BasePart?, ringFree: number, -- the ring you just let go of, and when it may catch you again
 	aimTimer: number,
 	aimTarget: BasePart?,
 	slideAirSince: number, -- when a slide went briefly airborne (crest/bump)
@@ -607,7 +608,7 @@ local function findGrapplePoint(s: State): BasePart?
 		if inst:IsA("BasePart") and inst:IsDescendantOf(workspace) then
 			local offset = inst.Position - origin
 			local dist = offset.Magnitude
-			if dist <= G.Range and dist >= G.MinDistance then
+			if dist <= G.Range and dist >= G.MinDistance and not (inst == s.lastRing and os.clock() < s.ringFree) then
 				local look = camCF.LookVector:Dot((inst.Position - camCF.Position).Unit)
 				if look >= COS_VIEW then
 					local hit = workspace:Raycast(origin, offset, rayParams)
@@ -629,6 +630,7 @@ local function releaseGrapple(s: State, fling: boolean)
 		return
 	end
 	s.grapple = nil
+	s.lastRing, s.ringFree = g.point, os.clock() + G.Regrab -- landing clears it (step)
 	g.rope:Destroy()
 	g.force:Destroy()
 	g.align:Destroy()
@@ -691,7 +693,16 @@ local function startGrapple(s: State, point: BasePart)
 		targetLen = math.max(G.MinLength, dist * G.ReelTo),
 	}
 	s.hum:ChangeState(HState.Physics) -- humanoid stops steering so the swing is pure physics
-	root.AssemblyLinearVelocity += (point.Position - root.Position).Unit * G.AttachBoost
+	-- one good swing: you leave at speed along the arc, the way you steer (or look)
+	local n = (point.Position - root.Position).Unit
+	local aim = if s.wish.Magnitude > 0.1 then s.wish else flat(workspace.CurrentCamera.CFrame.LookVector)
+	local along = aim - n * aim:Dot(n)
+	local v = root.AssemblyLinearVelocity
+	if along.Magnitude > 0.1 then
+		along = along.Unit
+		v += along * math.max(0, G.KickSpeed - v:Dot(along))
+	end
+	root.AssemblyLinearVelocity = v + n * G.AttachBoost
 	setAimTarget(nil)
 	Juice.setGrapple(target, s.rootAtt)
 	Juice.addMove("grapple")
@@ -710,10 +721,13 @@ local function updateGrapple(s: State, g: Grapple, dt: number, now: number)
 	local wish = s.wish
 	if toPoint.Magnitude > 0.1 and wish.Magnitude > 0.05 then
 		local n = toPoint.Unit
-		g.force.Force = (wish - n * wish:Dot(n)) * G.PumpAccel * root.AssemblyMass
+		local push = wish - n * wish:Dot(n)
+		local going = root.AssemblyLinearVelocity:Dot(push)
+		g.force.Force = push * (if going > 0 and root.AssemblyLinearVelocity.Magnitude < G.DriveSpeed then G.DriveAccel else G.PumpAccel) * root.AssemblyMass
 	else
 		g.force.Force = Vector3.zero
 	end
+	g.force.Force += Vector3.new(0, workspace.Gravity * G.Lift * root.AssemblyMass, 0)
 	local v = flat(root.AssemblyLinearVelocity)
 	if v.Magnitude > 1 then
 		g.align.CFrame = CFrame.lookAlong(Vector3.zero, v)
@@ -1148,6 +1162,7 @@ local function step(s: State, dt: number, now: number)
 	s.aimTimer -= dt
 	if s.aimTimer <= 0 then
 		s.aimTimer = 0.05
+		if s.hum.FloorMaterial ~= Enum.Material.Air then s.lastRing = nil end
 		s.aimTarget = if s.grapple then nil else findGrapplePoint(s)
 		setAimTarget(s.aimTarget)
 	end
@@ -1216,6 +1231,8 @@ local function onCharacter(char: Model)
 		slideEntry = Vector3.zAxis,
 		slideSpeed = 0,
 		grapple = nil,
+		lastRing = nil,
+		ringFree = 0,
 		aimTimer = 0,
 		aimTarget = nil,
 		slideAirSince = 0,
@@ -1511,6 +1528,10 @@ local function instantReset()
 		return
 	end
 	lastReset = now
+	if player:GetAttribute("DuelFoe") then -- a duel has no second try, only a step back
+		Juice.RescueRequested:Fire()
+		return
+	end
 	local s = state
 	local mapId = player:GetAttribute("RunMap") or player:GetAttribute("InCourse")
 	if s and s.hum.Health > 0 and typeof(mapId) == "string" then

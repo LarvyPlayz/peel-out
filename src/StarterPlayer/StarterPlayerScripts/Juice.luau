@@ -37,6 +37,8 @@ local Juice = {
 	AirAction = Instance.new("BindableEvent"), -- fresh jump after grapple, coyote and wall checks
 	ResetFired = Instance.new("BindableEvent"), -- (mapId: string) Movement did an instant reset -> HUD re-arms
 	ResetRequested = Instance.new("BindableEvent"), -- HUD (fell off) -> Movement performs the reset
+	RescueRequested = Instance.new("BindableEvent"), -- back to the last solid ground, race still on (Bunches)
+	wideReach = false, -- swinging, or flying off a swing: bunches reach further for you (Bunches)
 	BananaPull = {} :: { [Instance]: Vector3 }, -- HUD writes magnet offsets per banana hitbox, WorldFX applies them
 }
 
@@ -100,7 +102,7 @@ end
 
 function Juice.setExternalCamera(owner: string?)
 	externalCameraOwner = owner
-	if firstPerson then setAvatarArmsHidden(owner == nil) end -- those cameras look at the body from outside
+	if firstPerson then setAvatarArmsHidden(owner == nil or owner == "Gravity") end -- those cameras look at the body from outside; Gravity can look out of its eyes
 end
 
 function Juice.getExternalCamera(): string?
@@ -636,7 +638,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 	fovKick *= math.exp(-6 * dt)
 	if externalCameraOwner == nil and os.clock() >= fovSnapUntil then
 		local t = math.clamp((speed - Cam.FOVSpeedMin) / (Cam.FOVSpeedMax - Cam.FOVSpeedMin), 0, 1)
-		local target = Juice.baseFov() + Cam.MaxFOVBoost * t + fovKick
+		local rush = if Cam.MaxFOVBoost > 0 then math.clamp((speed - Cam.FOVSpeedMax) / (Cam.RushSpeed - Cam.FOVSpeedMax), 0, 1) else 0
+		local target = Juice.baseFov() + Cam.MaxFOVBoost * t * t * (3 - 2 * t) + Cam.RushFOV * rush + fovKick
 		camera.FieldOfView += (target - camera.FieldOfView) * (1 - math.exp(-Cam.FOVLerp * dt))
 	end
 
@@ -669,7 +672,7 @@ end)
 ---------------------------------------------------------------- first-person arms + rope beam + camera roll
 
 -- The arms you see are the character's own forearm and hand meshes (ReplicatedStorage.Assets.PeelRig), open or gripping.
-local ARM_SIZE = 0.98 -- of life size, at full distance
+local ARM_SIZE = 0.84 -- of life size, at full distance
 local vmScale = Cam.ViewmodelScale -- arms are drawn this fraction of size AND distance: same pixels, cannot reach walls
 
 local hands = Instance.new("Model")
@@ -700,7 +703,7 @@ local function fillArm(arm: Arm, char: Model)
 	arm.parts = {}
 	local s = if arm.name == "Left" then -1 else 1
 	local pivot = CFrame.new(0.78 * s, 1.72, 0) -- the wrist, feet at the origin (tools/w3/Peel.luau)
-	local turn = CFrame.Angles(0, 0, s * math.rad(52)) * CFrame.Angles(math.rad(90), 0, 0) -- fingers forward, palm half down
+	local turn = CFrame.Angles(0, 0, s * math.rad(82)) * CFrame.Angles(math.rad(90), 0, 0) -- fingers forward, back of the hand up
 	for _, n in { "LowerArm", "Hand" } do
 		local part = char:FindFirstChild(arm.name .. n)
 		for _, src in (if part then part:GetChildren() else {}) do
@@ -742,26 +745,64 @@ end)
 
 local handTip = rightHand:FindFirstChild("Tip") :: Attachment
 
-local bobPhase, bobAmp, flare = 0, 0, 0
+local bobPhase, runAmt, lean, heading = 0, 0, 0, 0
+type Hand = { pos: Vector3, rot: Vector3 }
+local eased: { [number]: Hand } = { [-1] = { pos = Vector3.new(-0.6, -1.6, -1), rot = Vector3.zero }, [1] = { pos = Vector3.new(0.6, -1.6, -1), rot = Vector3.zero } }
 
-RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+-- Where a hand wants to be, in camera space at full size (x right, y up, -z ahead), and its pitch / yaw / roll in degrees. One body, one
+-- set of ideas: pump when you run, fly up when you jump, flail when you fall, trail when you slide, sweep when you swim, reach for a wall.
+local function wantHand(side: number, v: Vector3, up: number, speed: number, grounded: boolean): (Vector3, Vector3, boolean)
+	local ride = player:GetAttribute("Ride")
+	local t = os.clock()
+	if ride == "Dive" then
+		local w = math.clamp(v.Magnitude / 20, 0.25, 1)
+		local k = 0.5 + 0.5 * math.sin(t * (2.6 + 3.4 * w)) -- 0 = stretched out ahead, 1 = swept back
+		return Vector3.new(side * (0.22 + 0.72 * k), -0.5 - 0.22 * k, -1.62 + 0.62 * k), Vector3.new(6, side * (4 - 44 * k), side * -20 * k), false
+	elseif ride == "wallrun" and side == Juice.wallSide then
+		return Vector3.new(side * 0.95, -0.28 + 0.05 * math.sin(bobPhase * 2), -1.2), Vector3.new(42, side * -20, side * -70), false
+	elseif crouching then
+		return if side > 0 then Vector3.new(0.5, -0.66, -1.5) else Vector3.new(-0.86, -0.82, -1.02), if side > 0 then Vector3.new(24, 14, -12) else Vector3.new(-12, 24, 34), false
+	elseif not grounded then
+		if up > 2 then return Vector3.new(side * 0.74, -0.62 + math.min(up, 60) * 0.004, -1.28), Vector3.new(38, side * -8, side * -24), false end
+		local f = math.clamp(-up / 60, 0, 1)
+		return Vector3.new(side * (0.72 + 0.3 * f), -0.8 + 0.42 * f + 0.05 * f * math.sin(t * 17 + side), -1.22), Vector3.new(26 + 34 * f + 8 * f * math.sin(t * 15 + side * 2), side * -14 * f, side * (-20 - 44 * f)), false
+	end
+	local breath = 0.015 * math.sin(t * 2.1 + side)
+	local idle, idleRot = Vector3.new(side * 0.66, -1.06 + breath, -1.14), Vector3.new(14, side * 14, side * -8)
+	local q = math.sin(bobPhase + (if side > 0 then 0 else math.pi))
+	local fwd = math.max(q, 0)
+	local run = Vector3.new(side * (0.6 - 0.2 * fwd), -0.98 + 0.36 * fwd - 0.12 * math.max(-q, 0), -1.06 - 0.4 * q)
+	local runRot = Vector3.new(30 + 34 * q, side * (10 + 22 * fwd), side * 62)
+	return idle:Lerp(run, runAmt), idleRot:Lerp(runRot, runAmt), runAmt > 0.5
+end
+
+-- after the gravity camera (Camera + 2), so the hands sit in the view you really get
+RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 	local camera = workspace.CurrentCamera
+	local h, r = hum, root
+	local v = if r then r.AssemblyLinearVelocity else Vector3.zero
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 	-- roll about the look axis only: LookVector is unchanged, so the default camera's yaw/pitch never fights it
+	local dir = if speed > 6 then math.atan2(v.X, v.Z) else heading
+	local turn = (dir - heading + math.pi) % (2 * math.pi) - math.pi
+	heading = dir
+	local into = math.clamp(turn / math.max(dt, 1 / 240) / 3, -1, 1) * math.clamp(speed / 30, 0, 1)
+	lean += (into * math.rad(Cam.TurnRoll) - lean) * (1 - math.exp(-5 * dt))
 	rollTarget *= math.exp(-Cam.WallRollDecay * dt)
 	roll += (bank + rollTarget - roll) * (1 - math.exp(-Cam.RollFollow * dt))
 	shake *= math.exp(-10 * dt)
 	if externalCameraOwner == nil then
 		local jitter = if shake > 0.01 then (math.random() - 0.5) * shake * 0.12 else 0
-		if math.abs(roll) > 1e-4 or jitter ~= 0 then
-			camera.CFrame *= CFrame.Angles(0, 0, roll + jitter)
+		if math.abs(roll + lean) > 1e-4 or jitter ~= 0 then
+			camera.CFrame *= CFrame.Angles(0, 0, roll + lean + jitter)
 		end
 		if shake > 0.01 then -- positional shake only: the camera rebuilds its position every frame, so nothing drifts
 			camera.CFrame += (camera.CFrame.RightVector * (math.random() - 0.5) + camera.CFrame.UpVector * (math.random() - 0.5)) * shake * 0.25
 		end
 	end
 
-	local h, r = hum, root
-	local hideVM = isViewmodelHidden() or externalCameraOwner ~= nil
+	local eyes = externalCameraOwner == nil or externalCameraOwner == "Gravity"
+	local hideVM = isViewmodelHidden() or not eyes or player:GetAttribute("Cutscene") == true
 	if firstPerson and not hideVM then
 		setAvatarArmsHidden(true)
 	end
@@ -779,13 +820,13 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 	end
 	hands.Parent = camera
 
-	local v = r.AssemblyLinearVelocity
-	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-	local grounded = h.FloorMaterial ~= Enum.Material.Air
-	local k = 1 - math.exp(-10 * dt)
-	bobAmp += ((if grounded and not crouching then 0.05 * math.clamp(speed / 30, 0, 1.2) else 0) - bobAmp) * k
-	bobPhase += dt * speed * 0.5
-	flare += ((if crouching then 1 else math.clamp((speed - 34) / 30, 0, 0.8)) - flare) * k
+	local field = player:GetAttribute("Ride") == "Gravity"
+	local upV = if field then r.CFrame.UpVector else Vector3.yAxis
+	local rise = v:Dot(upV)
+	speed = (v - upV * rise).Magnitude
+	local grounded = if field then Juice.gravityGrounded else h.FloorMaterial ~= Enum.Material.Air
+	runAmt += ((if grounded then math.clamp((speed - 5) / 16, 0, 1) else 0) - runAmt) * (1 - math.exp(-11 * dt))
+	bobPhase += dt * math.clamp(speed, 0, 46) * 0.42
 	kickPulse *= math.exp(-9 * dt)
 	bouncePulse *= math.exp(-6 * dt)
 	grabPulse *= math.exp(-11 * dt)
@@ -817,20 +858,15 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		local hand = if side < 0 then leftHand else rightHand
 		local kick = if side == kickSide then kickPulse else 0
 		local right = if side > 0 then 1 else 0
-		local bob = math.sin(bobPhase + (if side < 0 then 0 else math.pi)) * bobAmp
+		local pos, rot, fist = wantHand(side, v, rise, speed, grounded)
 		-- lift: both hands overhead on a monkey bar; bp: hands fling out on a bounce; gp: right hand swipes in (pickup);
 		-- sp: right hand slaps forward (tag); lp: both hands brace down on a hard landing
-		local off = Vector3.new(
-			side * (0.70 + 0.16 * flare + 0.12 * kick + 0.22 * bp - 0.34 * lift + 0.10 * lp) - right * (0.45 * gp + 0.30 * sp),
-			-0.72 - 0.14 * flare + bob + 0.30 * kick - 0.25 * bp + 1.5 * lift - 0.30 * lp + right * (0.22 * gp + 0.26 * sp),
-			-1.40 - 0.30 * kick + 0.40 * lift - right * (0.30 * gp + 0.70 * sp)
-		) * vmScale
-		local rot = CFrame.Angles(
-			math.rad(20 + 25 * kick - 15 * flare - 20 * bp + 65 * lift - 25 * lp),
-			side * math.rad(12) + right * math.rad(40 * gp),
-			side * math.rad(-10 - 25 * bp)
-		)
-		local handCF = cf * CFrame.new(off) * rot
+		pos += Vector3.new(side * (0.12 * kick + 0.2 * bp - 0.3 * lift + 0.1 * lp) - right * (0.4 * gp + 0.3 * sp), 0.3 * kick + 0.2 * bp + 1.7 * lift - 0.28 * lp + right * (0.35 * gp + 0.26 * sp), -0.3 * kick + 0.3 * lift - right * (0.3 * gp + 0.7 * sp))
+		rot += Vector3.new(25 * kick + 12 * bp + 60 * lift - 22 * lp, right * 34 * gp, side * -22 * bp)
+		local e = eased[side]
+		local k = 1 - math.exp(-20 * dt)
+		e.pos, e.rot = e.pos:Lerp(pos, k), e.rot:Lerp(rot, k)
+		local handCF = cf * CFrame.new(e.pos * vmScale) * CFrame.Angles(math.rad(e.rot.X), math.rad(e.rot.Y), math.rad(e.rot.Z))
 		if grip > 0.01 then -- both hands reach up the rope, right hand leading, pointing along it
 			local reach = (ropeDir * (if side > 0 then 1.55 else 1.15) + Vector3.new(if side > 0 then 0.1 else -0.15, -0.35, 0)) * vmScale
 			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir)
@@ -838,7 +874,7 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		end
 		hand.CFrame = handCF
 		local k2 = vmScale * ARM_SIZE
-		local gripping = grip > 0.5 or lift > 0.5
+		local gripping = grip > 0.5 or lift > 0.5 or fist
 		for _, a in (if side < 0 then leftArm else rightArm).parts do
 			a.p.Size = a.size * k2
 			a.p.CFrame = handCF * CFrame.new(0, 0, 0.16 * vmScale) * CFrame.new(a.rel.Position * k2) * a.rel.Rotation

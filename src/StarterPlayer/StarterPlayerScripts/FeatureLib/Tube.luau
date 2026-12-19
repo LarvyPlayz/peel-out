@@ -1,6 +1,6 @@
 --!strict
 -- Warp tube (tag "Tube"): drop into the mouth and you tumble through the glass to the other end, which throws you out. One way: the
--- far end blows. Children: "TrackLine" with Attachments P1..Pn down the middle, "Wall*" = the solid glass. Attributes Speed, Exit (Vector3).
+-- far end blows, and has a lid on it (PipeLid) that only opens for you from inside. Children: "TrackLine" with Attachments P1..Pn down the middle, "Wall*" = the solid glass. Attributes Speed, Exit (Vector3).
 local RideBody = require(script.Parent.Parent:WaitForChild("RideBody")) :: any
 local Juice = require(script.Parent.Parent:WaitForChild("Juice")) :: any
 local MOUTH = 4.6
@@ -46,6 +46,7 @@ return {
 			if r.d >= s.len then
 				r.body.root.CFrame = CFrame.new(pts[#pts]) * r.body.root.CFrame.Rotation
 				RideBody.stop(r.body, s.exit)
+				if F.shared.openLid then F.shared.openLid(pts[#pts]) end
 				letGo(r, 0.3) -- clear of the mouth first
 				F.sound("jump", pts[#pts], 1.3, 0.8)
 				F.puff(pts[#pts], Color3.fromHex("BFF6FF"), 18)
@@ -77,10 +78,11 @@ return {
 		local dout = root.Position - pts[#pts]
 		if dout.Magnitude < MOUTH + 0.6 and RideBody.free() then -- wrong end: the wind throws you back out
 			s.cooldown = os.clock() + 0.7
+			if F.shared.openLid then F.shared.openLid(pts[#pts]) end
 			F.launch(s.exit * 0.55 + Vector3.new(dout.X, 0, dout.Z) * 3)
 			F.sound("wind", pts[#pts], 1.5, 0.8)
 			F.puff(pts[#pts], Color3.fromHex("BFF6FF"), 14)
-			F.callout("THIS END ONLY BLOWS!", Color3.fromHex("7FF0E0"))
+			F.callout("EXIT ONLY!", Color3.fromHex("7FF0E0"))
 		end
 	end,
 }

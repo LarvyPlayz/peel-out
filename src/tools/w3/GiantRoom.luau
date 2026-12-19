@@ -3,15 +3,14 @@
 -- dropped them, and the one rule a player learns on the rug holds everywhere: soft things throw you up.
 -- And you have to play with it: knock the cups down, spell with the letter blocks, play the xylophone, guess the laptop's password, dive
 -- into the fish tank. Every puzzle is the toy doing what that toy is for.
--- Guide loop: cups on the rug -> letter blocks -> toy train under the bed -> toy chest -> bed -> doll's house -> dresser drawers -> xylophone ->
--- toy theatre -> fish tank -> desk -> bookshelf -> trailing plant -> planets -> wardrobe.
+-- Sixteen bunches, sixteen different things to do (docs/bunch-revamp.md); the first three (cups, letter blocks, train) are the tutorial.
 return function(W, _fetch)
 	local V, hex = Vector3.new, W.hex
 	local put, cf, L, part = W.put, W.cf, W.L, W.part
 	local CS = game:GetService("CollectionService")
 	local PI = math.pi
 	W.map("GiantRoom", V(2400, 220, 6000), { DisplayName = "The Giant Room", LightingPreset = "GIANTROOM", FinishLast = false,
-		Goal = "Find all 15 bananas around the bedroom" })
+		Goal = "Find all 16 bunches around the bedroom" })
 
 	---------------------------------------------------------------- the room: 460 x 380 x 250
 	local PL, SM = Enum.Material.Plaster, Enum.Material.SmoothPlastic
@@ -196,7 +195,7 @@ return function(W, _fetch)
 		car:SetAttribute("Behind", ({ 0, 33, 62, 91 })[i])
 		for _, p in car:GetDescendants() do if p:IsA("BasePart") then p.Name = "Body" .. p.Name end end
 	end
-	train:SetAttribute("Carry", "B3") -- this banana rides in the second wagon
+	train:SetAttribute("Carry", "train") -- this bunch rides in the second wagon
 	train:SetAttribute("CarryBehind", 62)
 	CS:AddTag(train, "TrainLoop")
 	train.Parent = W.geo
@@ -214,7 +213,7 @@ return function(W, _fetch)
 		put("G_Block_" .. b[1], at)
 		table.insert(keys, { cf = at * CFrame.new(0, 14.15, 0), size = V(13.4, 0.35, 13.4), color = hex("FFE27A") })
 	end
-	W.FK.puzzle("SpellPeel", cf(44, 0, 20), { Kind = "Order", Sequence = "1,2,2,3", Letters = "PEEL", Banana = "B2", Done = "P-E-E-L!" }, keys, W.geo)
+	W.FK.puzzle("SpellPeel", cf(44, 0, 20), { Kind = "Order", Sequence = "1,2,2,3", Letters = "PEEL", Banana = "peel", Done = "P-E-E-L!", Card = "SPELL IT" }, keys, W.geo)
 	put("G_Block_A", cf(-26, 0, -22, 30))
 	put("G_Block_B", cf(82, 0, 22, 12))
 	-- party cups stacked up between you and your first banana: what else would you do with them
@@ -295,21 +294,65 @@ return function(W, _fetch)
 	put("G_LeafPad", cf(-179, 130.6, -142, 180, 0), { solo = true, solid = true, scale = 1.05 }).Name = "LeafPad"
 
 	---------------------------------------------------------------- desk top
-	do -- Kevin's laptop, standing ON the desk: four keys the size of a doormat and a screen that has something on it
+	do -- Kevin's laptop, standing ON the desk: a real keyboard with keys as big as doormats, and a screen you can fall into
 		local LP = cf(-193.5, 74, -34, 90) -- clear of the window sill, which sticks out over the back of the desk
-		local m = Instance.new("Model")
-		m.Name, m.WorldPivot = "KevinLaptop", LP
-		m:SetAttribute("Banana", "B11")
-		m.Parent = W.geo
-		put("L5_Laptop", LP, { ghost = true, solo = true, parent = m })
+		local m = W.group("KevinLaptop", LP)
+		m:SetAttribute("Stage", "BananaOS")
+		put("K_Laptop", LP, { ghost = true, solo = true, parent = m })
 		local lid = LP * CFrame.new(0, 2.2, -14.6) * CFrame.Angles(math.rad(-13), 0, 0)
 		local function bit(name, at, size, color, props) local p = part(name, at, size, color, SM, props) p.Parent = m return p end
-		bit("Base", LP * CFrame.new(0, 1, 0), V(46, 2, 31), "8C93A3", { Transparency = 1, CastShadow = false })
+		W.solid(LP, 1, { { -23, 0, -15.5, 23, 1.5, 15.5 }, { -23, 1.5, 4.2, 23, 2, 15.5 }, { -23, 1.5, -15.5, 23, 2, -10.6 } })
 		bit("Lid", lid * CFrame.new(0, 15.6, -0.8), V(46, 31, 1.5), "8C93A3", { Transparency = 1, CastShadow = false })
-		bit("Screen", lid * CFrame.new(0, 15.9, 0.32) * CFrame.Angles(0, PI, 0), V(42.8, 27.6, 0.2), "14161C", { CanCollide = false, CanQuery = false, CastShadow = false })
-		for i = 1, 4 do bit("Key" .. i, LP * CFrame.new((i - 2.5) * 10.5, 2.9, -2.6), V(9.6, 1.8, 11), "FFFFFF") end
-		W.light(bit("ScreenLight", LP * CFrame.new(0, 14, 4), V(1, 1, 1), "FFFFFF", { Transparency = 1, CanCollide = false, CanQuery = false }), "B9A6FF", 20, 0.5)
+		local screen = bit("Screen", lid * CFrame.new(0, 15.9, 0.32) * CFrame.Angles(0, PI, 0), V(42.8, 27.6, 0.2), "12131C", { CanCollide = false, CanQuery = false, CastShadow = false })
+		for r, row in { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" } do
+			for i = 1, #row do
+				local c = string.sub(row, i, i)
+				local key = put("K_Key", LP * CFrame.new((i - (#row + 1) / 2) * 3.95 - (r - 2) * 0.6, 1.5, -12.35 + r * 3.65), { solo = true, parent = m })
+				key.Name = "Key_" .. c
+				for _, p in key:GetChildren() do p.Name, p.CollisionFidelity = "Body", Enum.CollisionFidelity.Box end
+			end
+		end
+		local bar = put("K_KeyWide", LP * CFrame.new(0, 1.5, 2.25), { solo = true, parent = m })
+		bar.Name = "Key_SPACE"
+		for _, p in bar:GetChildren() do p.Name, p.CollisionFidelity = "Body", Enum.CollisionFidelity.Box end
+		W.light(bit("ScreenLight", LP * CFrame.new(0, 14, 4), V(1, 1, 1), "FFFFFF", { Transparency = 1, CanCollide = false, CanQuery = false }), "B9A6FF", 22, 0.7)
 		CS:AddTag(m, "Laptop")
+
+		-- what is on it: a 2D stage where jump turns gravity over
+		local face = screen.CFrame * CFrame.new(0, 0, 2.2)
+		local items = {
+			{ x = 13, y = -11.7, w = 15, h = 1.6, kind = "solid" }, { x = -6.5, y = -11.7, w = 7, h = 1.6, kind = "solid" }, { x = -17, y = -11.7, w = 6, h = 1.6, kind = "solid" },
+			{ x = 15, y = 11.7, w = 11, h = 1.6, kind = "solid" }, { x = 0, y = 11.7, w = 10, h = 1.6, kind = "solid" }, { x = -15, y = 11.7, w = 11, h = 1.6, kind = "solid" },
+			{ x = 4, y = 0, w = 9, h = 1.6, kind = "solid" }, { x = -9, y = 1, w = 7, h = 1.6, kind = "solid" },
+			{ x = 0, y = -13.1, w = 44, h = 1, kind = "hazard" }, { x = 0, y = 13.1, w = 44, h = 1, kind = "hazard" },
+			{ x = 1, y = 8.4, w = 2.4, h = 2.4, kind = "mini" }, { x = 6.6, y = -3.2, w = 2.4, h = 2.4, kind = "mini" }, { x = -9, y = -2.2, w = 2.4, h = 2.4, kind = "mini" },
+		}
+		local os = W.FK.stage2d({ name = "BananaOS", cf = face, size = Vector2.new(42, 27), entry = Vector2.new(17.5, -9), exit = Vector2.new(-17, -8.8), banana = "laptop",
+			entryMouth = (lid * CFrame.new(0, 6, 3.4)).Position, exitMouth = (lid * CFrame.new(-13, 33, 0.5)).Position, exitFling = V(22, 26, 0), items = items }, W.geo)
+		os:SetAttribute("Flip", true)
+		os:SetAttribute("Speed", 0.74)
+		local function pixel(x, y, w, h, color, z, glow)
+			local p = part("Pixel", face * CFrame.new(x, y, z or -3), V(w, h, 0.5), color, if glow then Enum.Material.Neon else SM, { CanCollide = false, CanQuery = false, CastShadow = false })
+			p.Parent = os
+			return p
+		end
+		for i = -3, 3 do pixel(i * 6, 0, 0.12, 26, "2A2F52", -2.45) end
+		for i = -2, 2 do pixel(0, i * 5, 42, 0.12, "2A2F52", -2.45) end
+		for _, it in items do
+			if it.kind == "solid" then
+				pixel(it.x, it.y, it.w, it.h, "3A4BB8")
+				pixel(it.x, it.y + (if it.y > 5 then -1 else 1) * (it.h / 2 - 0.15), it.w, 0.3, "5BF2DA", -3.06, true)
+			elseif it.kind == "hazard" then
+				for k = -14, 14 do
+					local spike = pixel(k * 1.5, it.y + (if it.y > 0 then -0.5 else 0.5), 1.05, 1.05, "FF4F7B", -3, true)
+					spike.CFrame *= CFrame.Angles(0, 0, math.rad(45))
+				end
+			end
+		end
+		for _, e in { { 17.5, "8EDB4A" }, { -17, "FFD43F" } } do -- in, and out
+			pixel(e[1], -9.6, 3.6, 2.6, e[2], -2.9)
+			pixel(e[1], -8.1, 4.6, 1, e[2], -2.85)
+		end
 	end
 	put("G_DeskLamp", cf(-208, 74, -74, 50))
 	put("G_PencilCup", cf(-182, 74, -74))
@@ -368,7 +411,7 @@ return function(W, _fetch)
 		CS:AddTag(xy, "Xylophone")
 		local notes = {} -- and its banana wants to hear all eight
 		for _, b in xy:GetChildren() do table.insert(notes, { cf = b.CFrame * CFrame.new(0, 0.14, 0), size = b.Size, color = b.Color, n = b:GetAttribute("Note") }) end
-		W.FK.puzzle("PlayTheScale", cf(-140, 0, 116), { Kind = "All", Window = 12, Banana = "B8", Done = "ENCORE!" }, notes, W.geo)
+		W.FK.puzzle("PlayTheScale", cf(-140, 0, 116), { Kind = "All", Window = 12, Banana = "xylo", Done = "ENCORE!", Card = "PLAY ALL 8 NOTES", Icon = "♪", Near = 44 }, notes, W.geo)
 	end
 	put("R_Sock", cf(20, 0, 92, 130))
 	put("R_Sock", cf(94, 0, 150, 30))
@@ -407,7 +450,7 @@ return function(W, _fetch)
 	W.solid(stageCF, 1, { { -54, 27, -11, 54, 36, 10 }, { -52, -36, -11, 52, -25, 10 }, { -52, -25, 7, 52, 27, 10 }, { -52, -25, -10, -43, 27, 7 }, { 43, -25, -10, 52, 27, 7 } })
 	put("A_Sign", stageCF * CFrame.new(6, 36, 5), { ghost = true, solo = true, glow = 0.5 })
 	local stage = W.FK.stage2d({
-		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -13), exit = Vector2.new(-33, 16.5), banana = "B9",
+		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -13), exit = Vector2.new(-33, 16.5), banana = "theatre",
 		entryMouth = L(-92, 12, 134), exitMouth = L(T0.X - 33, 81, 178), exitFling = V(15, 34, -2),
 		items = {
 			{ x = 33.5, y = -21.5, w = 17, h = 6, kind = "solid" }, -- dock
@@ -460,6 +503,8 @@ return function(W, _fetch)
 	W.solid(cf(-92, 0, 134), 1, { { -5.4, 0, -5.4, -4.6, 12, 5.4 }, { 4.6, 0, -5.4, 5.4, 12, 5.4 }, { -5.4, 0, -5.4, 5.4, 12, -4.6 }, { -5.4, 0, 4.6, 5.4, 12, 5.4 }, { -5, 0, -5, 5, 6, 5 } })
 	part("CardPipe", cf(-92, 5, 153) * CFrame.Angles(0, PI / 2, 0), V(30, 8.4, 8.4), "D9A869", Enum.Material.Cardboard, { Shape = Enum.PartType.Cylinder }) -- the tube really does run into the theatre
 	put("A_RoofPipe", cf(T0.X - 33, 72, 178), { ghost = true, solo = true })
+	W.inlet(L(-92, 11.6, 134), 4.2)
+	W.lid(L(T0.X - 33, 81.1, 178), -90, 1.1, "2FC4B2")
 	part("RoofPipeSolid", cf(T0.X - 33, 75, 178), V(11, 6, 11), "2FC4B2", nil, { Transparency = 1, CastShadow = false })
 
 	---------------------------------------------------------------- behind the skirting board: the mouse is out
@@ -480,27 +525,34 @@ return function(W, _fetch)
 	end
 	W.light(part("MouseLamp", home * CFrame.new(0, 15, -12), V(1, 1, 1), "FFE0A0", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "FFC877", 40, 2)
 
-	---------------------------------------------------------------- bananas, in the order the guide leads you
-	W.banana(-60, 4, -22, "Smash through the cups: run or slide into them")
-	W.banana(44, 22, 18, "Spell PEEL on the letter blocks")
-	W.banana(38, 10.5, -36, "Catch the toy train: its banana is on the move"):SetAttribute("Roam", 140) -- TrainLoop carries it; the server allows for that
-	W.banana(-20, 62, -108, "Soft things bounce: cushion, then toy chest")
-	W.banana(197, 88, -74, "Bounce on the pillows")
-	W.banana(84, 59, 2, "Climb the stairs in the doll's house")
-	W.banana(-34, 89, 160, "Bounce up the open drawers")
-	W.banana(-104, 26, 116, "Play all eight notes on the xylophone")
-	W.banana(T0.X + 2, 75.6, 172, "Dive into the tube: find 3 mini bananas on stage")
-	W.banana(-210, 73.5, 124, "Bounce off the laundry and dive into the fish tank")
-	W.banana(-171, 80, -35, "Type Kevin's password: jump on the keys")
-	W.banana(-112, 105, -162, "Bounce off the whale into the bookshelf")
-	W.banana(-140, 193, -160, "Climb the trailing plant to the top")
-	W.banana(8, 214, -26, "Pull yourself from planet to planet")
-	W.banana(199, 202, 124, "Drop onto the wardrobe")
-	W.golden("GR_", -222, 98, -70) -- far end of the window sill
-	W.golden("GR_", 66, 142, -180) -- trophy shelf
-	W.golden("GR_", 76, 186, -58) -- on the glider
-	W.golden("GR_", 27, 3.6, -216) -- the mouse's savings, behind the skirting board
-	W.golden("GR_", 143, 66, 138):SetAttribute("RevealBy", "Dark") -- on teddy's head, only with the lights out
+	---------------------------------------------------------------- upstairs bathroom of the doll's house: whoever wired it got gravity backwards
+	W.flip(cf(127, 40.6, 3, 0, 0, 180), V(33, 21, 17), cf(108, 29.2, 8, -90))
+	put("R_Sock", cf(134, 52, 4, 20, 180), { solo = true, ghost = true, scale = 0.6 })
+
+	---------------------------------------------------------------- wind-up teeth loose by the door, guarding one
+	for _, t in { { 112, 108 }, { 72, 152 }, { 118, 154 } } do W.baddie("Teeth", t[1], 0, t[2], 26, "teeth") end
+	-- a trial on the bed: everything on it bounces
+	W.snap(W.trial("pillow", cf(88, 51.6, -108, 90), { V(120, 60, -84), V(150, 72, -112), V(197, 78, -142), V(197, 78, -74), V(140, 66, -140) }, 22))
+	W.sign(34, 0, -176, 160)
+	W.raceArch(-38, 0, 44, 180)
+
+	---------------------------------------------------------------- the sixteen bunches. The first three are the tutorial, in order
+	W.bunch("cups", "Cup Check", "Run through the party cups", -60, 4.6, -22)
+	W.bunch("peel", "Spelling Bee", "Hop on the letter blocks: P, E, E, L", 44, 23, 18)
+	W.bunch("train", "Kevin Express", "Catch the toy train", 38, 10.5, -36, { roam = 140 }) -- TrainLoop carries it; the server allows for that
+	W.bunch("teeth", "Dentist Appointment", "Three sets of teeth by the bedroom door have it coming", 98, 5, 132)
+	W.bunch("xylo", "One Hit Wonder", "The xylophone wants to hear all eight notes", -104, 26, 116)
+	W.bunch("theatre", "Standing Ovation", "There is a way into the toy theatre's show", T0.X + 2, 76, 172)
+	W.bunch("tank", "Something Fishy", "Bounce off the laundry, over the rim, down you go", -210, 73.5, 124)
+	W.bunch("flip", "Wrong Way Up", "In the doll's house bathroom, down is up", 137, 47.6, 6)
+	W.bunch("pillow", "Pillow Fight", "Stomp the stopwatch on the bed", 166, 60, -108)
+	W.bunch("drawer", "Top Drawer", "Every open drawer is full of jumpers", -34, 89.4, 160)
+	W.bunch("laptop", "Totally Hacked", "Kevin wrote his password on a sticky note", -171, 82, -62)
+	W.bunch("shelf", "Well Read", "A whale, some books, a plant that needs watering", -140, 193.4, -160)
+	W.bunch("planets", "Space Monkey", "Pull yourself from planet to planet", 8, 214, -26)
+	W.bunch("glider", "Frequent Flyer", "Something is parked on the paper plane", 76, 186.4, -58)
+	W.bunch("mouse", "Mouse Savings Bank", "Who bricks up a hole in a skirting board?", 27, 4.4, -216, { view = V(-0.6, 0.35, 1) })
+	W.bunch("night", "Sleep Tight", "Teddy only shows it with the lights out", 143, 66.4, 138, { revealBy = "Dark" })
 	W.finish(-30, 4, 14, V(8, 8, 8))
 	W.portal("Lobby2", cf(82, 20, 214), V(84, 40, 6)) -- out through the bedroom door
 	W.zone("FlutterZone", L(-190, 120, -20), 22)
@@ -515,5 +567,5 @@ return function(W, _fetch)
 			d.Material, d.MaterialVariant = Enum.Material.Wood, "Big_" .. kind
 		end
 	end
-	return W.done({ bananas = 15, goldens = 5 })
+	return W.done()
 end

@@ -12,7 +12,7 @@ return function(W, _fetch)
 	local terrain = workspace.Terrain
 	local O = V(9000, 200, 6000)
 	W.map("VinewildCanopy", O, { DisplayName = "Emerald Canopy", Biome = "Vinewild", LightingPreset = "JUNGLE", FinishLast = false,
-		Goal = "Climb the great tree and find all 13 bananas" })
+		Goal = "Climb the great tree and find all 15 bunches" })
 	local rng = Random.new(7)
 	local PI = math.pi
 
@@ -151,8 +151,10 @@ return function(W, _fetch)
 		local mouth = L(P.x + 25.5, -34, P.z - 7)
 		local fallen = W.FK.smash("Rockfall", CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0), W.geo, { Sound = "brick", Wet = true })
 		for i, r in { { "A", 0, -6, -5 }, { "B", 1, -6, 4 }, { "A", -1, 0.4, 3.6 }, { "B", 0.6, 0.6, -4.4 }, { "C", -0.6, 6, 0.6 }, { "C", 1, 5.4, -6 }, { "C", 0, 5.2, 6.4 } } do
-			put("S5_Rock" .. r[1], CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0) * CFrame.new(r[2], r[3], r[4]) * CFrame.Angles(i, i * 2, 0), { solo = true, parent = fallen, scale = 1.12 })
+			put("S5_Rock" .. r[1], CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0) * CFrame.new(r[2], r[3], r[4]) * CFrame.Angles(i, i * 2, 0), { solo = true, parent = fallen, scale = 1.5 })
 		end
+		part("Plug", CFrame.new(mouth) * CFrame.Angles(0, math.rad(16), 0), V(4, 17, 19), "A79F9A", nil, { Transparency = 1, CastShadow = false }).Parent = fallen
+		W.stencil(CFrame.new(mouth) * CFrame.Angles(0, math.rad(16 + 90), 0) * CFrame.new(0, 0, -5), fallen, 1.6)
 		-- inside: someone's treasure, glowing fungus, jellyfish asleep under the roof
 		local cy = CAVE.y - CAVE.r / 1.35 + 1.6
 		put("C5_Chest", cf(CAVE.x + 6, cy, CAVE.z - 2, -70), { solo = true, scale = 1.2 })
@@ -289,7 +291,7 @@ return function(W, _fetch)
 		table.insert(caps, { cf = cf(x, g + 5 + s * 4, z), size = V(13 * s, 2.4, 13 * s), color = hex("F6E7A8") })
 	end
 	-- the old rule about fairy rings: go round on the caps and do not touch the grass
-	W.FK.puzzle("FairyRing", cf(ring.X, ground(ring.X, ring.Z), ring.Z), { Kind = "All", Need = 5, AirOnly = true, Banana = "B4", Done = "THE RING WAKES UP!" }, caps, W.geo)
+	W.FK.puzzle("FairyRing", cf(ring.X, ground(ring.X, ring.Z), ring.Z), { Kind = "All", Need = 5, AirOnly = true, Banana = "ring", Done = "THE RING WAKES UP!", Card = "5 CAPS, NEVER THE GRASS", Icon = "🍄", Near = 40 }, caps, W.geo)
 	put("T_Flowers", cf(ring.X, ground(ring.X, ring.Z), ring.Z), { ghost = true, solo = true, scale = 1.5 })
 
 	---------------------------------------------------------------- pond: one patch of lily pads, the way they really spread
@@ -313,7 +315,9 @@ return function(W, _fetch)
 			local at = CFrame.new(L(lx, 2.2, lz)) * CFrame.Angles(0, math.rad(84), 0) * CFrame.new(s * 30.5, 7, 0) * CFrame.Angles(0, PI / 2, 0)
 			local m = W.FK.smash(if s < 0 then "LogBoards" else "LogBoardsFar", at, W.geo, { Sound = "wood" })
 			for i = 0, 2 do put("S5_Plank", at * CFrame.new(0.3 * (i - 1), (i - 1) * 4, i * 0.1) * CFrame.Angles(0, 0, math.rad((i - 1) * 7 + 3)), { solo = true, parent = m, scale = 0.8 }) end
+			W.stencil(at * CFrame.new(0, 0.4, s * 0.9) * CFrame.Angles(0, if s < 0 then 0 else PI, 0), m, 1.25)
 		end
+		W.snap(W.put("K_SignSlide", cf(51, 4, 141, 172), { solo = true }))
 	end
 	-- the pond bites: whoever crosses the pads has company
 	for i, c in { { 20, 116, -34, 112 }, { 26, 91, -38, 86 }, { 18, 74, -26, 78 } } do W.FK.chomper(L(c[1], WATER, c[2]), L(c[3], WATER, c[4]), 13, 3.8, i * 1.3, W.geo) end
@@ -330,7 +334,7 @@ return function(W, _fetch)
 		m:SetAttribute("Apex", apex)
 		m:SetAttribute("Style", "Plant")
 		m.Parent = W.geo
-		local bulb = put("P5_Spitter", at, { ghost = true, solo = true, parent = m })
+		local bulb = put("K_Spitter", at, { ghost = true, solo = true, parent = m })
 		bulb.Name = "Bulb"
 		local zone = part("Zone", at * CFrame.new(0, 8, 0), V(6.5, 9, 6.5), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 		local mouthPart = part("Mouth", at * CFrame.new(0, 8.5, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
@@ -471,27 +475,49 @@ return function(W, _fetch)
 	W.Kit.checkpoint(1, L(limb("W", 2, 0).X, G + limb("W", 2, 6.4).Y, limb("W", 2, 0).Z), W.M.Checkpoints)
 	W.Kit.checkpoint(2, L(E.X + 12, DK + 0.1, E.Z + 9), W.M.Checkpoints)
 	W.Kit.checkpoint(3, L(limb("E", 2, 0).X, G + limb("E", 2, 5.6).Y, limb("E", 2, 0).Z), W.M.Checkpoints)
-	local function on(k: string, i: number, hint: string)
-		local p = limb(k, i, LIMB[k][5] + 3.4)
-		W.banana(p.X, G + p.Y, p.Z, hint)
+	local function on(k: string, i: number): (number, number, number)
+		local p = limb(k, i, LIMB[k][5] + 4)
+		return p.X, G + p.Y, p.Z
 	end
-	W.banana(0, 8, 136, "Follow the path to the pond")
-	W.banana(-10, WATER + 5, 89, "Cross the lily pads before they sink")
-	W.banana(62, 9.4, 100, "Slide into the rotten boards and through the log")
-	W.banana(ring.X, ground(ring.X, ring.Z) + 20, ring.Z, "Bounce round the fairy ring: 5 caps, never touch the grass")
-	W.banana(21, G + 49, -22.6, "Run up the root and follow the fungus")
-	W.banana(0, G + 34, 0, "Climb inside the hollow tree")
-	on("W", 4, "Run out along the west limb")
-	W.banana(E.X + 14, DK + 4, E.Z + 4, "Swing on the vine ring to the treehouse")
-	on("N", 4, "Cross the rope bridge to the north limb")
-	on("E", 4, "Swing over the glade to the east limb")
-	on("S", 2, "Follow the fungus round to the south limb")
-	W.banana(0, NY + 5, 4, "Bounce into the nest at the top")
-	W.banana(CAVE.x + 1, CAVE.y - 1, CAVE.z, "Dive into the blue pool by the waterfall and dash through the rocks")
-	W.golden("VW_", limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z) -- tip of the west limb
-	W.golden("VW_", E.X - 25, DK + 4, E.Z - 14) -- inside the cabin
-	W.golden("VW_", 53, G + 103, -70) -- at the bottom of the second swing: you only pass it hanging from the ring
-	W.golden("VW_", wx, WATER + 6, wz - 12) -- behind the waterfall
+	---------------------------------------------------------------- a trial over the pond, acorns with a grudge, and a tomb that wants its faces straight
+	W.trial("pond", cf(-4, ground(-4, 133) + 0.1, 133), { V(-2, 5, 120), V(-16, 5, 108), V(5, 5, 101), V(-10, 5, 89), V(11, 5, 83) }, 14)
+	for _, n in { { 52, -42 }, { 74, -58 }, { 50, -78 } } do W.baddie("Acorn", n[1], ground(n[1], n[2]), n[2], 24, "nuts") end
+	do
+		local T = V(96, 0, -92)
+		local tg = ground(T.X, T.Z) - 0.5
+		local face = CFrame.lookAt(L(T.X, tg, T.Z), L(40, tg, -36)) -- looks in at the tree
+		local function slab(x, y, z, w, h, d, r) part("Tomb", face * CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(r or 0)), V(w, h, d), "9A948E", Enum.Material.Slate, { MaterialVariant = "L2_StoneFace" }) end
+		slab(-9.6, 8, 8, 4, 17, 18) slab(9.6, 8, 8, 4, 17, 18) slab(0, 8, 16, 20, 17, 4)
+		slab(0, 17.6, 7.4, 25, 3.4, 21, 1.5) slab(0, 20.2, 8, 17, 2.4, 14, -2)
+		W.totems("tomb", face * CFrame.new(0, 0, -17), { 1, 3, 4 }, 16, face * CFrame.new(0, 0, 0.6))
+		local s1 = put("F_Glow", face * CFrame.new(-5, 0, 12), { ghost = true, solo = true, scale = 0.8 })
+		W.light(s1:FindFirstChild("Glow") :: BasePart, "7FF2DC", 22, 1)
+		local b = (face * CFrame.new(0, 5.4, 8.6)).Position - W.O
+		local out = face.LookVector
+		W.bunch("tomb", "Face Value", "Three totems and a door with three pictures on it", b.X, b.Y, b.Z, { view = out * 1 + V(0, 0.28, 0) })
+	end
+
+	W.bunch("log", "Log Off", "Something is boarded up inside the fallen log", 62, 9.8, 100)
+	W.bunch("pond", "Lily Hopper", "Stomp the stopwatch by the pond", 26, ground(26, 72) + 6, 72)
+	W.bunch("ring", "Circle of Fungi", "Round the fairy ring on the caps, never touching the grass", ring.X, ground(ring.X, ring.Z) + 20, ring.Z)
+	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 60, ground(60, -60) + 6, -60)
+	W.bunch("hollow", "Heartwood", "The great tree is hollow. Climb inside", 0, G + 34, 0)
+	do
+		local x, y, z = limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z
+		W.bunch("limb", "Out on a Limb", "As far out on the west limb as it goes", x, y, z)
+	end
+	W.bunch("hut", "Treehouse Rules", "Somebody lives in the old tree by the waterfall", E.X - 25, DK + 4.6, E.Z - 14)
+	W.bunch("swing", "Swing Voter", "Between the second vine ring and the third: let go and fly", 66, G + 129, -48)
+	do
+		local x, y, z = on("S", 2)
+		W.bunch("south", "Fun Guy", "Follow the fungus round to the south limb", x, y, z)
+	end
+	W.bunch("spit", "Spit Take", "Let a bulb plant in the meadow swallow you", (110 + tl.X) / 2, G + tl.Y + 12, (-4 + tl.Z) / 2)
+	W.bunch("falls", "Behind the Falls", "Waterfalls always have something behind them", wx, WATER + 6.6, wz - 12, { view = V(0.5, 0.3, 1) })
+	W.bunch("grotto", "Sunken Treasure", "Dive in the blue pool: dash into the rocks at the bottom", CAVE.x + 1, CAVE.y - 1, CAVE.z)
+	W.bunch("east", "Leaf Me Alone", "High over the glade on the east limb", on("E", 4))
+	W.bunch("nest", "King of the Canopy", "All the way up, in the nest", 0, NY + 5.6, 4)
+	W.raceArch(-16, 4, 172, 180)
 	W.finish(0, NY + 5, 4, V(10, 10, 10))
 	W.board(cf(21, 10, 166, 66), V(11, 14, 0.8), "C99A63", "FFF6E0", Enum.Material.WoodPlanks)
 	for _, s in { -4.6, 4.6 } do part("BoardPost", cf(21, 6.5, 166, 66) * CFrame.new(s, 0, 0.8), V(1, 13, 1), "7A5132", Enum.Material.Wood) end
@@ -499,5 +525,5 @@ return function(W, _fetch)
 	for _, s in { -1, 1 } do part("PortalPost", cf(-26 + s * 5.2, 9, 176), V(2, 12, 2), "8A6248", Enum.Material.Wood) end
 	part("PortalBeam", cf(-26, 15.6, 176), V(14, 2, 2.4), "A87C5A", Enum.Material.Wood)
 	part("PortalGlow", cf(-26, 9, 176), V(8.4, 11, 0.4), "8FE6D2", Enum.Material.Neon, { Transparency = 0.45, CanCollide = false, CanQuery = false })
-	return W.done({ bananas = 13, goldens = 4 })
+	return W.done()
 end

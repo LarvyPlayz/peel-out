@@ -38,6 +38,8 @@ export type Profile = {
 	index: Flags,
 	skins: Flags,
 	equippedSkin: string,
+	poses: Flags, -- bunch poses bought or earned (Shared/Poses)
+	pose: string,
 	finders: number, -- Banana Finders in the pocket (RewardService)
 	trails: Flags,
 	equippedTrail: string,
@@ -158,6 +160,8 @@ local function profileWithDefaults(raw: any): Profile
 		index = {},
 		skins = {},
 		equippedSkin = "",
+		poses = {},
+		pose = "hold",
 		finders = 1,
 		trails = {},
 		equippedTrail = "",

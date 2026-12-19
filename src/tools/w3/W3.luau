@@ -12,16 +12,16 @@ return function(fetch)
 	function W.map(id: string, origin: Vector3, attrs: { [string]: any })
 		local map, maps, M = Kit.newMap(id)
 		for k, v in attrs do map:SetAttribute(k, v) end
-		local function folder(n)
-			local f = Instance.new("Folder")
-			f.Name, f.Parent = n, map
-			return f
-		end
 		W.M, W.model, W.maps, W.O = M, map, maps, origin
-		W.geo, W.deco, W.goldens = M.Geometry, M.Decor, folder("GoldenBananas")
-		W.placed, W.nB, W.nG = {}, 0, 0
+		W.geo, W.deco = M.Geometry, M.Decor
+		W.placed, W.nB, W.snaps = {}, 0, {}
+		for _, w in require(game:GetService("ReplicatedStorage").Shared.Config:Clone()).Worlds do if w.id == id then W.prefix, W.total = w.prefix, w.total end end
 		map:SetAttribute("MapKind", "Course")
 		return map
+	end
+	function W.snap(m: Model, up: number?): Model -- settle it onto the ground under its pivot once the map stands
+		table.insert(W.snaps, { m = m, up = up or 12 })
+		return m
 	end
 	function W.L(x: number, y: number, z: number): Vector3 return W.O + Vector3.new(x, y, z) end
 	function W.cf(x: number, y: number, z: number, yaw: number?, pitch: number?, roll: number?): CFrame
@@ -90,17 +90,6 @@ return function(fetch)
 		return hit
 	end
 
-	-- Bananas are numbered in the order the guide leads a new player; `hint` is the one line the guide shows for it.
-	function W.banana(x: number, y: number, z: number, hint: string)
-		W.nB += 1
-		local b = Kit.banana(W.nB, W.L(x, y, z), W.M.Bananas)
-		b:SetAttribute("Hint", hint)
-		return b
-	end
-	function W.golden(prefix: string, x: number, y: number, z: number)
-		W.nG += 1
-		return FK.golden(prefix .. W.nG, W.L(x, y, z), W.goldens)
-	end
 	function W.start(x: number, y: number, z: number, look: Vector3)
 		local s = Kit.part({ Name = "Start", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 13, 13), Transparency = 1, CanCollide = false,
 			CFrame = CFrame.new(W.L(x, y + 0.2, z)) * CFrame.Angles(0, 0, math.rad(90)) }, W.model)
@@ -155,15 +144,24 @@ return function(fetch)
 	end
 
 	-- Publishes the map, then reports every pair of placed assets whose meshes really intersect (deeper than a resting contact).
-	function W.done(contract: { [string]: number }): string
+	function W.done(contract: { [string]: any }?): string
 		local map, maps = W.model, W.maps
-		if not contract.lobby then -- the lobby has no Start: nothing there is a timed run
+		if not (contract and contract.lobby) then -- the lobby has no Start: nothing there is a timed run
 			map:SetAttribute("BananaCount", W.nB)
-			assert(W.nB == contract.bananas and W.nG == contract.goldens, ("bananas %d goldens %d"):format(W.nB, W.nG))
+			assert(W.nB == W.total, ("%d bunches, Config.Worlds says %d"):format(W.nB, W.total))
 			assert(map:FindFirstChild("Start") and map:FindFirstChild("Finish"))
 		end
 		map.Parent = maps
 		task.wait(0.5)
+		local down = RaycastParams.new() -- things that stand on whatever is really there (W.snap)
+		down.FilterType, down.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+		for _, s in W.snaps do
+			down.FilterDescendantsInstances = { s.m }
+			local at = s.m:GetPivot()
+			local hit = workspace:Raycast(at.Position + Vector3.yAxis * s.up, Vector3.yAxis * -(s.up + 45), down)
+			assert(hit, "nothing under " .. s.m.Name)
+			s.m:PivotTo(at + Vector3.yAxis * (hit.Position.Y - at.Y))
+		end
 		local owner: { [Instance]: Model } = {}
 		for _, m in W.placed do
 			for _, p in m:GetDescendants() do
@@ -204,7 +202,8 @@ return function(fetch)
 		game:GetService("ChangeHistoryService"):SetWaypoint("Build " .. map.Name)
 		local n = 0
 		for _, d in map:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
-		return ("%s built: %d parts, %d bananas, %d goldens\noverlaps (%d):\n%s"):format(map.Name, n, W.nB, W.nG, #out, table.concat(out, "\n"))
+		return ("%s built: %d parts, %d bunches\noverlaps (%d):\n%s"):format(map.Name, n, W.nB, #out, table.concat(out, "\n"))
 	end
+	fetch("tools/w3/Extras")(W)
 	return W
 end

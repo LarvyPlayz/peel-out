@@ -747,6 +747,14 @@ local function popPanel(name: string) -- skins, free stuff: Rewards.client's own
 	end
 end
 
+local function openRace()
+	setDrawer(false)
+	close()
+	local r = script.Parent:FindFirstChild("Race")
+	local cmd = r and r:FindFirstChild("RaceCommand")
+	if cmd and cmd:IsA("BindableEvent") then cmd:Fire() end
+end
+
 local function toggle(name: string?)
 	if player:GetAttribute("WorldMenuOpen") then return end
 	setDrawer(false)
@@ -801,7 +809,9 @@ do
 		{ key = "world", label = "WORLD MAP", fn = openWorldMap },
 		{ key = "shop", label = "SHOP", fn = function() toggle("shop") end },
 		{ key = "quests", label = "QUESTS", fn = function() toggle("quests") end },
+		{ key = "race", label = "RACE", fn = openRace },
 		{ key = "skins", label = "SKINS", fn = function() popPanel("Skins") end },
+		{ key = "poses", label = "POSES", fn = function() popPanel("Poses") end },
 		{ key = "free", label = "FREE", fn = function() popPanel("Free") end },
 		{ key = "settings", label = "\u{2699}", fn = function() toggle("settings") end },
 	}
@@ -875,7 +885,9 @@ do
 	round(drawerDot, 5)
 	new("UIStroke", { Color = WHITE, Thickness = 1.5 }, drawerDot)
 	addDrawerItem("Shop", "SHOP", nil, function() toggle("shop") end)
+	addDrawerItem("Race", "RACE", nil, openRace)
 	addDrawerItem("Skins", "SKINS", nil, function() popPanel("Skins") end)
+	addDrawerItem("Poses", "POSES", nil, function() popPanel("Poses") end)
 	addDrawerItem("Free", "FREE STUFF", nil, function() popPanel("Free") end)
 	addDrawerItem("Settings", "SETTINGS", nil, function() toggle("settings") end)
 end

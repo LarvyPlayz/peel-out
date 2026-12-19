@@ -1,5 +1,5 @@
 --!strict
--- Reasons to come back, and what they buy: skins (Shared/Skins), the daily crate, timed gifts and Banana Finders.
+-- Reasons to come back, and what they buy: skins (Shared/Skins), bunch poses (Shared/Poses), the daily crate, timed gifts and Banana Finders.
 -- Remote "Rewards" C->S (action, argument); "RewardState" S->C (full state, or an event: { event = "crate" | "gift" | "skin" | "finder" }).
 -- Every clock and every price is checked here; the client only draws. Nothing sold touches speed, jumps or times. Rewarded ads grant the
 -- Finder developer product through ShopService's ProcessReceipt, so an ad and a purchase take the same, saved path.
@@ -10,11 +10,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config) :: any
 local Skins = require(ReplicatedStorage.Shared.Skins)
+local Poses = require(ReplicatedStorage.Shared.Poses)
 local DataService = require(script.Parent.DataService) :: any
 local EconomyService = require(script.Parent.EconomyService) :: any
+local BunchService = require(script.Parent.BunchService) :: any
 
 local C = Config.Rewards
-local WORLDS = { "GiantRoom", "VinewildCanopy", "StarlightPipeway" }
 
 local RewardService = {}
 local state: RemoteEvent
@@ -24,6 +25,10 @@ local session: { [Player]: { start: number, claimed: { [number]: boolean }, roun
 local function gift(start: number, now: number): (number, number)
 	local t = math.max(0, now - start)
 	return t // C.GiftRound, t % C.GiftRound
+end
+
+local function ownsPose(profile: any, pose: Poses.Pose): boolean
+	return pose.cost == 0 or profile.poses[pose.id] == true or (pose.pass ~= nil and profile.gamepasses[pose.pass] == true)
 end
 
 local function owned(profile: any, skin: Skins.Skin): boolean
@@ -36,12 +41,12 @@ local function met(profile: any, goal: string?): boolean
 	elseif goal == "Streak7" then
 		return profile.streakDays >= 7
 	elseif goal == "AllWorlds" then
-		for _, id in WORLDS do
-			if not DataService.HasFinished(profile, id) then return false end
-		end
-		return true
+		local n = 0
+		for _, w in Config.Worlds do n += w.total end
+		return BunchService.Count(profile) >= n
 	end
-	return false
+	local n = tonumber(string.match(goal or "", "^B:(%d+)$")) -- "B:5" = five bunches
+	return n ~= nil and BunchService.Count(profile) >= n
 end
 
 local function push(player: Player, event: { [string]: any }?)
@@ -49,11 +54,14 @@ local function push(player: Player, event: { [string]: any }?)
 	if not p or not s then return end
 	local list = {}
 	for _, skin in Skins.List do list[skin.id] = owned(p, skin) end
+	local poses = {}
+	for _, pose in Poses.List do poses[pose.id] = ownsPose(p, pose) end
+	player:SetAttribute("BunchPose", if Poses.ById[p.pose] and poses[p.pose] then p.pose else Poses.DEFAULT)
 	local index, canClaim = EconomyService.Calendar(player)
 	local product = Config.Shop.Products
 	local adId = 0
 	for _, pr in product do if pr.finders then adId = pr.id end end
-	state:FireClient(player, { bananas = p.bananas, earned = p.bananasEarned, skins = list, skin = p.equippedSkin, finders = p.finders, crate = { index = index, ready = canClaim },
+	state:FireClient(player, { bananas = p.bananas, earned = p.bananasEarned, skins = list, skin = p.equippedSkin, poses = poses, pose = p.pose, finders = p.finders, crate = { index = index, ready = canClaim },
 		gifts = { start = s.start, round = s.round, claimed = s.claimed }, finderProduct = adId > 0, event = event })
 end
 
@@ -65,6 +73,12 @@ local function checkGoals(player: Player)
 		if skin.earn and not owned(p, skin) and met(p, skin.earn) then
 			p.skins[skin.id] = true
 			push(player, { kind = "skin", id = skin.id })
+		end
+	end
+	for _, pose in Poses.List do
+		if pose.earn and not ownsPose(p, pose) and met(p, pose.earn) then
+			p.poses[pose.id] = true
+			push(player, { kind = "pose", id = pose.id })
 		end
 	end
 end
@@ -96,6 +110,20 @@ function act.skin(player, p, id)
 	p.equippedSkin = id
 	dress(player)
 	push(player)
+end
+function act.pose(player, p, id)
+	local pose = Poses.ById[id]
+	if not pose then return end
+	local new = not ownsPose(p, pose)
+	if new then
+		if not pose.cost or not EconomyService.Spend(player, pose.cost, "pose") then
+			push(player, { kind = "poor", need = pose.cost })
+			return
+		end
+		p.poses[id] = true
+	end
+	p.pose = id
+	push(player, if new then { kind = "pose", id = id } else nil)
 end
 function act.crate(player, p)
 	local index, bananas = EconomyService.ClaimDaily(player)

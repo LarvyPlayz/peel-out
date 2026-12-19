@@ -120,6 +120,7 @@ local function onPlayerAdded(player: Player)
 	ls.Parent = player
 	player.CharacterAdded:Connect(function(char)
 		player:SetAttribute("InCourse", nil)
+		player:SetAttribute("Racing", nil)
 		SpeedrunService.Cancel(player)
 		-- A participant who dies or resets in an off-Hub round spawns at the Hub SpawnLocation: put them back in the arena.
 		local function inOffHubRound(): boolean
@@ -156,6 +157,7 @@ returnToHub.OnServerEvent:Connect(function(player)
 		return
 	end
 	SpeedrunService.Cancel(player, "reset")
+	player:SetAttribute("Racing", nil)
 	player:SetAttribute("InCourse", nil)
 	local pos = hubSpawnPos()
 	if pos then
@@ -163,7 +165,8 @@ returnToHub.OnServerEvent:Connect(function(player)
 	end
 end)
 -- What a player's body is doing right now (wall run, swing...), so every other client can pose it (PeelBody.client).
-local BODY_MODES = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true }
+local BODY_MODES: { [string]: boolean } = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, hold = true, bonk = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true }
+for _, pose in require(ReplicatedStorage.Shared.Poses).List do BODY_MODES[pose.id] = true end
 local bodyMode = remotes.BodyMode :: RemoteEvent
 bodyMode.OnServerEvent:Connect(function(player, mode: any, data: any)
 	if not allow(player, "BodyMode", 20) then
@@ -285,17 +288,19 @@ if RunService:IsStudio() then
 	end
 end
 
--- Gameplay Producer (2026-12-11): golden bananas (GoldenService: Peelhaven + course skill lines).
-local GoldenService = require(script.Parent.GoldenService)
+-- Banana bunches (BunchService) open worlds; racing them is RaceService.
+local BunchService = require(script.Parent.BunchService)
 if RunService:IsStudio() then
-	local ok, err = pcall(GoldenService._selfTest)
+	local ok, err = pcall(BunchService._selfTest)
 	if ok then
-		print(`[SelfTest] GoldenService passed: {err}`)
+		print(`[SelfTest] BunchService passed: {err}`)
 	else
-		warn(`[SelfTest] GoldenService FAILED: {err}`)
+		warn(`[SelfTest] BunchService FAILED: {err}`)
 	end
 end
-GoldenService.Init(remotes)
+BunchService.Init(remotes)
+SpeedrunService.SetWorldCheck(BunchService.CanEnter, BunchService.Missing)
+require(script.Parent.RaceService).Init(remotes)
 
 -- Gameplay Producer (2026-12-11): Level tools reachability validator (Shared/Reach): known Kite Run hops keep their verdicts.
 if RunService:IsStudio() then

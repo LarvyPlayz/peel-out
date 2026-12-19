@@ -182,10 +182,20 @@ local BEDTIME: Preset = { -- the Giant Room with the bedside lamp pulled: moonli
 	SunRaysEffect = { Intensity = 0, Spread = 0.5 },
 	Clouds = { Cover = 0.2, Density = 0.2, Color = Color3.fromRGB(120, 130, 190) },
 }
+local ISLES: Preset = { -- Tidepeel Isles: high summer noon over warm shallow sea
+	Lighting = { ClockTime = 13.4, Brightness = 2.7, ExposureCompensation = 0.06, GeographicLatitude = 24, Ambient = Color3.fromRGB(118, 136, 158),
+		OutdoorAmbient = Color3.fromRGB(150, 172, 196), ColorShift_Top = Color3.fromRGB(255, 236, 196), ColorShift_Bottom = Color3.fromRGB(96, 190, 206),
+		EnvironmentDiffuseScale = 0.7, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.16 },
+	Atmosphere = { Density = 0.22, Offset = 0.24, Color = Color3.fromRGB(190, 230, 246), Decay = Color3.fromRGB(120, 196, 220), Glare = 0.2, Haze = 0.9 },
+	BloomEffect = { Intensity = 0.24, Size = 28, Threshold = 1.6 },
+	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.12, TintColor = Color3.fromRGB(255, 252, 244) },
+	SunRaysEffect = { Intensity = 0.1, Spread = 0.6 },
+	Clouds = { Cover = 0.5, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
+}
 local ZONE: { [string]: Preset } = { Course_0 = SUNRISE, Course_2 = TWILIGHT, Course_3 = NEON_DUSK, StarlightPipeway = STARLIGHT, GiantRoom = GIANTROOM } -- everything else is SKY
 -- a map can override with a LightingPreset attribute naming one of these
 local PRESETS: { [string]: Preset } = { SKY = SKY, NEON_DUSK = NEON_DUSK, SUNRISE = SUNRISE, TWILIGHT = TWILIGHT, MORNING = MORNING, GOLDEN = GOLDEN,
-	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE }
+	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE, ISLES = ISLES }
 
 local function ensure(className: string, parent: Instance): Instance
 	local x = parent:FindFirstChildOfClass(className)
@@ -218,7 +228,7 @@ local function applyPreset(p: Preset)
 		return
 	end
 	current = p
-	local info = TweenInfo.new(1.2, Enum.EasingStyle.Sine)
+	local info = TweenInfo.new(if player:GetAttribute("PreviewSnap") then 0 else 1.2, Enum.EasingStyle.Sine) -- a film cuts, a walk blends
 	for className, props in p do
 		local target: Instance = if className == "Lighting" then Lighting
 			elseif className == "Clouds" then ensure("Clouds", workspace.Terrain)
@@ -1020,7 +1030,7 @@ local function attachGlintTo(inst: Instance, color: Color3)
 		end
 	end
 end
-watch("GoldenBanana", function(inst)
+watch("Bunch", function(inst)
 	attachGlintTo(inst, Color3.fromRGB(255, 232, 118))
 end)
 watch("PullStar", function(inst)
@@ -1092,7 +1102,7 @@ local function syncBeacons()
 	local mapId = player:GetAttribute("InCourse")
 	local maps = workspace:FindFirstChild("Maps")
 	local map = if typeof(mapId) == "string" and maps then maps:FindFirstChild(mapId) else nil
-	local folder = map and map:FindFirstChild("Bananas")
+	local folder = if player:GetAttribute("Racing") then map and map:FindFirstChild("Bananas") else nil -- exploring, you find them yourself
 	if folder == beaconFolder then
 		return
 	end
@@ -1107,6 +1117,7 @@ local function syncBeacons()
 	beaconConn = folder.ChildAdded:Connect(attachBeacon)
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(syncBeacons)
+player:GetAttributeChangedSignal("Racing"):Connect(syncBeacons)
 syncBeacons()
 
 RunService.Heartbeat:Connect(function()

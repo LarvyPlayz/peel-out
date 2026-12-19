@@ -5,7 +5,8 @@
 --   Kind     "All": touch Need different keys          "Order": touch them in the order of Sequence ("1,2,2,3")
 --            "Smash": break every Smash child
 --   Window   s: all of it within this long             AirOnly  standing on anything else starts it over
---   Letters  spelled out on screen as you go ("PEEL")  Take     a key's own props vanish when it is taken
+--   Letters  spelled out on the card as you go ("PEEL") Take    a key's own props vanish when it is taken
+--   Card     name on the puzzle card                   Icon     what its slots show           Near  how close the card appears (34)
 -- A key's colour shows while it is lit. Everything starts over on a restart, like the rest of a run.
 local Players = game:GetService("Players")
 local Scripts = script.Parent.Parent
@@ -13,6 +14,7 @@ local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
 local Smash = require(script.Parent:WaitForChild("Smash")) :: any
+local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 
 type Key = { part: BasePart, n: number, lit: boolean, inside: boolean, shown: number }
 type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean } }
@@ -48,16 +50,26 @@ local function progress(s: State, F: any, pos: Vector3)
 	F.puff(pos, Color3.fromHex("FFE7A0"), 6)
 	if s.count >= s.need then
 		s.solved = true
-		Lock.free(s.banana, tostring(s.m:GetAttribute("Done") or "BANANA UNLOCKED!"))
+		Lock.free(s.banana, tostring(s.m:GetAttribute("Done") or "UNLOCKED!"))
+	end
+end
+
+-- the card: one slot per thing to do
+local function card(s: State, now: number, near: boolean)
+	local b = s.banana
+	if s.solved or not near or b and b:GetAttribute("Ghost") then
+		if Card.owner() == s then Card.hide(s) end
 		return
 	end
-	local letters = s.m:GetAttribute("Letters")
-	local text = ("%d / %d"):format(s.count, s.need)
-	if typeof(letters) == "string" then
-		text = ""
-		for i = 1, #letters do text ..= (if i <= s.count then string.sub(letters, i, i) else "_") .. " " end
+	if Card.owner() ~= nil and Card.owner() ~= s and s.count == 0 then return end
+	local letters, icon = s.m:GetAttribute("Letters"), tostring(s.m:GetAttribute("Icon") or "⭐")
+	local slots = {}
+	for i = 1, s.need do
+		local on = i <= s.count
+		slots[i] = { text = if typeof(letters) == "string" then (if on then string.sub(letters, i, i) else "") else icon, on = on, color = if s.kind == "Order" or letters then nil else Color3.fromHex("5BF2DA") }
 	end
-	F.callout(text, Color3.fromHex("5BF2DA"))
+	local window = tonumber(s.m:GetAttribute("Window"))
+	Card.show(s, tostring(s.m:GetAttribute("Card") or ""), slots, if window and s.count > 0 and not s.solved then 1 - (now - s.first) / window else nil)
 end
 
 return {
@@ -92,7 +104,9 @@ return {
 	end,
 	step = function(s: State, now: number, dt: number, F: any)
 		local root: BasePart?, hum: Humanoid? = F.root, F.hum
-		if not root or not hum or s.solved or s.kind == "Smash" then return end
+		if not root or not hum then return end
+		if s.m:GetAttribute("Card") then card(s, now, (root.Position - s.m:GetPivot().Position).Magnitude < (s.m:GetAttribute("Near") or 34)) end
+		if s.solved or s.kind == "Smash" then return end
 		local window = tonumber(s.m:GetAttribute("Window"))
 		if window and s.count > 0 and now - s.first > window then fail(s) end
 		local feet = root.Position - root.CFrame.UpVector * (hum.HipHeight + root.Size.Y / 2 - 0.4)

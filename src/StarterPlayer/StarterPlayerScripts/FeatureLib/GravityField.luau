@@ -1,6 +1,7 @@
 --!strict
 -- Gravity that follows the ground (tag "GravityField"): little planets you run all the way round (Kind "Planet") and the inside of a
 -- giant curve you run up, over and upside down (Kind "Loop"). There is no switch to hit: your own feet decide which way is down.
+-- Kind "Box": a block of air (Frame, Size) in which down is simply the other way (or any way): Frame's UpVector is up. Walk in and you fall up.
 -- Attributes: Kind, Reach (how far above the surface it holds you), Radius;  Planet: Center;  Loop: Frame (CFrame: position = centre,
 -- X = axis, surface point(angle) = centre + R (-Y cos + -Z sin)), HalfWidth, FromDeg, ToDeg.
 -- Rides on RideBody like the other rides ("Ride" = "Gravity") but lets go at once when another ride wants you (RideBody.release).
@@ -17,7 +18,7 @@ local C = Config.GravityField
 local OWNER = "Gravity"
 local LOOP_IN, LOOP_OUT = math.rad(14), math.rad(7) -- below this the loop is just floor: ordinary movement has it
 
-type Field = { m: Model, planet: boolean, center: Vector3, frame: CFrame, radius: number, reach: number, half: number, from: number, to: number, keepAlive: boolean, cooldown: number }
+type Field = { m: Model, planet: boolean, box: Vector3?, center: Vector3, frame: CFrame, radius: number, reach: number, half: number, from: number, to: number, keepAlive: boolean, cooldown: number }
 type Active = {
 	f: Field, body: any, up: Vector3, camUp: Vector3, look: Vector3, pitch: number, vt: Vector3, vn: number, face: Vector3,
 	coyote: number, jumpAt: number, grounded: boolean, camFrom: CFrame, camT: number,
@@ -53,6 +54,8 @@ local function read(f: Field, p: Vector3): (Vector3, number, boolean, number)
 		return d.Unit, alt, alt < f.reach, 0
 	end
 	local q = f.frame:PointToObjectSpace(p)
+	local b = f.box
+	if b then return f.frame.UpVector, q.Y + b.Y, math.abs(q.X) < b.X and math.abs(q.Y) < b.Y and math.abs(q.Z) < b.Z, 0 end
 	local r = math.sqrt(q.Y * q.Y + q.Z * q.Z)
 	local a = math.atan2(-q.Z, -q.Y)
 	local up = f.frame:VectorToWorldSpace(Vector3.new(0, -q.Y, -q.Z)).Unit
@@ -138,7 +141,11 @@ RunService:BindToRenderStep("PeelGravityCam", Enum.RenderPriority.Camera.Value +
 		a.look = CFrame.fromAxisAngle(a.camUp, -turn.X):VectorToWorldSpace(a.look)
 		a.pitch = math.clamp(a.pitch - turn.Y, -1.35, 0.9)
 		local rot = CFrame.lookAlong(Vector3.zero, a.look, a.camUp) * CFrame.Angles(a.pitch, 0, 0)
-		local goal = CFrame.new(a.body.root.Position + a.camUp * 2.2) * rot * CFrame.new(0, 0, Config.Camera.ThirdPersonDist + 2)
+		local eyes = Juice.isFirstPerson()
+		local goal = if eyes then CFrame.new(a.body.root.Position + a.camUp * 1.7) * rot else CFrame.new(a.body.root.Position + a.camUp * 2.2) * rot * CFrame.new(0, 0, Config.Camera.ThirdPersonDist + 2)
+		if eyes then -- the stock camera would hide your own body; it is asleep
+			for _, d in (a.body.root.Parent :: Instance):GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end
+		end
 		a.camT = math.min(1, a.camT + dt / 0.45)
 		cam.CFrame = a.camFrom:Lerp(goal, a.camT * a.camT * (3 - 2 * a.camT))
 		cam.Focus = CFrame.new(a.body.root.Position)
@@ -169,7 +176,8 @@ return {
 			return if v == nil then d else v
 		end
 		local planet = at("Kind", "Planet") == "Planet"
-		return { m = m, planet = planet, center = at("Center", m:GetPivot().Position), frame = at("Frame", CFrame.identity), radius = at("Radius", 15), reach = at("Reach", 16),
+		local box = if at("Kind", "Planet") == "Box" then (at("Size", Vector3.one * 20) :: Vector3) / 2 else nil
+		return { m = m, planet = planet, box = box, center = at("Center", m:GetPivot().Position), frame = at("Frame", CFrame.identity), radius = at("Radius", 15), reach = at("Reach", 16),
 			half = at("HalfWidth", 12) + 1, from = math.rad(at("FromDeg", -20)), to = math.rad(at("ToDeg", 180)), keepAlive = false, cooldown = 0 } :: Field
 	end,
 	step = function(f: Field, _now: number, dt: number, F: any)
@@ -181,7 +189,7 @@ return {
 				return
 			end
 			local up, _, inside, angle = read(f, root.Position)
-			if not inside or (not f.planet and a.grounded and angle < LOOP_OUT) then
+			if not inside or (not f.planet and not f.box and a.grounded and angle < LOOP_OUT) then
 				stop(true)
 				return
 			end
@@ -229,6 +237,6 @@ return {
 		end
 		if a or not (hum and root) or not RideBody.free() or os.clock() < f.cooldown then return end
 		local up, alt, inside, angle = read(f, root.Position)
-		if inside and (f.planet or (angle > LOOP_IN and alt < 9)) then start(f, hum, root, up) end
+		if inside and (f.planet or f.box or (angle > LOOP_IN and alt < 9)) then start(f, hum, root, up) end
 	end,
 }

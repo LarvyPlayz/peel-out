@@ -11,6 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
 local Skins = require(ReplicatedStorage.Shared:WaitForChild("Skins"))
+local Poses = require(ReplicatedStorage.Shared:WaitForChild("Poses"))
+local Cutaway = require(script.Parent:WaitForChild("Cutaway")) :: any
 local Pop = require(script.Parent:WaitForChild("Pop"))
 local Sfx = require(script.Parent:WaitForChild("Sfx")) :: any
 local UI = require(script.Parent:WaitForChild("UIStyle"))
@@ -213,6 +215,49 @@ local function openSkin(id: string)
 	showSkin(id)
 end
 
+---------------------------------------------------------------- poses: what you do when you get a bunch. TRY shows it on you, right here
+local posePanel = Pop.panel("Poses", "BUNCH POSES", Vector2.new(860, 520))
+local poseCards: { [string]: any } = {}
+do
+	local g = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, posePanel.body)
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(264, 204), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, g)
+	local function try(id: string)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or Cutaway.busy() or player:GetAttribute("Ride") then Sfx.cue("nope") return end
+		posePanel.close()
+		Cutaway.play(function(setView)
+			player:SetAttribute("Pose", id)
+			local f, p = root.CFrame.LookVector, root.Position
+			f = Vector3.new(f.X, 0, f.Z).Unit
+			setView(function(t) return CFrame.lookAt(p + CFrame.Angles(0, 0.5 - t * 0.25, 0) * f * 10 + Vector3.yAxis * 1.4, p + Vector3.yAxis * 0.8), 48 end)
+			Cutaway.wait(2.8)
+			player:SetAttribute("Pose", nil)
+		end)
+		posePanel.open()
+	end
+	for i, p in Poses.List do
+		local f = new("Frame", { LayoutOrder = i }, g)
+		local edge = glassCard(f, 16)
+		Pop.text(f, string.upper(p.rarity), 13, { Position = UDim2.fromOffset(0, 10), TextColor3 = Pop.RARITY[p.rarity] })
+		Pop.text(f, p.name, 25, { Position = UDim2.fromOffset(0, 30) })
+		local sub = Pop.text(f, p.line, 16, { Position = UDim2.fromOffset(12, 64), Size = UDim2.new(1, -24, 0, 42), TextWrapped = true, TextColor3 = Pop.SUB })
+		Pop.button(f, { name = "Try", text = "TRY", style = "secondary", size = UDim2.fromOffset(84, 46), props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12) }, onClick = function() task.spawn(try, p.id) end })
+		local b = Pop.button(f, { name = "Get", text = " ", size = UDim2.new(1, -116, 0, 46), props = { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12) }, onClick = function() send:FireServer("pose", p.id) end })
+		poseCards[p.id] = { edge = edge, b = b, sub = sub, p = p }
+	end
+end
+local function paintPoses()
+	if not (S and S.poses) then return end
+	for id, c in poseCards do
+		local mine, on = S.poses[id] == true, S.pose == id
+		c.edge.Color, c.edge.Thickness = if on then Pop.AQUA else Pop.EDGE, if on then 3 else 1.5
+		c.b.Text = if on then "USING" elseif mine then "USE IT" else "🍌 " .. commas(c.p.cost or 0)
+		Pop.paint(c.b, if on then "secondary" elseif mine then "primary" elseif S.bananas >= (c.p.cost or 0) then "success" else "secondary")
+		c.sub.Text = if mine or not c.p.earnText then c.p.line else c.p.earnText .. ", or buy"
+	end
+end
+posePanel.onOpen = paintPoses
+
 ---------------------------------------------------------------- free stuff: crate strip + timed gifts
 local freePanel = Pop.panel("Free", "FREE STUFF", Vector2.new(820, 520))
 local strip = new("Frame", { Size = UDim2.new(1, 0, 0, 186) }, freePanel.body)
@@ -270,11 +315,9 @@ local function bananas(): { BasePart }
 	local maps = workspace:FindFirstChild("Maps")
 	local map = maps and typeof(id) == "string" and maps:FindFirstChild(id)
 	local out = {}
-	for _, n in { "Bananas", "GoldenBananas" } do
-		local f = map and map:FindFirstChild(n)
-		for _, b in (if f then f:GetChildren() else {}) :: { Instance } do
-			if b:IsA("BasePart") and b.LocalTransparencyModifier < 1 then table.insert(out, b) end
-		end
+	local f = map and map:FindFirstChild("Bananas")
+	for _, b in (if f then f:GetChildren() else {}) :: { Instance } do
+		if b:IsA("BasePart") and not b:GetAttribute("Ghost") then table.insert(out, b) end
 	end
 	return out
 end
@@ -289,7 +332,7 @@ local function useFinder()
 end
 finderBtn.Activated:Connect(useFinder)
 Pop.icon(shop.body, "Finder", UDim2.fromOffset(150, 150), { Position = UDim2.fromOffset(4, 4), Rotation = -8 })
-Pop.text(shop.body, "Can't find one? See every banana in this world through the walls for 90 seconds, golden ones too.", 19, { Position = UDim2.fromOffset(170, 14), Size = UDim2.new(1, -176, 0, 120), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+Pop.text(shop.body, "Can't find one? See every bunch you are missing in this world, right through the walls, for 90 seconds.", 19, { Position = UDim2.fromOffset(170, 14), Size = UDim2.new(1, -176, 0, 120), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 Pop.button(shop.body, { name = "BuyFinder", text = "🍌 " .. C.FinderCost, size = UDim2.new(0.48, 0, 0, 56), textSize = 22, props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1) }, onClick = function() send:FireServer("buyFinder") end })
 for _, p in Config.Shop.Products do
 	if p.finders and p.id > 0 then
@@ -310,12 +353,12 @@ shop.onOpen = function() -- ask only now: an ad that is fetched and not offered 
 end
 
 local command = new("BindableEvent", { Name = "PanelCommand" }, script)
-command.Event:Connect(function(name) if name == "Skins" then skinPanel.toggle() elseif name == "Free" then freePanel.toggle() end end)
+command.Event:Connect(function(name) if name == "Skins" then skinPanel.toggle() elseif name == "Free" then freePanel.toggle() elseif name == "Poses" then posePanel.toggle() end end)
 
 local function finderLabel() finderText.Text = "🔍 " .. (if os.clock() < finderUntil then clock(finderUntil - os.clock()) elseif S then "x" .. S.finders else "") end
 local function paint()
 	if not S then return end
-	for _, p in { skinPanel, freePanel, shop } do p.wallet.Text = "🍌 " .. commas(S.bananas) end
+	for _, p in { skinPanel, freePanel, posePanel, shop } do p.wallet.Text = "🍌 " .. commas(S.bananas) end
 	local afford = false
 	for _, s in Skins.List do
 		cards[s.id].lock.Visible = not S.skins[s.id]
@@ -337,6 +380,7 @@ recv.OnClientEvent:Connect(function(s: any)
 	local had = if S then S.finders else s.finders
 	S = s
 	paint()
+	paintPoses()
 	local e = s.event
 	if not e then
 		if s.finders > had and shop.isOpen then -- one bought with Robux (or an ad) just landed
@@ -361,6 +405,14 @@ recv.OnClientEvent:Connect(function(s: any)
 		Sfx.cue("shower")
 	else
 		if skinPanel.isOpen and e.kind == "skin" then skinPanel.close() end
+		if e.kind == "pose" then
+			local p = Poses.ById[e.id]
+			Sfx.cue("win")
+			local l = Pop.text(hud, "NEW POSE: " .. string.upper(p.name), 40, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.24), TextColor3 = Pop.RARITY[p.rarity] }, true)
+			Pop.confetti(0.5, 0.24, 30)
+			task.delay(2.6, function() l:Destroy() end)
+			return
+		end
 		table.insert(queue, function()
 			if e.kind == "crate" then
 				crateShow(e)
@@ -383,7 +435,7 @@ send:FireServer("hello")
 task.spawn(function()
 	while true do
 		local busy = player:GetAttribute("WorldMenuOpen") or player:GetAttribute("TitleOrbit") or player:GetAttribute("Intro") or player:GetAttribute("StageIntro") or player:GetAttribute("PopOpen") or player:GetAttribute("MenuOpen")
-		local run = not busy and player:GetAttribute("InCourse") ~= nil
+		local run = not busy and player:GetAttribute("InCourse") ~= nil and not player:GetAttribute("Racing") and not player:GetAttribute("Cutscene")
 		finderBtn.Visible = run and S ~= nil
 		if S then
 			local t, taken = giftTime()
@@ -408,7 +460,7 @@ task.spawn(function()
 				local g = tags[b]
 				if not g then
 					g = new("Frame", { Name = "FinderTag", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(52, 70), Visible = false, ZIndex = 0 }, hud) :: Frame
-					Pop.icon(g, "Banana", UDim2.fromOffset(52, 50))
+					Pop.icon(g, "Bunch", UDim2.fromOffset(52, 50))
 					Pop.text(g, "", 16, { Name = "D", Position = UDim2.fromOffset(0, 48) }, true)
 					tags[b] = g
 				end

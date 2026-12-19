@@ -15,6 +15,9 @@ local SpeedrunService = {}
 -- Fired after every ranked finish: (player, mapId, ms, medal: string?, isPB, newMedal). Menu / badges / analytics listen.
 local finishedEvent = Instance.new("BindableEvent")
 SpeedrunService.Finished = finishedEvent.Event
+-- Fired for every banana a run really collects: (player, mapId, count). RaceService keeps a duel's score with it.
+local collectedEvent = Instance.new("BindableEvent")
+SpeedrunService.Collected = collectedEvent.Event
 
 type Run = {
 	id: number,
@@ -28,7 +31,7 @@ type Run = {
 type Allow = (Player, string, number) -> boolean
 
 local START_RADIUS = 14
-local PICKUP_RADIUS = 9
+local PICKUP_RADIUS = 13 -- the client reaches 11 off a swing
 local MURAL_PICKUP_RADIUS = 24
 local MAX_START_SPEED = 95 -- raised from 70 so normal run-ups and slide starts never falsely reject
 local BANANA_COOLDOWN = 120 -- a given (map, banana) pays a player at most once per this many seconds
@@ -38,6 +41,9 @@ local MAX_SPLITS = 20
 local MEDAL_ORDER = { "Rainbow", "Gold", "Silver", "Bronze" }
 local MEDAL_RANK = { [""] = 0, Bronze = 1, Silver = 2, Gold = 3, Rainbow = 4 }
 local MEDAL_BONUS = { 50, 100, 200, 400 } -- first time reaching Bronze/Silver/Gold/Rainbow (game-bible sec. 7)
+
+local worldIds: { [string]: boolean } = {}
+for _, w in (Config :: any).Worlds do worldIds[w.id] = true end
 
 local runs: { [Player]: Run } = {}
 local paidAt: { [Player]: { [string]: number } } = {}
@@ -137,6 +143,11 @@ end
 -- Visiting the yard or lobby must not create a timed run. Both portals and
 -- menu travel share the same server-owned destinations and set access check.
 local setAccess: ((Player, string) -> boolean)? = nil
+local worldAccess: ((Player, string) -> boolean)? = nil -- BunchService: enough bunches for that world?
+local worldMissing: ((Player, string) -> number)? = nil
+function SpeedrunService.SetWorldCheck(check: (Player, string) -> boolean, missing: (Player, string) -> number)
+	worldAccess, worldMissing = check, missing
+end
 function SpeedrunService.SetAccessCheck(check: (Player, string) -> boolean)
 	setAccess = check
 end
@@ -144,7 +155,7 @@ end
 function SpeedrunService.Destination(player: Player, id: string): BasePart?
 	local maps = workspace:FindFirstChild("Maps")
 	local map = maps and maps:FindFirstChild(id)
-	if not map then return nil end
+	if not map or (worldAccess and not worldAccess(player, id)) then return nil end
 	if id == "Lobby2" or id == "FeatureGym" then
 		local folder = map:FindFirstChild(if id == "Lobby2" then "Spawns" else "Geometry")
 		local pad = folder and folder:FindFirstChild(if id == "Lobby2" then "Spawn_1" else "Approach")
@@ -379,6 +390,42 @@ local function finish(player: Player, run: Run, ms: number, sendProfile: (Player
 	end
 end
 
+-- Starts the clock for a player who is allowed to run this map (pad rules are the caller's job: the Start remote, or a duel's GO).
+function SpeedrunService.Begin(player: Player, mapId: string)
+	local m = course(mapId)
+	local start = m and m:FindFirstChild("Start") :: BasePart?
+	local bananas = m and m:FindFirstChild("Bananas")
+	if not (start and bananas) then return end
+	RunGuard.End(player) -- a restart replaces any run in progress
+	player:SetAttribute("Powerup", nil) -- no tag power-ups in ranked runs
+	player:SetAttribute("PowerupEndsAt", nil)
+	nextRunId += 1
+	local run: Run = {
+		id = nextRunId,
+		mapId = mapId,
+		startT = os.clock(),
+		collected = {},
+		count = 0,
+		total = #bananas:GetChildren(),
+		splits = {},
+	}
+	runs[player] = run
+	RunGuard.Begin(player, start.Position, function(reason)
+		if runs[player] == run then
+			SpeedrunService.Cancel(player, reason)
+		end
+	end)
+	fire(player, {
+		kind = "started",
+		mapId = mapId,
+		total = run.total,
+		startAt = workspace:GetServerTimeNow(),
+		runId = run.id,
+		pbMs = DataService.GetPB(player, mapId),
+		pbSplits = DataService.GetSplits(player, mapId),
+	})
+end
+
 function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allow: Allow)
 	local ev = remotes:WaitForChild("SpeedrunEvent") :: RemoteEvent
 	event = ev
@@ -393,12 +440,19 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 			portal.Touched:Connect(function(hit)
 				local player = Players:GetPlayerFromCharacter(hit.Parent)
 				local start = player and SpeedrunService.Destination(player, mapId)
+				if player and not start and worldMissing and not debounce[player] and notifyRemote then
+					debounce[player] = true
+					notifyRemote:FireClient(player, { text = `🔒 {worldMissing(player, mapId)} more banana bunches open this world`, color = Color3.fromHex("FFD43F") })
+					task.delay(3, function() debounce[player] = nil end)
+					return
+				end
 				-- InRound: a chased Tag player cannot escape the round through a course portal
 				if not (player and start and root(player)) or debounce[player] or player:GetAttribute("InRound") == true then
 					return
 				end
 				debounce[player] = true
 				SpeedrunService.Cancel(player, "reset")
+				player:SetAttribute("Racing", nil)
 				player:SetAttribute("InCourse", if isCourse(mapId) then mapId else nil)
 				SpeedrunService.Teleport(player, start.Position)
 				task.delay(1, function()
@@ -428,34 +482,8 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 			fire(player, { kind = "cancelled", mapId = mapId, reason = "start_speed" })
 			return
 		end
-		RunGuard.End(player) -- a restart replaces any run in progress
-		player:SetAttribute("Powerup", nil) -- no tag power-ups in ranked runs
-		player:SetAttribute("PowerupEndsAt", nil)
-		nextRunId += 1
-		local run: Run = {
-			id = nextRunId,
-			mapId = mapId,
-			startT = os.clock(),
-			collected = {},
-			count = 0,
-			total = #bananas:GetChildren(),
-			splits = {},
-		}
-		runs[player] = run
-		RunGuard.Begin(player, start.Position, function(reason)
-			if runs[player] == run then
-				SpeedrunService.Cancel(player, reason)
-			end
-		end)
-		fire(player, {
-			kind = "started",
-			mapId = mapId,
-			total = run.total,
-			startAt = workspace:GetServerTimeNow(),
-			runId = run.id,
-			pbMs = DataService.GetPB(player, mapId),
-			pbSplits = DataService.GetSplits(player, mapId),
-		})
+		if worldIds[mapId] and player:GetAttribute("Racing") ~= true then return end -- exploring has no clock
+		SpeedrunService.Begin(player, mapId)
 	end);
 
 	(remotes:WaitForChild("BananaTouched") :: RemoteEvent).OnServerEvent:Connect(function(player, mapId, name)
@@ -514,6 +542,7 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		end
 		run.collected[name] = true
 		run.count += 1
+		collectedEvent:Fire(player, run.mapId, run.count)
 		local tMs = math.floor((t - run.startT) * 1000)
 		if #run.splits < MAX_SPLITS then
 			table.insert(run.splits, tMs)

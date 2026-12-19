@@ -1,8 +1,7 @@
 --!strict
--- "What do I do here?", answered on screen: one line saying the next thing to do, and a marker on the banana it leads to.
--- Maps opt in: bananas carry a Hint attribute and are numbered in the order the guide walks a new player through. Nothing forces that
--- order; the guide always points at the lowest-numbered banana you have not taken yet. Off screen, the marker sits on the edge
--- and points the way.
+-- "What do I do here?", answered on screen for your first GUIDED bunches only: one line saying what to do, and a marker on the bunch it leads
+-- to (the lowest-numbered one you have not got). After that you look for them yourself: the list (B) gives clues, a Banana Finder shows them.
+-- Off screen, the marker sits on the edge and points the way. In a 2D stage it says how to run and jump.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -50,6 +49,7 @@ dist.AnchorPoint, dist.Position, dist.Size, dist.BackgroundTransparency = Vector
 dist.Font, dist.TextSize, dist.TextColor3, dist.TextStrokeTransparency, dist.TextStrokeColor3 = Enum.Font.FredokaOne, 16, CREAM, 0.3, INK
 dist.Parent = mark
 
+local GUIDED = 3
 local target: BasePart? = nil
 local count = 0
 local function refresh()
@@ -60,11 +60,11 @@ local function refresh()
 	if Juice.getExternalCamera() == "Stage2D" then
 		target = nil
 		mark.Visible, gui.Enabled = false, not player:GetAttribute("WorldMenuOpen")
-		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Run and jump to the other pipe (or back in to leave)"
-			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump: reach the other pipe, or go back in to leave"
-			else "A / D to run, Space to jump: reach the other pipe, or go back in to leave"
+		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Get all 3, then reach the other pipe"
+			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump"
+			else "A / D to run, Space to jump"
 		local minis = player:GetAttribute("StageMinis")
-		if minis then pill.Text = ("Mini bananas %d/3   ·   "):format(minis) .. pill.Text end
+		if minis then pill.Text = ("🍌 %d / 3   ·   "):format(minis) .. pill.Text end
 		return
 	end
 	mark.Visible = true
@@ -73,11 +73,10 @@ local function refresh()
 	local map = maps and typeof(id) == "string" and maps:FindFirstChild(id)
 	local folder = map and map:FindFirstChild("Bananas")
 	local best: BasePart?, bestN = nil, math.huge
-	if folder and not player:GetAttribute("TitleOrbit") then
+	if folder and not player:GetAttribute("TitleOrbit") and not player:GetAttribute("Racing") and not player:GetAttribute("Cutscene") and (player:GetAttribute("BunchCount") or GUIDED) < GUIDED then
 		for _, b in folder:GetChildren() do
 			local n = tonumber(string.match(b.Name, "^B(%d+)$"))
-			-- the HUD hides a collected banana with LocalTransparencyModifier; that is the one sign every collect path leaves
-			if n and n < bestN and b:IsA("BasePart") and b:GetAttribute("Hint") and b.LocalTransparencyModifier < 1 then
+			if n and n < bestN and b:IsA("BasePart") and b:GetAttribute("Hint") and not b:GetAttribute("Ghost") then
 				best, bestN = b, n
 			end
 		end

@@ -23,72 +23,10 @@ local GOLD_MID = hex("F8BE3D")
 local GOLD_BOT = hex("D9821E")
 local GLASS = hex("24201E")
 
-local FALLBACK_FLAGSHIPS = {
-	{
-		id = "GiantRoom",
-		name = "THE GIANT ROOM",
-		subtitle = "Toy-Scale Collectathon Sandbox",
-		difficulty = "FEATURED",
-		isHub = false,
-		camPos = Vector3.new(2250, 372, 6140),
-		camLook = Vector3.new(2430, 262, 5950),
-		lighting = "GIANTROOM",
-		accent = "D98E45",
-		accentTop = "FFE29E",
-		goldPrefix = "GR_",
-		goldTotal = 3,
-		imageKey = "giantroom",
-		image = "",
-	},
-	{
-		id = "VinewildCanopy",
-		name = "EMERALD CANOPY",
-		subtitle = "Sunlit Forest Basin Sandbox",
-		difficulty = "BEGINNER",
-		isHub = false,
-		camPos = Vector3.new(9010, 222, 6166),
-		camLook = Vector3.new(9000, 268, 6000),
-		lighting = "JUNGLE",
-		accent = "35A879",
-		accentTop = "B4E97D",
-		goldPrefix = "VW_",
-		goldTotal = 4,
-		imageKey = "vinewild",
-		image = "",
-	},
-	{
-		id = "Lobby2",
-		name = "PEELHAVEN PLAZA",
-		subtitle = "Sunlit Sky Village Hub",
-		difficulty = "HUB",
-		isHub = true,
-		camPos = Vector3.new(6000, 232, 2866),
-		camLook = Vector3.new(6000, 218, 2600),
-		lighting = "LANTERN",
-		accent = "63C7A9",
-		accentTop = "FFE29E",
-		goldPrefix = "HUB_",
-		goldTotal = 3,
-		imageKey = "peelhaven",
-		image = "",
-	},
-	{
-		id = "StarlightPipeway",
-		name = "STARLIGHT PIPEWAY",
-		subtitle = "Pull-Stars, 2D Mural & Gravity",
-		difficulty = "ADVANCED",
-		isHub = false,
-		camPos = Vector3.new(2500, 330, 11190),
-		camLook = Vector3.new(2395, 318, 10990),
-		lighting = "STARLIGHT",
-		accent = "4E5EC7",
-		accentTop = "A6DCFF",
-		goldPrefix = "SP_",
-		goldTotal = 3,
-		imageKey = "starlight",
-		image = "",
-	},
-}
+-- accent colours of the cards (Config.WorldMap.Flagships has everything else)
+local LOOK = { GiantRoom = { "D98E45", "FFE29E" }, VinewildCanopy = { "35A879", "B4E97D" }, TidepeelIsles = { "2FB6D6", "FFE6B0" }, StarlightPipeway = { "4E5EC7", "A6DCFF" } }
+local NEED = {}
+for _, w in Config.Worlds do NEED[w.id] = w.need end
 
 local function toColor(value, fallbackHex)
 	if typeof(value) == "Color3" then
@@ -102,51 +40,12 @@ local function toColor(value, fallbackHex)
 	return hex(fallbackHex)
 end
 
-local images = (Config.WorldMap and Config.WorldMap.Images) or {}
 local function buildFlagships()
-	local rawList = Config.WorldMap and Config.WorldMap.Flagships
-	if type(rawList) ~= "table" or #rawList == 0 then
-		local out = {}
-		for i, fb in FALLBACK_FLAGSHIPS do
-			local copy = table.clone(fb)
-			local img = images[copy.imageKey]
-			if type(img) == "string" and img ~= "" then copy.image = img end
-			out[i] = copy
-		end
-		return out
-	end
 	local out = {}
-	for i, raw in rawList do
-		local fb = FALLBACK_FLAGSHIPS[i] or FALLBACK_FLAGSHIPS[1]
-		local id = raw.id or raw.mapId or raw.courseId or raw.key or fb.id
-		local matchFb = fb
-		for _, candidate in FALLBACK_FLAGSHIPS do
-			if candidate.id == id then
-				matchFb = candidate
-				break
-			end
-		end
-		local imageKey = raw.imageKey or raw.key or matchFb.imageKey
-		local img = raw.image or images[imageKey] or matchFb.image or ""
-		local isHub = if raw.isHub ~= nil then raw.isHub elseif raw.visit ~= nil then raw.visit else id == "Lobby2"
-		local camPos = if typeof(raw.camPos) == "Vector3" then raw.camPos else matchFb.camPos
-		local camLook = if typeof(raw.camLook) == "Vector3" then raw.camLook else matchFb.camLook
-		out[#out + 1] = {
-			id = id,
-			name = string.upper(tostring(raw.name or raw.title or matchFb.name)),
-			subtitle = tostring(raw.subtitle or raw.desc or raw.tagline or matchFb.subtitle),
-			difficulty = string.upper(tostring(raw.difficulty or raw.tier or raw.badge or matchFb.difficulty)),
-			isHub = isHub,
-			camPos = camPos,
-			camLook = camLook,
-			lighting = tostring(raw.lighting or raw.preset or matchFb.lighting),
-			accent = raw.accent or raw.tint or matchFb.accent,
-			accentTop = raw.accentTop or raw.top or matchFb.accentTop,
-			goldPrefix = tostring(raw.goldPrefix or raw.prefix or matchFb.goldPrefix),
-			goldTotal = tonumber(raw.goldTotal or raw.total or raw.goldens) or matchFb.goldTotal,
-			imageKey = imageKey,
-			image = if type(img) == "string" then img else "",
-		}
+	for _, raw in Config.WorldMap.Flagships do
+		local look = LOOK[raw.id] or LOOK.GiantRoom
+		table.insert(out, { id = raw.id, name = raw.title, subtitle = raw.subtitle, difficulty = raw.difficulty, isHub = false, camPos = raw.camPos, camLook = raw.camLook, lighting = raw.lighting,
+			accent = look[1], accentTop = look[2], goldPrefix = raw.goldPrefix, goldTotal = raw.goldTotal, image = (Config.WorldMap.Images or {})[raw.id] or "" })
 	end
 	return out
 end
@@ -807,7 +706,10 @@ for i, entry in flagships do
 	new("UIStroke", titleLabel, { Color = hex("0F1215"), Thickness = 1.2, Transparency = 0.35 })
 
 	local sc = new("UIScale", btn, { Scale = 1 })
-	cards[i] = { button = btn, rim = rim, rimGrad = rimGrad, scale = sc, cx = cx }
+	local lock = new("Frame", btn, { Name = "Lock", Size = uv(1, 1), BackgroundColor3 = hex("101218"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false, ZIndex = 4 })
+	round(lock, 16)
+	text(lock, { Size = UDim2.new(1, 0, 1, -38), Text = "\u{1F512}", TextSize = 44, ZIndex = 5 })
+	cards[i] = { button = btn, rim = rim, rimGrad = rimGrad, scale = sc, cx = cx, lock = lock }
 end
 
 local function layout()
@@ -823,6 +725,7 @@ layout()
 -- State.
 local selected = 1
 local pbs, found, goldenTotal, run = {}, {}, 0, nil
+local opened = { GiantRoom = true }
 local allowed, orbiting, busy, skipPending, inGame = true, false, false, false, false
 local focus, oldFov
 local camCurPos, camCurLook, camTargetPos, camTargetLook
@@ -878,6 +781,9 @@ end
 local DIFF_COLORS = {
 	FEATURED = hex("FFD43F"),
 	BEGINNER = hex("69F0AE"),
+	EASY = hex("69F0AE"),
+	MEDIUM = hex("5BF2DA"),
+	HARD = hex("FF8A75"),
 	HUB = hex("5BF2DA"),
 	ADVANCED = hex("A5B8FF"),
 	INTERMEDIATE = hex("A5B8FF"),
@@ -887,7 +793,8 @@ local DIFF_COLORS = {
 local function update()
 	local entry = flagships[selected]
 	local pbMs = pbs[entry.id]
-	allowed = not player:GetAttribute("InRound")
+	local missing = if opened[entry.id] then 0 else math.max(1, (NEED[entry.id] or 0) - #found)
+	allowed = not player:GetAttribute("InRound") and missing == 0
 	cardTitle.Text = entry.name
 	cardSub.Text = entry.subtitle
 	diffText.Text = entry.difficulty
@@ -903,14 +810,15 @@ local function update()
 		if run and run.mapId == entry.id then
 			goldBadge.Text = ("RUN %d/%d"):format(run.count, run.total)
 		elseif entry.goldPrefix ~= "" and entry.goldTotal > 0 then
-			goldBadge.Text = ("GOLD %d/%d"):format(goldCount(entry.goldPrefix), entry.goldTotal)
+			goldBadge.Text = ("BUNCHES %d/%d"):format(goldCount(entry.goldPrefix), entry.goldTotal)
 		else
 			goldBadge.Text = ""
 		end
-		launchText.Text = if allowed then "\u{25B6}  PLAY" else "IN ROUND"
+		launchText.Text = if allowed then "\u{25B6}  PLAY" else ("\u{1F512}  %d MORE"):format(missing)
 	end
 
-	statusText.Text = if allowed then "" else "Finish round first"
+	statusText.Text = if allowed then "" else ("Find %d more banana bunches to open this world"):format(missing)
+	for i, c in cards do c.lock.Visible = not opened[flagships[i].id] end
 	local nFound = totalGoldFound()
 	totalGoldLabel.Text = if goldenTotal > 0 then ("%d / %d"):format(nFound, goldenTotal) else tostring(nFound)
 	closeBtn.Visible = inGame
@@ -1196,6 +1104,10 @@ on("GoldenEvent", function(data)
 	if type(data) ~= "table" then return end
 	if type(data.found) == "table" then found = data.found end
 	if tonumber(data.total) then goldenTotal = tonumber(data.total) end
+	if type(data.open) == "table" then
+		opened = {}
+		for _, id in data.open do opened[id] = true end
+	end
 end)
 
 on("SpeedrunEvent", function(e)

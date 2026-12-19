@@ -1,6 +1,6 @@
 --!strict
 -- Water you can dive into (tag "DiveWater"), unlike HydroWater, which only ever spits you out. Swim where you look, jump to rise, slide to
--- dolphin-dash; burst through the surface at speed and you leap out of it. Your breath is the row of bubbles beside you: the bubbles
+-- dolphin-dash (as a fish, after a Fin Fruit: nearly twice as fast, no breath to hold, leaps far higher); burst through the surface at speed and you leap out of it. Your breath is the row of bubbles beside you: the bubbles
 -- rising from the floor (children "Air*") fill it up, and so does the surface.
 -- Attributes: Kind "Box" (Frame, Size: the top face is the surface) or "Ball" (Center, Radius: a drop of water hanging in the sky).
 local Lighting = game:GetService("Lighting")
@@ -11,7 +11,8 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Scripts = script.Parent.Parent
-local C = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Dive
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+local C, FISH = Config.Dive, Config.Fish
 local RideBody = require(Scripts:WaitForChild("RideBody")) :: any
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
@@ -166,6 +167,14 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	local p = s.p
 	s.t += dt
 	local depth, out = depthAt(p, root.Position)
+	for _, q in pools do -- waters that meet (a standing column in the sea): you are in whichever is deepest here
+		local other = if q ~= p and q.m.Parent then depthAt(q, root.Position) else -1
+		if other > math.max(depth, 0) + 1 then
+			p.keepAlive, q.keepAlive, s.p = false, true, q
+			p = q
+			depth, out = depthAt(p, root.Position)
+		end
+	end
 	local clock = os.clock()
 
 	-- steering: where the camera looks, all three axes
@@ -175,11 +184,13 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	local up = UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA) or clock < touchHold
 	if up then wish += (if p.ball then out else UP) * 0.9 end
 	if wish.Magnitude > 1 then wish = wish.Unit end
-	s.v += (wish * C.Speed - s.v) * math.min(1, (if wish.Magnitude > 0.1 then C.Accel else C.Drag) * dt)
+	local fish = player:GetAttribute("Form") == "Fish"
+	local top, dash = if fish then FISH.Speed else C.Speed, if fish then FISH.Dash else C.DashSpeed
+	s.v += (wish * top - s.v) * math.min(1, (if wish.Magnitude > 0.1 then C.Accel else C.Drag) * dt)
 	if clock - dashAt < 0.15 and clock - s.dashAt > C.DashGap then
 		dashAt, s.dashAt = -math.huge, clock
 		s.dash = if wish.Magnitude > 0.1 then wish.Unit else s.face
-		s.v = s.dash * C.DashSpeed
+		s.v = s.dash * dash
 		s.stroke = 0
 		Sfx.cue("dive", 1.2)
 		F.puff(root.Position - s.dash * 2, Color3.fromHex("E6FCFF"), 12)
@@ -187,7 +198,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	end
 	local dashing = clock - s.dashAt < C.DashTime
 	F.shared.dashing = dashing
-	if dashing then s.v = s.dash * C.DashSpeed end
+	if dashing then s.v = s.dash * dash end
 
 	-- the surface
 	if not p.ball and depth < 2.2 then
@@ -195,7 +206,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 			jumpAt = -math.huge
 			local flat = Vector3.new(s.v.X, 0, s.v.Z)
 			splash(F, root.Position, 0.9)
-			stop(flat * 1.1 + UP * math.max(C.HopOut, s.v.Y * 1.05))
+			stop(flat * 1.1 + UP * (if fish then math.clamp(s.v.Y * 1.2, C.HopOut, FISH.Leap) else math.max(C.HopOut, s.v.Y * 1.05)))
 			return
 		end
 		if s.v.Y > 0 then s.v = Vector3.new(s.v.X, math.min(s.v.Y, math.max(0, (depth - 0.9) * 8)), s.v.Z) end -- bob just under it
@@ -235,7 +246,9 @@ local function step(s: Swim, now: number, dt: number, F: any)
 		end
 		a.part.LocalTransparencyModifier = if clock > a.back then 0 else 1
 	end
-	if depth < 2.4 and not p.ball then
+	if fish then
+		s.breath = C.Breath
+	elseif depth < 2.4 and not p.ball then
 		s.breath = math.min(C.Breath, s.breath + 30 * dt)
 	else
 		s.breath -= dt
@@ -257,7 +270,8 @@ local function step(s: Swim, now: number, dt: number, F: any)
 			return
 		end
 	end
-	showBreath(s)
+	gui.Enabled = not fish
+	if not fish then showBreath(s) end
 
 	-- the body points the way it swims, upright when it just hangs there
 	local speed = s.v.Magnitude

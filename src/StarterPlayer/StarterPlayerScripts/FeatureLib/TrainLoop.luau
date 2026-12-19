@@ -5,6 +5,7 @@
 local SAMPLES = 300
 
 type State = { banana: BasePart?, behind: number, m: Model, cars: { { m: Model, behind: number } }, pos: { Vector3 }, at: { number }, len: number, speed: number }
+local Lock = require(script.Parent.Parent:WaitForChild("BananaLock")) :: any
 
 return {
 	tags = { "TrainLoop" },
@@ -31,10 +32,7 @@ return {
 		for _, c in m:GetChildren() do
 			if c:IsA("Model") then table.insert(cars, { m = c, behind = c:GetAttribute("Behind") :: number }) end
 		end
-		local map: Instance? = m
-		while map and map.Parent and map.Parent.Name ~= "Maps" do map = map.Parent end
-		local folder, carry = map and map:FindFirstChild("Bananas"), m:GetAttribute("Carry") :: string?
-		return { banana = folder and carry and folder:FindFirstChild(carry) :: any, behind = m:GetAttribute("CarryBehind") or 0, m = m, cars = cars, pos = pos, at = at, len = len, speed = m:GetAttribute("Speed") :: number } :: State
+		return { banana = Lock.find(m, m:GetAttribute("Carry") :: any) :: any, behind = m:GetAttribute("CarryBehind") or 0, m = m, cars = cars, pos = pos, at = at, len = len, speed = m:GetAttribute("Speed") :: number } :: State
 	end,
 	step = function(s: State, now: number, _dt: number, F: any)
 		local function point(d: number): Vector3

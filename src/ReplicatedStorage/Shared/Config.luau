@@ -133,6 +133,10 @@ local Config = {
 		ReelSpeed = 20, -- studs/s the rope shortens
 		PumpAccel = 40, -- input acceleration perpendicular to the rope
 		MaxTime = 5, -- auto release
+		KickSpeed = 50, -- you are thrown into the arc at no less than this, the way you are looking or steering
+		Lift = 0.5, -- share of gravity the swing takes off you: the arc carries through instead of dying at the bottom
+		DriveAccel = 85, DriveSpeed = 62, -- steering along the arc keeps adding speed up to this
+		Regrab = 1.6, -- s before the ring you just left can be caught again without touching the ground first
 		ReleaseBoost = 1.1, -- velocity multiplier on release
 		ReleaseUp = 12, -- extra upward speed on release
 		RopeThickness = 0.15,
@@ -146,10 +150,12 @@ local Config = {
 
 	Camera = {
 		BaseFOV = 100, -- wide FOV sells speed in first person
-		MaxFOVBoost = 3, -- owner: sprint FOV bump should be barely noticeable
+		MaxFOVBoost = 9, -- owner, 2026-12-18: the view has to open up when you run
 		FOVSpeedMin = 20, -- no FOV boost below this horizontal speed
-		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30-46 band)
-		FOVLerp = 8, -- higher = snappier FOV follow
+		FOVSpeedMax = 31, -- full sprint boost at this speed...
+		RushFOV = 9, RushSpeed = 72, -- ...and this much more on top by the time you fly at RushSpeed
+		FOVLerp = 5, -- higher = snappier FOV follow
+		TurnRoll = 2.4, -- degrees the view leans into a running turn
 		MoveKickFOV = 0, -- brief FOV punch on each combo move
 		SpeedLinesMin = 30, -- speed lines start here
 		SpeedLinesFull = 60, -- fully visible here
@@ -311,6 +317,7 @@ Config.Shop = {
 		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
 		{ key = "Drip", id = 2129123047, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
 		{ key = "King", id = 0, name = "King Kevin", desc = "Crown, cape, no responsibilities. Looks only", robux = 199, multiplier = 1 },
+		{ key = "AuraPose", id = 0, name = "Aura Farmer", desc = "The pose. Every time you get a bunch. Looks only", robux = 99, multiplier = 1 },
 		{ key = "PartySmash", id = 0, name = "Party Smash", desc = "Everything you break goes off like a party popper. Looks and noise only", robux = 129, multiplier = 1 },
 		{ key = "Radio", id = 0, name = "Banana Radio", desc = "Play any stage's music in any stage", robux = 79, multiplier = 1 },
 		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
@@ -446,6 +453,7 @@ Config.Menu = {
 	-- Reduced motion = these Config.Camera overrides at runtime (originals restored when it is turned off).
 	ReducedMotion = {
 		MaxFOVBoost = 0,
+		TurnRoll = 0,
 		MoveKickFOV = 0,
 		SpeedLinesMin = 1e6, -- speed lines never reach any real speed
 		SpeedLinesFull = 1e6 + 1,
@@ -476,9 +484,12 @@ Config.Features = {
 
 -- Gameplay Producer (2026-12-11): golden bananas (GoldenService): hidden collectibles in Peelhaven + course skill lines.
 Config.Golden = {
-	Reward = 25, -- bananas per golden banana (through EconomyService: pass multipliers apply)
-	PickupRadius = 6, -- studs from the root (client sweep; the server allows +4 for latency)
-	Milestones = { [10] = 150, [20] = 400, [30] = 1000 } :: { [number]: number }, -- bonus on the n-th find
+	Reward = 25, -- bananas per bunch (through EconomyService: pass multipliers apply)
+	PickupRadius = 6.5, -- studs from the root
+	SwingRadius = 11, -- while you hang on a ring and until you land: one good swing has to be enough
+	Slack = 10, -- server: latency plus the swing reach
+	Milestones = { [10] = 150, [25] = 400, [50] = 1500 } :: { [number]: number }, -- bonus on the n-th find
+	StompPay = 2, StompCap = 150, -- bananas per popped enemy, popped enemies paid per visit
 }
 
 -- Gameplay Producer (2026-12-11): Rooftop Dash (Peelhaven mini-challenge, src/tools/maps/Playground.luau).
@@ -565,73 +576,28 @@ FX.Enemies = { HopperUp = 46, PoweredUp = 58, DroneUp = 42, DroneForward = 12 }
 Config.PeelPops.Kinds.GaleStride = { name = "Gale Stride", duration = 14, color = Color3.fromHex("48E5C2") }
 Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, color = Color3.fromHex("FF6E40") }
 Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
+-- The worlds, in the order bunches open them (need = bunches found anywhere). Total = bunches in it; the map builder asserts it.
+Config.Worlds = {
+	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 16 },
+	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
+	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 14 },
+	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 16 },
+} :: { { id: string, name: string, prefix: string, need: number, total: number } }
+Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
-	Images = { giantroom = "", peelhaven = "", vinewild = "", starlight = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+	Images = {},
 	Flagships = {
-		{
-			id = "GiantRoom",
-			title = "THE GIANT ROOM",
-			subtitle = "A bedroom, and you are 5 cm tall",
-			difficulty = "FEATURED",
-			camPos = Vector3.new(2250, 372, 6140),
-			camLook = Vector3.new(2430, 262, 5950),
-			lighting = "GIANTROOM",
-			goldPrefix = "GR_",
-			goldTotal = 5,
-		},
-		{
-			id = "VinewildCanopy",
-			title = "EMERALD CANOPY",
-			subtitle = "Climb the great hollow tree",
-			difficulty = "BEGINNER",
-			camPos = Vector3.new(9010, 222, 6166),
-			camLook = Vector3.new(9000, 268, 6000),
-			lighting = "JUNGLE",
-			goldPrefix = "VW_",
-			goldTotal = 4,
-		},
-		{
-			id = "Lobby2",
-			title = "PEELHAVEN PLAZA",
-			subtitle = "Sunlit Sky Village Hub",
-			difficulty = "HUB",
-			visit = true,
-			camPos = Vector3.new(6000, 232, 2866),
-			camLook = Vector3.new(6000, 218, 2600),
-			lighting = "LANTERN",
-			goldPrefix = "PH",
-			goldTotal = 24,
-		},
-		{
-			id = "StarlightPipeway",
-			title = "STARLIGHT PIPEWAY",
-			subtitle = "Run around planets. Wake the moon.",
-			difficulty = "ADVANCED",
-			camPos = Vector3.new(2346, 296, 11074),
-			camLook = Vector3.new(2410, 318, 10785),
-			lighting = "STARLIGHT",
-			goldPrefix = "SP_",
-			goldTotal = 3,
-		},
-	} :: {
-		{
-			id: string,
-			title: string,
-			subtitle: string,
-			difficulty: string,
-			visit: boolean?,
-			camPos: Vector3,
-			camLook: Vector3,
-			lighting: string,
-			goldPrefix: string,
-			goldTotal: number,
-		}
-	},
+		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
+		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
+		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 14 },
+		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 16 },
+	} :: { { id: string, title: string, subtitle: string, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
 Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8 } -- FeatureLib/Stage2D, stage units
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
+Config.Fish = { Speed = 44, Dash = 82, Leap = 58, LandTime = 3.5, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; LandTime s on dry land and you are a monkey again
 Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
@@ -675,7 +641,9 @@ registerCourse("Frostpeel", 25, 150, 200, 270, 390)
 registerCourse("Flickerweave", 25, 165, 220, 300, 420)
 
 -- World rework (2026-12-18): new routes, so old times no longer count. shortcut: medal times are route estimates, retune from real laps.
-for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway" } do Config.MapVersion[id] = 3 end
+registerCourse("TidepeelIsles", 20, 160, 220, 310, 480)
+Config.Menu.Names.TidepeelIsles = "Tidepeel Isles"
+for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway", "TidepeelIsles" } do Config.MapVersion[id] = 4 end -- bunches moved
 Config.Medals.GiantRoom = { Rainbow = 150000, Gold = 210000, Silver = 300000, Bronze = 480000 }
 Config.Medals.VinewildCanopy = { Rainbow = 110000, Gold = 150000, Silver = 210000, Bronze = 360000 }
 Config.Medals.StarlightPipeway = { Rainbow = 130000, Gold = 180000, Silver = 250000, Bronze = 420000 }

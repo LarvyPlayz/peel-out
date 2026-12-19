@@ -3,7 +3,7 @@ blender -b --factory-startup -P src/art/blender/w3/icons.py   -> export/icons/*.
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import peel, nana, props
+import peel, nana, props, core6
 from props import sheetpoly, RED, MUST, TEAL, WHITE, NAVY, CREAM, PINK, MINT, CORAL
 
 OUTDIR = os.path.join(OUT, "icons")
@@ -93,7 +93,7 @@ NT = dict(nana.TINT)
 NDRIP = dict(NT, Shoe="#15151B", Trim="#FFC93C", Sock="#15151B", Jacket="#1B1B24", Hat="#15151B", Ice="#E8FBFF")
 FACE = (.38, 1, .1)          # camera side, Blender axes: +y is the model's front
 ICONS = {   # name: (builder, tint, camera, pixels)
-    "Banana": (props.nana, {}, (.25, 1, .12), 256), "Crate": (cratebox, {}, (.45, 1, .35), 256), "Gift": (props.gift, {}, (.45, 1, .35), 256), "Shop": (shopbag, {}, (.35, 1, .12), 256),
+    "Banana": (props.nana, {}, (.25, 1, .12), 256), "Bunch": (core6.k_bunch, {}, (.3, 1, .16), 256), "Crate": (cratebox, {}, (.45, 1, .35), 256), "Gift": (props.gift, {}, (.45, 1, .35), 256), "Shop": (shopbag, {}, (.35, 1, .12), 256),
     "Worlds": (globe, {}, (.0, 1, .12), 256), "Quests": (quest, {}, (.28, 1, .08), 256), "Settings": (gear, {}, (.25, 1, .12), 256), "Finder": (finder, {}, (.12, 1, .06), 256), "Trophy": (trophy, {}, (.2, 1, .14), 256),
     "Lock": (lock, {}, (.25, 1, .1), 256), "Skins": (peel.B["P_Head"], peel.TINT, FACE, 256),
     "Kevin": (whole(peel.B, "P_"), peel.TINT, (.3, 1, .05), 768), "Peel": (whole(nana.B, "N_"), NT, (.3, 1, .05), 768), "Drip": (drip, NDRIP, (.3, 1, .05), 768),

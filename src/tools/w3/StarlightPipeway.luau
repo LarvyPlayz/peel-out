@@ -35,6 +35,7 @@ return function(W, _fetch)
 		local pts = curve(ctrl, 9)
 		W.FK.tube(pts, W.geo, { speed = speed, exit = exit })
 		for i = 3, #pts - 2, 3 do put("S_PipeRing", CFrame.lookAt(pts[i], pts[i + 1]), ghost) end
+		W.inlet(L(ctrl[1].X, ctrl[1].Y - 1.4, ctrl[1].Z), 4.6)
 		return pts
 	end
 	-- chain from a down to b (local points)
@@ -51,6 +52,7 @@ return function(W, _fetch)
 	put("M_HomeGate", cf(0, 0, 33), solo)
 	W.board(cf(19, 7.6, 12, 62), V(9, 11.6, 0.6), "3A2A55", "FFF1C9", SMOOTH)
 	for _, s in { -3.8, 3.8 } do part("BoardPost", cf(19, 4.6, 12, 62) * CFrame.new(s, 0, 0.7), V(0.8, 9.6, 0.8), "CF983F", Enum.Material.Metal) end
+	W.raceArch(-13, 0, 24, 150)
 	W.portal("Lobby2", cf(0, 7.6, 34), V(11, 11, 1.5))
 	put("M_Telescope", cf(0, 0.2, -44, 25), ghost) -- points at the first star: walk up it and jump
 	W.solid(cf(0, 0.2, -44, 25, 20), 1, { { -3, -8, -41.6, 3, 0, 0 } })
@@ -73,6 +75,8 @@ return function(W, _fetch)
 		local at = cf(0, 0, -15.5, 4)
 		local m = W.FK.smash("SupplyCrates", at, W.geo, { Sound = "wood" })
 		for i, c in { { -4.6, 0 }, { 0, 0 }, { 4.6, 0 }, { -2.3, 4.4 }, { 2.4, 4.4 }, { 0, 8.8 } } do put("M_Crate", at * CFrame.new(c[1], c[2], 0) * CFrame.Angles(0, (i % 3 - 1) * 0.12, 0), { solo = true, parent = m }) end
+		for _, c in { { -4.6, 2.2 }, { 0, 2.2 }, { 4.6, 2.2 } } do W.stencil(at * CFrame.new(c[1], c[2], 2.9) * CFrame.Angles(0, math.pi, 0), m, 0.86) end
+		W.sign(-9.5, 0, -3.5, 180, 0.9)
 	end
 	for i, b in { { -12, -13 }, { -15.5, -11 }, { -13, -8.6 }, { 19, 24 } } do put("M_Barrel", cf(b[1], 0, b[2], i * 40)) end
 	put("S_Tree_A", cf(-17, 0, 36, 70), { scale = 0.8 })
@@ -108,10 +112,6 @@ return function(W, _fetch)
 		local p = c + up * r
 		return CFrame.fromMatrix(L(p.X, p.Y, p.Z), right, up) * CFrame.Angles(0, math.rad(yaw), 0)
 	end
-	local function banana(c: Vector3, r: number, dir: Vector3, hint: string)
-		local p = c + dir.Unit * (r + 3.4)
-		W.banana(p.X, p.Y, p.Z, hint)
-	end
 	local GA, SW, RI = V(-50, 4, -98), V(-108, 24, -146), V(-72, 8, -222)
 	local DROP = V(-150, 16, -214) -- the ball of water
 	for _, p in { { "M_PlanetGarden", GA, 15, 16, 20 }, { "M_PlanetCandy", SW, 13, 16, 0 }, { "M_PlanetRing", RI, 12, 14, 130 } } do
@@ -132,7 +132,7 @@ return function(W, _fetch)
 			local p = GA + d.Unit * 18.2
 			table.insert(keys, { cf = CFrame.new(L(p.X, p.Y, p.Z)), size = V(6.5, 6.5, 6.5) })
 		end
-		local _, parts = W.FK.puzzle("StarChips", cf(GA.X, GA.Y, GA.Z), { Kind = "All", Take = true, Banana = "B3", Done = "ALL FIVE CHIPS!" }, keys, W.geo)
+		local _, parts = W.FK.puzzle("StarChips", cf(GA.X, GA.Y, GA.Z), { Kind = "All", Take = true, Banana = "chips", Done = "ALL FIVE CHIPS!", Card = "STAR CHIPS", Near = 46 }, keys, W.geo)
 		for i, k in parts do
 			local c = put("S_Star", stand(GA, 18.2, where[i], i * 50), { ghost = true, solo = true, parent = k, scale = 0.42, tag = "Spin", attrs = { Axis = "Y", SpeedDeg = 90 } })
 			c.Name = "Chip"
@@ -233,6 +233,8 @@ return function(W, _fetch)
 	put("M_Balcony", cf(B.X, B.Y, B.Z), ghost)
 	W.solid(cf(B.X, B.Y, B.Z), 1, { { -15, -2, -15, 15, 0, 15 }, { 13.8, 0, -15, 15, 5, 15 }, { -3, 0, 13.8, 15, 5, 15 } })
 	put("M_Mouth", cf(217, B.Y + 3.6, -185, 30), solo)
+	W.lid(L(217, B.Y + 3.8, -185), 0)
+	W.inlet(L(201.5, B.Y + 3, -177), 4.6)
 	put("M_Mouth", cf(201.5, B.Y + 3.6, -177, 60), solo)
 	crate(cf(210.5, B.Y, -166.6, 8))
 	put("M_Valve", cf(218, B.Y, -167.6), solo)
@@ -243,7 +245,7 @@ return function(W, _fetch)
 	put("M_Stage", face, ghost)
 	W.solid(face, 1, { { -44, 26.6, -10, 52, 29.45, 13 }, { -44, -29, 9, 44, 29, 13 }, { -45, 29.45, 12.6, 52, 48, 14 } }) -- roof walk, back, the moon behind it
 	local stage = W.FK.stage2d({
-		name = "TheWorks", cf = face, size = Vector2.new(76, 46), entry = Vector2.new(-33, -15), exit = Vector2.new(32, 11.5), banana = "B9",
+		name = "TheWorks", cf = face, size = Vector2.new(76, 46), entry = Vector2.new(-33, -15), exit = Vector2.new(32, 11.5), banana = "boiler",
 		entryMouth = L(201.5, B.Y + 3.6, -177), exitMouth = L(118, 47.05, -177), exitFling = V(-9, 34, 0),
 		items = {
 			{ x = -31, y = -19, w = 14, h = 3, kind = "solid" },
@@ -267,8 +269,9 @@ return function(W, _fetch)
 		put("S_Gear", face * CFrame.new(g[1], g[2], 10.4), { ghost = true, solo = true, scale = g[3], color = hex("A58CC4"), tag = "Spin", attrs = { Axis = "Z", SpeedDeg = (if i % 2 == 0 then -1 else 1) * 26 } })
 	end
 	put("M_Mouth", cf(118, 47.05, -177), solo) -- and out through the roof
+	W.lid(L(118, 47.25, -177), 90)
 	-- the overflow pipe: grind it down to the foot of the loop, already facing up the moon
-	W.ride("GrindRail", curve({ V(100.5, 43.6, -172), V(88, 34, -166), V(74, 22, -165), V(61, 8, -171), V(53, -3, -185), V(51, -10, -199), V(55.5, -13, -211), V(67, -11.8, -216) }, 4.5), "CF983F", 1.5)
+	W.ride("GrindRail", curve({ V(100.5, 43.6, -172), V(88, 34, -166), V(74, 22, -165), V(61, 8, -171), V(53, -3, -185), V(51, -10, -199), V(55.5, -13, -211), V(67, -11.8, -216) }, 4.5), "CF983F", 1.5):SetAttribute("OneWay", true) -- nobody gets up to a shut lid
 
 	---------------------------------------------------------------- up the inside of the moon: hop the pipes, dodge the moon's clockwork
 	for _, deg in { 36, 84, 118, 162 } do put("M_Hurdle", onTrack(deg, 0, 0), solo) end
@@ -320,9 +323,10 @@ return function(W, _fetch)
 	put("M_Nook", cf(N.X, N.Y, N.Z), ghost)
 	W.solid(cf(N.X, N.Y, N.Z), 1, { { -14, -1, -9.5, 14, 0, 3.5 }, { -14, 0, 3.5, 14, 12, 5 } })
 	put("M_MouthRusty", cf(129, N.Y + 3.6, -256, 40), solo)
+	W.lid(L(129, N.Y + 3.8, -256), 90, 1, "B5713F")
 	local glow = put("S_Lamp", cf(N.X - 12, 0, N.Z - 1, 180), { solo = true, scale = 0.8 })
 	W.light(glow:FindFirstChild("Glow") :: BasePart, "FFE59A", 24, 1.4)
-	W.ride("GrindRail", curve({ V(108.6, 0.4, -257), V(80, -4, -259), V(50, -5, -254), V(32, -4.4, -248), V(22, -3.6, -240) }, 9), "8A5238", 1.5)
+	W.ride("GrindRail", curve({ V(108.6, 0.4, -257), V(80, -4, -259), V(50, -5, -254), V(32, -4.4, -248), V(22, -3.6, -240) }, 9), "8A5238", 1.5):SetAttribute("OneWay", true)
 
 	---------------------------------------------------------------- distant clouds, well below and well away
 	for i = 1, 16 do
@@ -335,29 +339,71 @@ return function(W, _fetch)
 	W.Kit.checkpoint(1, L(-105, 4, -222), W.M.Checkpoints)
 	W.Kit.checkpoint(2, L(209.5, B.Y + 0.1, -174), W.M.Checkpoints)
 	W.Kit.checkpoint(3, L(-6, GY + 0.1, -215), W.M.Checkpoints)
-	W.banana(0, 3.8, -27, "Slide through the crates on the jetty")
-	W.banana(-15, 17.6, -76.2, "Walk up the telescope and leap at the star")
-	banana(GA, 15, V(0.15, -1, -0.25), "Pick up the five star chips round the garden planet")
-	banana(SW, 13, V(-0.65, -0.5, 0.6), "Look on the far side of the sweet planet")
-	banana(RI, 12, V(0.35, -0.8, -0.5), "Hop off the ring onto the planet")
-	W.banana(4, Y + 16.6, -225.6, "Pull to the moon and climb the furnace")
-	local belly = round[math.floor(#round * 0.45)] - W.O
-	W.banana(belly.X, belly.Y, belly.Z, "Drop into the brass pipe in the yard")
-	W.banana(218, B.Y + 13, -167.6, "Hop up the valve on the balcony")
-	W.banana(109, 47.4, -177, "Drop in the next pipe: 3 mini bananas in the boiler")
-	local p = onTrack(76, 3.4, 12).Position - W.O
-	W.banana(p.X, p.Y, p.Z, "Grind down, then run up the inside of the moon")
-	p = onTrack(154, 3.4, -12).Position - W.O
-	W.banana(p.X, p.Y, p.Z, "Keep running: over the ceiling")
-	W.banana(-61, 111, -214, "Drop to the gondola, then swing under the star")
-	W.banana(-104, 113, -213, "Let go high and catch the next star")
-	W.banana(-134, 108.4, -235, "Swing left into the lamplighter's basket")
-	W.banana(C.X, C.Y + 3.8, C.Z, "One last swing: light the great star")
-	W.banana(DROP.X - 12, DROP.Y - 12, DROP.Z + 6, "Dive into the ball of water behind the sweet planet")
-	local g = (CAB * CFrame.new(-5.4, 5.6, -3.6)).Position - W.O
-	W.golden("SP_", g.X, g.Y, g.Z) -- in the plumber's cabin, through the roof hatch (clue: the weathervane)
-	W.golden("SP_", N.X - 8.5, N.Y + 3.4, N.Z - 5) -- the dark side of the moon (clue: the drips behind the furnace)
-	W.golden("SP_", -75, 97.5, -213) -- low between the first two stars: let go early, catch the second
+	---------------------------------------------------------------- the Topsy Turvy: a plumbers' gallery whose gravity was put in by two different crews
+	do
+		local X0, Z, H, LEN, WIDE = 40, 2, 15, 31, 15
+		local y0 = 0
+		local function deck(x0: number, x1: number, y: number, up: number, c: string)
+			local w = x1 - x0
+			part("Gallery", cf((x0 + x1) / 2, y - up * 0.8, Z), V(w, 1.6, WIDE), c, Enum.Material.WoodPlanks, { MaterialVariant = "L2_Planks" })
+			for _, s in { -1, 1 } do part("GalleryRim", cf((x0 + x1) / 2, y - up * 0.4, Z + s * (WIDE / 2 + 0.3)), V(w + 0.6, 2.6, 0.9), "CF983F", Enum.Material.Metal) end
+		end
+		part("Gangway", cf(37, -0.7, Z), V(12, 1.6, 9), "8E6BBF", Enum.Material.WoodPlanks, { MaterialVariant = "L2_Planks" })
+		-- cells: normal, flipped, normal, flipped. Each has only the floor its own gravity needs
+		for i = 0, 3 do
+			local a0, a1 = X0 + i * LEN, X0 + (i + 1) * LEN
+			local flipped = i % 2 == 1
+			if flipped then
+				deck(a0 + 7, a1 + 9, y0 + H, -1, "6E8FD6")
+				W.flip(cf((a0 + a1) / 2, y0 + H / 2, Z, 0, 0, 180), V(LEN, H + 1.6, WIDE + 4), cf(a0 - 5, y0 + 0.1, Z, -90))
+			else
+				deck(a0 - 0.5, a1 - (if i == 0 then 2 else 1), y0, 1, "8E6BBF")
+			end
+			for _, s in { -1, 1 } do -- brass hoops hold it all together
+				part("Hoop", cf(a0, y0 + H / 2, Z + s * (WIDE / 2 + 1)), V(1.2, H + 5, 1.2), "CF983F", Enum.Material.Metal)
+				part("Hoop", cf(a0, y0 + H / 2 + s * (H / 2 + 2), Z), V(1.2, 1.2, WIDE + 3), "CF983F", Enum.Material.Metal)
+			end
+		end
+		local e = X0 + 4 * LEN
+		deck(e + 1, e + 24, y0, 1, "8E6BBF")
+		put("M_Mouth", cf(e + 15, y0 + 3.6, Z), solo)
+		local back = warp({ V(e + 15, y0 + 4.2, Z), V(e + 15, y0 - 12, Z), V(e + 8, -26, Z + 8), V(140, -32, 24), V(90, -30, 34), V(46, -22, 36), V(27, -12, 30), V(26, 4.4, 27) }, V(-14, 34, -8), 80)
+		_ = back
+		put("M_Mouth", cf(26, 3.6, 27), solo)
+		W.lid(L(26, 3.8, 27), -60)
+		W.bunch("topsy", "Topsy Turvy", "Two crews built the gallery by the dock. They disagreed about up", e - 8, y0 + H - 4.6, Z, { view = V(-0.6, -0.25, 1) })
+	end
+	for _, b in { { 6, -200 }, { 14, -240 }, { -8, -212 } } do W.baddie("Blob", b[1], Y, b[2], 20, "blobs") end
+	W.trial("shift", cf(22, Y, -212), { V(24, Y + 4, -232), V(15.6, Y + 13, -229.6), V(4, Y + 30.5, -229), V(-10, Y + 5, -216), V(4, Y + 16.4, -187) }, 24)
+
+	---------------------------------------------------------------- the fifteen bunches
+	W.bunch("crates", "Special Delivery", "Slide through the crates on the jetty", 0, 4.4, -27)
+	W.bunch("telescope", "Shooting Star", "Walk up the telescope and leap at the star", -15, 18, -76.2)
+	do
+		local function round_(key, title, hint, c: Vector3, r: number, dir: Vector3)
+			local p = c + dir.Unit * (r + 4)
+			W.bunch(key, title, hint, p.X, p.Y, p.Z)
+		end
+		round_("chips", "Chip Off the Old Star", "Five star chips round the garden planet", GA, 15, V(0.15, 1, -0.25))
+		round_("sweet", "Sweet Spot", "The sweet planet has a far side", SW, 13, V(-0.65, -0.5, 0.6))
+	end
+	W.bunch("blobs", "Blob Mob", "Three blobs run the yard. Not for long", 10, Y + 5.4, -214)
+	W.bunch("shift", "Overtime", "Clock in: stomp the stopwatch in the yard", -6, Y + 5.4, -240)
+	W.bunch("valve", "Release Valve", "Up the valve on the far balcony", 218, B.Y + 13.4, -167.6)
+	W.bunch("boiler", "Boiling Point", "Get cooked in the boiler", 109, 48, -177)
+	do
+		local p = onTrack(154, 4, -12).Position - W.O
+		W.bunch("moon", "Over the Moon", "Run up the inside of the moon and keep running", p.X, p.Y, p.Z, { view = V(-0.5, -0.3, 1) })
+	end
+	W.bunch("stars", "Star Swinger", "Swing from the first star and let go high", -73, 119, -213)
+	W.bunch("basket", "Basket Case", "The lamplighter left his basket out", -134, 109, -235)
+	W.bunch("great", "Wake the Moon", "Light the great star", C.X, C.Y + 4.4, C.Z)
+	W.bunch("drop", "The Deep End", "Swim in the ball of water that hangs in the sky", DROP.X - 12, DROP.Y - 12, DROP.Z + 6)
+	do
+		local g = (CAB * CFrame.new(-5.4, 6, -3.6)).Position - W.O
+		W.bunch("cabin", "Plumber's Secret", "The plumber's cabin has a hatch in its roof", g.X, g.Y, g.Z, { view = V(0.5, 0.8, 0.4) })
+	end
+	W.bunch("dark", "Dark Side", "Something drips behind the furnace", N.X - 8.5, N.Y + 4.4, N.Z - 5)
 	W.finish(C.X, C.Y + 6, C.Z, V(16, 12, 16))
-	return W.done({ bananas = 16, goldens = 3 })
+	return W.done()
 end

@@ -52,6 +52,8 @@ local RIDES: { [string]: string } = { wallrun = "wall", PullStar = "fly", Pipe =
 
 local sentMode: string?, sentData: any = nil, nil
 local function localMode(): (string?, any)
+	local pose = me:GetAttribute("Pose") :: string? -- holding up a bunch, or just walked into a crate
+	if pose then return pose, nil end
 	local point = Juice.getGrapplePoint()
 	if point then return "swing", point end
 	local ride = me:GetAttribute("Ride") :: string?

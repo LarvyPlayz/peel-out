@@ -1,9 +1,10 @@
 --!strict
 -- 2D stage (tag "Stage2D"): drop into the pipe and you are a flat little cut-out, running and jumping left and right on one plane, seen
--- dead straight through a lens so long that nothing has depth; the cut-out moves in hand-drawn steps (12 poses a second). Collect its 3 mini bananas and the stage's real banana wakes up; reach the other pipe and you shoot out of its top mouth. Walk back into the first pipe and it lets you out where you came in.
+-- dead straight through a lens so long that nothing has depth; the cut-out moves in hand-drawn steps (12 poses a second). Collect its 3 loose bananas and the stage's bunch wakes up; reach the other pipe and you shoot out of its top mouth. Walk back into the first pipe and it lets you out where you came in.
 -- The map builds every prop for real (FeatureKit.stage2d lists the pieces); this only adds the runner and the minis, moves the moving
 -- pieces and does the physics. Attributes: Items (JSON), Frame (CFrame, LookVector = toward the camera), Size, Entry, Exit (Vector2,
--- stage units), EntryMouth, ExitMouth, ExitFling (world), Banana (name in the map's Bananas folder).
+-- stage units), EntryMouth, ExitMouth, ExitFling (world), Banana (key in the map's Bananas folder), Speed (x of everything, 1),
+-- Flip (jump turns gravity over instead), Closed (nobody gets in while it is set: the laptop's password).
 -- x runs along Frame.RightVector, so it grows toward the LEFT of the screen.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -31,12 +32,12 @@ local MINIS = 3
 type Item = { x: number, y: number, w: number, h: number, kind: string, move: { number }?, i: number, dx: number, dy: number, vx: number, vy: number, model: Model?, base: CFrame?, got: boolean?, mini: Model?, miniBase: CFrame? }
 type Stage = {
 	m: Model, frame: CFrame, size: Vector2, entry: Vector2, exit: Vector2, entryMouth: Vector3, exitMouth: Vector3, exitFling: Vector3, bananaName: string?, items: { Item },
-	got: number, cooldown: number, keepAlive: boolean, map: Instance?, back: Vector3?, -- back = where the last player to enter was standing
+	speed: number, flip: boolean, got: number, cooldown: number, keepAlive: boolean, map: Instance?, back: Vector3?, -- back = where the last player to enter was standing
 }
 type Run = {
 	s: Stage, phase: string, t: number, body: any, x: number, y: number, vx: number, vy: number, face: number, grounded: boolean, bounced: boolean, coyote: number, buffer: number,
 	on: Item?, rig: BodyPose.Rig, runner: Model, stride: number, land: number, jump: number, squash: number, hurt: number, beat: number,
-	camFrom: CFrame, fovFrom: number, cam: number, zoom: number, look: Vector2, hop: number, away: boolean, hidden: { [BasePart]: number }, solid: { [BasePart]: boolean }, shown: boolean,
+	camFrom: CFrame, fovFrom: number, cam: number, zoom: number, look: Vector2, hop: number, down: number, away: boolean, hidden: { [BasePart]: number }, solid: { [BasePart]: boolean }, shown: boolean,
 }
 local run: Run? = nil
 local swoop: { from: CFrame, fov: number, t: number, side: Vector3 }? = nil
@@ -163,6 +164,7 @@ local function finish(r: Run, aborted: boolean, F: any?, back: boolean?)
 	end
 	RideBody.stop(r.body, fling)
 	if F then
+		if not back and F.shared.openLid then F.shared.openLid(mouth) end
 		F.sound("jump", mouth, 1.35, 0.8)
 		F.puff(mouth, Color3.fromHex("FFF1C9"), 18)
 	end
@@ -247,7 +249,7 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 		end
 	end
 	run = { s = s, phase = "in", t = 0, body = body, x = s.entry.X, y = s.entry.Y - 4, vx = 0, vy = 0, face = if s.exit.X < s.entry.X then 1 else -1, grounded = false, bounced = true, coyote = 0, buffer = 0,
-		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, squash = 0, hurt = 0, beat = 0, camFrom = cam.CFrame, fovFrom = cam.FieldOfView, cam = 0, zoom = 1, look = Vector2.zero, hop = HOP, away = false,
+		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, squash = 0, hurt = 0, beat = 0, camFrom = cam.CFrame, fovFrom = cam.FieldOfView, cam = 0, zoom = 1, look = Vector2.zero, hop = HOP, down = 1, away = false,
 		hidden = hidden, solid = solid, shown = true }
 	showMinis(s)
 	F.sound("swim", s.entryMouth, 1.25, 0.8)
@@ -265,8 +267,9 @@ local function draw(r: Run, dt: number)
 	local look = -s.frame.RightVector * (if right then 1 else -1)
 	local toCam = s.frame.LookVector
 	r.squash *= math.exp(-9 * dt)
-	local pos = plane(s, r.x, r.y, DEPTH) + s.frame.UpVector * (3 * SCALE - H / 2 - 0.05)
-	r.runner:PivotTo(CFrame.lookAlong(pos, (look + toCam * 0.4).Unit, s.frame.UpVector))
+	local up = s.frame.UpVector * r.down
+	local pos = plane(s, r.x, r.y, DEPTH) + up * (3 * SCALE - H / 2 - 0.05)
+	r.runner:PivotTo(CFrame.lookAlong(pos, (look + toCam * 0.4).Unit, up))
 	r.land *= math.exp(-9 * dt)
 	r.jump *= math.exp(-4 * dt)
 	local speed = math.abs(r.vx) / SCALE
@@ -276,11 +279,11 @@ local function draw(r: Run, dt: number)
 	if r.beat < 1 / 12 and r.rig.mode == mode then return end
 	local held = r.beat
 	r.beat = 0
-	BodyPose.apply(r.rig, mode, { phase = r.stride, speed = speed, vy = r.vy, t = os.clock(), land = r.land, jump = r.jump, fall = math.clamp(-r.vy / 60, 0, 0.8), tuck = if r.bounced and r.vy > 0 then 0.7 else 0 }, math.min(held, 0.05), Vector2.new(0, -r.vy * 0.03))
+	BodyPose.apply(r.rig, mode, { phase = r.stride, speed = speed, vy = r.vy, t = os.clock(), land = r.land, jump = r.jump, fall = math.clamp(-r.vy * r.down / 60, 0, 0.8), tuck = if r.bounced and r.vy > 0 then 0.7 else 0 }, math.min(held, 0.05), Vector2.new(0, -r.vy * 0.03))
 end
 
 local function hurt(r: Run, F: any)
-	r.x, r.y, r.vx, r.vy = r.s.entry.X, r.s.entry.Y, 0, 14
+	r.x, r.y, r.vx, r.vy, r.down = r.s.entry.X, r.s.entry.Y, 0, 14, 1
 	r.grounded, r.on, r.hurt, r.hop, r.away = false, nil, 0.35, HOP, false
 	F.sound("splash", plane(r.s, r.x, r.y, DEPTH), 0.8, 0.8)
 	Juice.bump(0.3)
@@ -304,11 +307,22 @@ local function play(r: Run, d: number, F: any)
 	r.buffer = if now - jumpAt < BUFFER then BUFFER else math.max(0, r.buffer - d)
 	r.coyote = if r.grounded then COYOTE else math.max(0, r.coyote - d)
 	if r.buffer > 0 and r.coyote > 0 then
-		r.vy, r.grounded, r.coyote, r.buffer, jumpAt, r.jump, r.on = C.JumpSpeed, false, 0, 0, -math.huge, 1, nil
+		if s.flip then
+			r.down = -r.down
+			r.vy = -r.down * 16
+			r.grounded, r.coyote, r.buffer, jumpAt, r.on = false, 0, 0, -math.huge, nil
+			r.squash = 1
+		else
+			r.vy, r.grounded, r.coyote, r.buffer, jumpAt, r.jump, r.on = C.JumpSpeed, false, 0, 0, -math.huge, 1, nil
+		end
 		F.sound("jump", plane(s, r.x, r.y, DEPTH), 1.15, 0.5)
 	end
-	if r.vy > 8 and not r.bounced and not (jumpHeld or now < touchHold) then r.vy -= C.Rise * 1.1 * d end -- short hop
-	r.vy = math.max(-68, r.vy - (if r.vy >= 0 then C.Rise else C.Fall) * d)
+	if s.flip then
+		r.vy = math.clamp(r.vy - r.down * C.Fall * d, -58, 58)
+	else
+		if r.vy > 8 and not r.bounced and not (jumpHeld or now < touchHold) then r.vy -= C.Rise * 1.1 * d end -- short hop
+		r.vy = math.max(-68, r.vy - (if r.vy >= 0 then C.Rise else C.Fall) * d)
+	end
 
 	local on = r.on
 	if on and r.grounded then -- carried by whatever you stand on
@@ -325,13 +339,15 @@ local function play(r: Run, d: number, F: any)
 	end
 	r.x = nx
 	local feet = r.y - H / 2
-	local ny = math.min(r.y + r.vy * d, s.size.Y / 2 + H)
+	local ny = math.min(r.y + r.vy * d, s.size.Y / 2 + H + 1)
 	local landed: Item? = nil
 	for _, it in s.items do
 		if not overlap(r.x, ny, H, it) then continue end
 		local top, under = it.y + it.dy + it.h / 2, it.y + it.dy - it.h / 2
 		if it.kind == "solid" or it.kind == "oneway" then
-			if r.vy <= 0 and feet >= top - 1.2 then
+			if r.down < 0 then -- walking on the underside of things
+				if r.vy >= 0 and r.y + H / 2 <= under + 1.2 then ny, landed = under - H / 2 + 0.01, it elseif it.kind == "solid" and r.vy < 0 then ny, r.vy = top + H / 2, 0 end
+			elseif r.vy <= 0 and feet >= top - 1.2 then
 				ny, landed = top + H / 2 - 0.01, it
 			elseif it.kind == "solid" and r.vy > 0 then
 				ny, r.vy = under - H / 2, 0
@@ -355,17 +371,16 @@ local function play(r: Run, d: number, F: any)
 			Juice.burst("banana", plane(s, it.x, it.y, DEPTH))
 			showMinis(s)
 			if s.got == MINIS then
-				lock(s, false)
-				F.callout("BANANA UNLOCKED!", Color3.fromHex("FFD43F"))
+				Lock.free(Lock.find(s.m, s.bananaName), "THE BUNCH IS AWAKE!")
 			end
 		end
 	end
-	if ny < -s.size.Y / 2 - H then
+	if ny < -s.size.Y / 2 - H or s.flip and ny > s.size.Y / 2 + H then
 		hurt(r, F)
 		return
 	end
 	if landed then
-		if not r.grounded then r.land = math.clamp(-r.vy / 60, 0.2, 0.8) end
+		if not r.grounded then r.land = math.clamp(math.abs(r.vy) / 60, 0.2, 0.8) end
 		r.vy, r.bounced = 0, false
 	end
 	r.grounded, r.on, r.y = landed ~= nil, landed, ny
@@ -384,6 +399,7 @@ end
 
 local function step(r: Run, d: number, F: any)
 	local s, root = r.s, r.body.root
+	d *= s.speed
 	r.t += d
 	for p in r.solid do if p.CanCollide then p.CanCollide = false end end
 	local here = plane(s, r.x, r.y, -9) -- the unseen body waits in front of the stage, so the run's server checks see you there
@@ -435,12 +451,12 @@ return {
 		local map: Instance? = m
 		while map and map.Parent and map.Parent.Name ~= "Maps" do map = map.Parent end
 		local s: Stage = { m = m, frame = at("Frame"), size = at("Size"), entry = at("Entry"), exit = at("Exit"), entryMouth = at("EntryMouth"), exitMouth = at("ExitMouth"), exitFling = at("ExitFling"),
-			bananaName = m:GetAttribute("Banana") :: string?, items = {}, got = 0, cooldown = 0, keepAlive = false, map = map }
+			bananaName = m:GetAttribute("Banana") :: string?, items = {}, speed = m:GetAttribute("Speed") or 1, flip = m:GetAttribute("Flip") == true, got = 0, cooldown = 0, keepAlive = false, map = map }
 		for i, e in HttpService:JSONDecode(at("Items")) do
 			local it: Item = { x = e.x, y = e.y, w = e.w, h = e.h, kind = e.kind, move = e.move, i = i, dx = 0, dy = 0, vx = 0, vy = 0, model = m:FindFirstChild("Item" .. i) :: any }
 			if it.model then it.base = it.model:GetPivot() end
 			if it.kind == "mini" then
-				local b = ReplicatedStorage.Assets.GoldenBanana:Clone() :: Model
+				local b = ReplicatedStorage.Assets.LooseBanana:Clone() :: Model
 				b:ScaleTo(b:GetScale() * C.MiniSize / math.max(b:GetExtentsSize().Y, 0.1))
 				for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
 				local light = Instance.new("PointLight")
@@ -478,7 +494,7 @@ return {
 			end
 			return
 		end
-		if r or swoop or os.clock() < s.cooldown or not RideBody.open() then return end
+		if r or swoop or s.m:GetAttribute("Closed") or os.clock() < s.cooldown or not RideBody.open() then return end
 		local hum, root = RideBody.live()
 		if hum and root then
 			local d = root.Position - s.entryMouth

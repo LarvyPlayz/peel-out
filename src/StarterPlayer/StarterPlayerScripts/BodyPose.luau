@@ -250,6 +250,60 @@ function BodyPose.solve(mode: string, P: Params): (Pose, Vector3)
 			a[side .. "Hip"], a[side .. "Knee"] = V(0.25 + 0.5 * h, 0, q * 0.12), V(-0.5 - 0.9 * h, 0, 0)
 		end
 		tailWag = 0.5
+	elseif mode == "bonk" then -- flat against something that did not move
+		local w = sin(t * 30) * 0.12
+		a.Root, a.Waist, a.Neck = V(0.5, 0, w), V(0.3, 0, 0), V(-0.5, 0, w * 2)
+		for _, q in { -1, 1 } do
+			local side = if q < 0 then "Left" else "Right"
+			a[side .. "Shoulder"], a[side .. "Elbow"] = V(0.9, 0, q * 1.35), V(0.4, 0, 0)
+			a[side .. "Hip"], a[side .. "Knee"] = V(1.0, 0, q * 0.35), V(-0.5, 0, 0)
+		end
+	elseif string.sub(mode, 1, 4) == "hold" then -- he has a bunch. The variants are what the shop sells (Shared/Poses)
+		local b = sin(t * 3)
+		root = V(0, 0.02 * b, 0)
+		a.Waist, a.Neck = V(0.12, 0, 0.03 * b), V(0.34, 0, 0.05 * b)
+		for _, q in { -1, 1 } do
+			local side = if q < 0 then "Left" else "Right"
+			a[side .. "Shoulder"], a[side .. "Elbow"], a[side .. "Wrist"] = V(2.75, 0, -q * 0.12), V(0.5, 0, 0), V(-0.5, 0, 0)
+			a[side .. "Hip"], a[side .. "Knee"] = V(0.08, 0, q * 0.2), V(-0.12, 0, 0)
+		end
+		if mode == "hold_flex" then -- one arm for the bunch, one for himself
+			a.LeftShoulder, a.LeftElbow = V(0.2, 0, -1.5), V(2.2 + 0.25 * sin(t * 8), 0, 0)
+			a.Root, a.Neck = V(0, 0.35, 0), V(0.05, 0.5, 0)
+		elseif mode == "hold_zen" then -- cross-legged, a foot off the ground
+			root = V(0, 0.9 + 0.22 * sin(t * 2.2), 0)
+			for _, q in { -1, 1 } do
+				local side = if q < 0 then "Left" else "Right"
+				a[side .. "Hip"], a[side .. "Knee"] = V(1.45, 0, q * 0.75), V(-2.15, 0, 0)
+				a[side .. "Shoulder"], a[side .. "Elbow"] = V(0.55, 0, q * 0.6), V(0.9, 0, 0)
+			end
+			a.Neck = V(-0.1, 0, 0)
+		elseif mode == "hold_spin" then -- on his head
+			root = V(0, 0.35, 0)
+			a.Root = V(0, t * 9, pi)
+			for _, q in { -1, 1 } do
+				local side = if q < 0 then "Left" else "Right"
+				a[side .. "Hip"], a[side .. "Knee"] = V(q * 0.5, 0, q * 1.1), V(-0.4, 0, 0)
+				a[side .. "Shoulder"], a[side .. "Elbow"] = V(0.3, 0, q * 1.2), V(0.9, 0, 0)
+			end
+		elseif mode == "hold_bounce" then -- the silly legs
+			local h = t * 9
+			root = V(0, 0.28 * math.abs(sin(h)), 0)
+			a.Root = V(0, 0.4 * sin(h), 0)
+			for _, q in { -1, 1 } do
+				local side = if q < 0 then "Left" else "Right"
+				local k = math.max(0, q * sin(h))
+				a[side .. "Hip"], a[side .. "Knee"], a[side .. "Ankle"] = V(0.9 * k, 0, q * (0.15 + 0.7 * k)), V(-1.7 * k, 0, 0), V(0.5 * k, 0, 0)
+			end
+		elseif mode == "hold_aura" then -- does not move. Does not need to
+			root = V(0, 0.55, 0)
+			a.Root, a.Waist, a.Neck = V(0.08, 0, 0), V(0.1, 0, 0), V(0.22, 0, 0)
+			for _, q in { -1, 1 } do
+				local side = if q < 0 then "Left" else "Right"
+				a[side .. "Shoulder"], a[side .. "Elbow"] = V(-0.25, 0, q * 0.5), V(0.1, 0, 0)
+				a[side .. "Hip"], a[side .. "Knee"], a[side .. "Ankle"] = V(0, 0, q * 0.06), V(-0.1, 0, 0), V(-0.7, 0, 0)
+			end
+		end
 	elseif mode == "point" then -- "over there!"
 		local b = sin(t * 2.4)
 		a.Root, a.Waist, a.Neck = V(0, 0.25, 0), V(0.02 * b, -0.3, 0), V(0.1, -0.1, 0.06)

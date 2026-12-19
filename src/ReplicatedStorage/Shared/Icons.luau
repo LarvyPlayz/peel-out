@@ -2,6 +2,7 @@
 -- UI pictures, rendered from the game's own models (src/art/blender/w3/icons.py + src/art/stickers.py).
 return {
 	Banana = "rbxassetid://81064624195893",
+	Bunch = "rbxassetid://80562104859225",
 	Crate = "rbxassetid://135157245840080",
 	Gift = "rbxassetid://104569463956224",
 	Shop = "rbxassetid://95539681195182",

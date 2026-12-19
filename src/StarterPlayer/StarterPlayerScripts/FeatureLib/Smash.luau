@@ -1,24 +1,28 @@
 --!strict
--- Things that break (tag "Smash"): paper cups, crates, barrels, toy bricks, rotten boards, pots. Slide into them, run into them at more than
--- a sprint, drop on them or dash into them under water, and every piece flies. A piece = one Model / BasePart child.
--- Attributes: Light (a brisk run is enough), Sound ("wood" | "cups" | "brick" | "pot").
+-- Things that break (tag "Smash"): paper cups, crates, barrels, toy bricks, rotten boards, pots. One rule: Light things go down when you run
+-- into them, heavy things (they carry a stencil of a sliding monkey) when you SLIDE into them; dropping on either, or dashing under water,
+-- works too. Run into a heavy one and it shudders, you bounce off and it tells you what to do. A piece = one Model / BasePart child.
+-- Attributes: Light, Sound ("wood" | "cups" | "brick" | "pot").
 -- Broken things stay broken for the run and stand up again on a restart. Puzzle and StageIntro hook in through onBreak / smash / mend.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local Scripts = script.Parent.Parent
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local C = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Smash
 
-type Piece = { parts: { BasePart }, at: CFrame }
-type Thing = { m: Model, cf: CFrame, size: Vector3, pieces: { Piece }, solid: { BasePart }, light: boolean, sound: string, broken: boolean, last: Vector3? }
+type Piece = { parts: { BasePart }, home: { CFrame }, at: CFrame }
+type Thing = { m: Model, cf: CFrame, size: Vector3, pieces: { Piece }, solid: { BasePart }, light: boolean, sound: string, broken: boolean, bonk: number, tip: BillboardGui? }
 type Chunk = { parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, cf: CFrame, v: Vector3, w: Vector3, floor: number, r: number, t: number }
 
 local things: { [Instance]: Thing } = {}
 local chunks: { Chunk } = {}
 local listeners: { (Instance) -> () } = {}
 local chain, chainAt = 0, -math.huge
+local fast = 0 -- your flat speed, remembered for a moment: bumping into the thing must not eat the run-up
+local bonkFree = 0
 local PARTY = { Color3.fromHex("FFD43F"), Color3.fromHex("FF86B2"), Color3.fromHex("5BF2DA"), Color3.fromHex("5EF2A8"), Color3.fromHex("A5B8FF"), Color3.fromHex("FF7A70") }
 local Smash = {}
 
@@ -122,7 +126,7 @@ Smash.tags = { "Smash" }
 function Smash.attach(m: Instance, _tag: string, _F: any): any
 	assert(m:IsA("Model"), "Smash must be a Model")
 	local cf, size = m:GetBoundingBox()
-	local s: Thing = { m = m, cf = cf, size = size, pieces = {}, solid = {}, light = m:GetAttribute("Light") == true, sound = tostring(m:GetAttribute("Sound") or "wood"), broken = false, last = nil }
+	local s: Thing = { m = m, cf = cf, size = size, pieces = {}, solid = {}, light = m:GetAttribute("Light") == true, sound = tostring(m:GetAttribute("Sound") or "wood"), broken = false, bonk = 0, tip = nil }
 	for _, c in m:GetChildren() do
 		local parts = {}
 		for _, d in (if c:IsA("BasePart") then { c :: Instance } else c:GetDescendants()) do
@@ -131,36 +135,88 @@ function Smash.attach(m: Instance, _tag: string, _F: any): any
 				if d.Transparency < 1 then table.insert(parts, d) end
 			end
 		end
-		if #parts > 0 then table.insert(s.pieces, { parts = parts, at = (c :: any):GetPivot() }) end
+		if #parts > 0 then
+			local home = {}
+			for i, q in parts do home[i] = q.CFrame end
+			table.insert(s.pieces, { parts = parts, home = home, at = (c :: any):GetPivot() })
+		end
 	end
 	things[m] = s
 	return s
 end
 
+-- it is solid, you were not sliding: it shudders, you hop back, and it says so
+local function bonk(s: Thing, now: number, away: Vector3, F: any)
+	bonkFree, s.bonk, fast = now + 0.7, now, 0
+	Sfx.cue("rattle", 0.8)
+	Juice.bump(0.35)
+	local me = Players.LocalPlayer
+	local wet = s.m:GetAttribute("Wet") == true
+	if not wet then
+		F.launch(away * 17 + Vector3.new(0, 13, 0))
+		me:SetAttribute("Pose", "bonk")
+	end
+	task.delay(0.4, function() if me:GetAttribute("Pose") == "bonk" then me:SetAttribute("Pose", nil) end end)
+	if not s.tip then
+		local pin = Instance.new("Attachment")
+		pin.Parent, pin.WorldPosition = workspace.Terrain, s.cf.Position + Vector3.new(0, s.size.Y / 2 + 3.5, 0)
+		local g = Instance.new("BillboardGui")
+		g.Size, g.AlwaysOnTop, g.MaxDistance, g.Adornee, g.Parent = UDim2.fromOffset(250, 60), true, 90, pin, me:WaitForChild("PlayerGui")
+		local l = Instance.new("TextLabel")
+		l.Size, l.BackgroundColor3, l.TextColor3, l.Font, l.TextSize = UDim2.fromScale(1, 1), Color3.fromHex("1B1E28"), Color3.fromHex("FFD43F"), Enum.Font.FredokaOne, 28
+		l.BackgroundTransparency = 0.1
+		local c = Instance.new("UICorner")
+		c.CornerRadius, c.Parent, l.Parent = UDim.new(0, 18), l, g
+		s.tip = g
+	end
+	local tip = s.tip :: BillboardGui
+	local how = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "SLIDE" elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "B" else "C";
+	(tip:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = (if wet then "DASH INTO IT  [%s]" else "SLIDE INTO IT  [%s]"):format(how)
+	tip.Enabled = true
+	task.delay(2.4, function() if workspace:GetServerTimeNow() - s.bonk > 2.2 then tip.Enabled = false end end)
+end
+
 function Smash.step(s: Thing, now: number, dt: number, F: any)
 	local root: BasePart? = F.root
-	if s.broken or not root then
-		s.last = nil
-		return
-	end
+	if s.broken or not root then return end
 	local here = root.Position
 	local d = here - s.cf.Position
-	if d.Magnitude > s.size.Magnitude / 2 + 14 then
-		s.last = nil
-		return
-	end
+	if d.Magnitude > s.size.Magnitude / 2 + 14 then return end
 	local v = root.AssemblyLinearVelocity
-	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	local age = now - s.bonk
+	if age < 0.45 then -- shudder
+		local k = math.sin(age * 70) * 0.28 * (1 - age / 0.45)
+		for _, p in s.pieces do
+			for i, q in p.parts do q.CFrame = p.home[i] + s.cf.RightVector * k end
+		end
+	end
 	local q = s.cf:PointToObjectSpace(here + v * dt * 2) -- a frame or two ahead: it goes before your body stops against it
+	local low = Juice.isCrouching() or Juice.slideHeld
 	local feet = if Juice.isCrouching() then 1.6 else 2.8
 	local h = s.size / 2
-	if math.abs(q.X) > h.X + 1.5 or math.abs(q.Z) > h.Z + 1.5 or math.abs(q.Y) > h.Y + feet + 0.4 then return end
-	local onTop = here.Y - feet > s.cf.Y + h.Y - 0.8
-	local force = if onTop then -math.min(v.Y, F.fallVy) >= C.FallSpeed or Juice.isCrouching() and -F.fallVy > 12
-		elseif F.shared.dashing then true
-		else Juice.isCrouching() and speed >= C.SlideSpeed or speed >= (if s.light then C.LightSpeed else C.RunSpeed)
+	if math.abs(q.X) > h.X + 1.6 or math.abs(q.Z) > h.Z + 1.6 or math.abs(q.Y) > h.Y + feet + 0.4 then return end
+	local toward = Vector3.new(d.X, 0, d.Z)
+	local force = false
+	if here.Y - feet > s.cf.Y + h.Y - 0.8 then
+		force = -math.min(v.Y, F.fallVy) >= C.FallSpeed or low and -F.fallVy > 12
+	elseif F.shared.dashing then
+		force = true
+	elseif low then
+		force = fast >= C.SlideSpeed
+	else
+		force = fast >= (if s.light then C.LightSpeed else C.RunSpeed)
+		local wet = s.m:GetAttribute("Wet") == true
+		if not force and not s.light and fast > 15 and now > bonkFree and (F.floor or wet) then -- flat against it, and it did not give
+			local n = if math.abs(q.X) / h.X > math.abs(q.Z) / h.Z then s.cf.RightVector * math.sign(q.X) else s.cf.LookVector * -math.sign(q.Z)
+			n = Vector3.new(n.X, 0, n.Z)
+			local wish = F.getWish() :: Vector3
+			if n.Magnitude > 0.1 and (wet or wish:Dot(n.Unit) < -0.5) then bonk(s, now, n.Unit, F) end
+			return
+		end
+	end
 	if not force then return end
-	Smash.smash(s.m, here, v)
+	if s.tip then s.tip.Enabled = false end
+	Smash.smash(s.m, here, if v.Magnitude > 8 or toward.Magnitude < 0.1 then v else toward.Unit * -fast)
 	chain = if now - chainAt < C.ChainTime then chain + 1 else 1
 	chainAt = now
 	Juice.bump(if s.light then 0.3 else 0.55)
@@ -168,5 +224,11 @@ function Smash.step(s: Thing, now: number, dt: number, F: any)
 	F.puff(s.cf.Position, Color3.fromHex("F6E6C8"), 12)
 	F.callout(if chain > 1 then ("SMASH x%d!"):format(chain) else "SMASH!", Color3.fromHex("FF9469"))
 end
+
+RunService.Heartbeat:Connect(function(dt: number)
+	local r = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	local v = if r and r:IsA("BasePart") then r.AssemblyLinearVelocity else Vector3.zero
+	fast = math.max(Vector3.new(v.X, 0, v.Z).Magnitude, fast - 110 * dt)
+end)
 
 return Smash

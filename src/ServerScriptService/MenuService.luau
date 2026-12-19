@@ -166,6 +166,7 @@ function MenuService.Init(remotes: Folder)
 			return
 		end
 		SpeedrunService.Cancel(player, "reset")
+		player:SetAttribute("Racing", nil)
 		player:SetAttribute("InCourse", if isCourse(mapId) then mapId else nil)
 		SpeedrunService.Teleport(player, start.Position)
 		go:FireClient(player, mapId)
