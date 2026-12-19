@@ -2,6 +2,9 @@
 -- Pets (client): every player's equipped pets as local critters that follow their owner, plus the egg hatch reveal.
 -- Reads Player attribute "EquippedPets" (JSON array of kind ids, set by ShopService) for every player.
 -- Speed is sacred: the local player's pets hide during a timed run and hatch reveals wait until it ends.
+-- What an enemy drops (tag "LootDrop", made on this machine) gets fetched: your first pet flies to it, further the rarer it is, and the
+-- Banana Magnet charm just calls it. Both only write whose it is on the part (attribute FetchedBy = your UserId); whoever dropped it brings it.
+local CollectionService = game:GetService("CollectionService")
 -- Perf: one PreRender loop + one BulkMoveTo for all pets; hidden past HIDE_DIST, 15 Hz past SLOW_DIST.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -9,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local PetLook = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetLook") :: ModuleScript)
+local Charms = require(ReplicatedStorage.Shared:WaitForChild("Charms") :: ModuleScript) :: any
+local REACH: { [string]: number } = (require(ReplicatedStorage.Shared:WaitForChild("Config") :: ModuleScript) :: any).PetReach
 local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
 
 local player = Players.LocalPlayer
@@ -23,6 +28,7 @@ local MAX_LAG = 10 -- parkour is fast: pets never trail further than this
 local HEIGHT = 0.6 -- above the owner's root
 local K, DAMP = 55, 12 -- spring, a little under critical (2*sqrt(K) = 14.8) for a soft settle
 local IDLE_HOP_AFTER = 1.2 -- seconds standing still
+local FETCH_SPEED = 70 -- studs/s: quicker than you, or it is no help
 
 type Pet = {
 	model: Model,
@@ -36,6 +42,7 @@ type Pet = {
 	acc: number,
 	shown: boolean,
 	fresh: boolean,
+	away: boolean, -- out fetching, or still on its way back
 }
 type Owner = { player: Player, key: string, pets: { Pet }, still: number, conn: RBXScriptConnection? }
 
@@ -83,6 +90,7 @@ local function rebuild(o: Owner)
 			acc = 0,
 			shown = false,
 			fresh = true,
+			away = false,
 		})
 	end
 end
@@ -114,6 +122,18 @@ local function lerpAngle(a: number, b: number, alpha: number): number
 	return a + ((b - a + math.pi) % (2 * math.pi) - math.pi) * alpha
 end
 
+-- the nearest thing lying about that nobody has called yet
+local function nearestDrop(from: Vector3, reach: number): BasePart?
+	local best: BasePart? = nil
+	for _, d in CollectionService:GetTagged("LootDrop") do
+		if d:IsA("BasePart") and d:IsDescendantOf(workspace) and not d:GetAttribute("FetchedBy") and (d.Position - from).Magnitude < reach then
+			best, reach = d, (d.Position - from).Magnitude
+		end
+	end
+	return best
+end
+local fetching: BasePart? = nil
+
 local moveParts: { BasePart } = {}
 local moveCFs: { CFrame } = {}
 
@@ -124,6 +144,14 @@ RunService.PreRender:Connect(function(dt: number)
 	local reduced = player:GetAttribute("SetReducedMotion") == true
 	table.clear(moveParts)
 	table.clear(moveCFs)
+	if Charms.has("Magnet") then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local drop = root and nearestDrop(root.Position, Charms.num("Magnet"))
+		if drop then
+			drop:SetAttribute("FetchedBy", player.UserId)
+		end
+	end
 	for _, o in owners do
 		local n = #o.pets
 		if n == 0 then
@@ -158,13 +186,37 @@ RunService.PreRender:Connect(function(dt: number)
 			local target = root.Position
 				+ CFrame.Angles(0, ownerYaw, 0):VectorToWorldSpace(PetLook.slot(i, n))
 				+ Vector3.new(0, HEIGHT, 0)
-			if pet.fresh or (target - pet.pos).Magnitude > SNAP_DIST then
+			local drop: BasePart? = nil
+			if i == 1 and o.player == player then
+				if player:GetAttribute("PerksOn") ~= true then
+					fetching = nil
+				elseif not fetching or not fetching:IsDescendantOf(workspace) or fetching:GetAttribute("FetchedBy") or (fetching.Position - root.Position).Magnitude > SNAP_DIST then
+					fetching = nearestDrop(root.Position, REACH[pet.model:GetAttribute("Rarity") :: string] or 0)
+				end
+				drop = fetching
+			end
+			if drop and not pet.fresh then
+				local d = drop.Position - pet.pos
+				pet.away = true
+				pet.vel = if d.Magnitude > 0.1 then d.Unit * FETCH_SPEED else Vector3.zero
+				if d.Magnitude <= FETCH_SPEED * step + 1 then
+					pet.pos = drop.Position
+					drop:SetAttribute("FetchedBy", player.UserId)
+					fetching = nil
+					Sfx.cue("mini", 1.4, 0.6)
+				else
+					pet.pos += pet.vel * step
+				end
+			elseif pet.fresh or (target - pet.pos).Magnitude > SNAP_DIST then
+				pet.away = false
 				pet.pos, pet.vel, pet.yaw, pet.fresh = target, Vector3.zero, ownerYaw, false
 			else
 				pet.vel += ((target - pet.pos) * K - pet.vel * DAMP) * step
 				pet.pos += pet.vel * step
 				local off = pet.pos - target
-				if off.Magnitude > MAX_LAG then
+				if off.Magnitude < MAX_LAG * 0.7 then
+					pet.away = false
+				elseif off.Magnitude > MAX_LAG and not pet.away then
 					pet.pos = target + off.Unit * MAX_LAG
 				end
 			end

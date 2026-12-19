@@ -1038,6 +1038,7 @@ local CANCEL_TEXT: { [string]: string } = {
 	sync = "Run voided: out of sync",
 	start_speed = "Slow down slightly at the start pad",
 	guard_speed = "Run reset (out-of-bounds jump)",
+	perks = "A charm was on, so that time does not count",
 }
 
 remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)

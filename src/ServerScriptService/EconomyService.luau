@@ -68,6 +68,9 @@ local dailies = {
 	quest("golden_3", "Find 3 golden bananas", "golden_found", 3, 60, 30), -- GoldenService
 	quest("rep_5", "Finish 5 reps", "rep_finished", 5, 60, 30), -- SetService
 	quest("rep_gold", "Earn Gold or better on a rep", "rep_finished", 1, 90, 45, { medal = "Gold" }), -- SetService
+	quest("spin_pops", "Pop 8 enemies with a tail spin", "spin_pop", 8, 60, 30), -- BunchService, like the next two
+	quest("rang_stuns", "Hit 6 enemies with the Bananarang", "rang_stun", 6, 60, 30),
+	quest("unhurt", "Clear a world without getting hit", "world_unhurt", 1, 110, 55),
 	-- Egg quests return in Sprint 2 with hatching (nothing emits egg_hatched yet).
 }
 local weeklies = {

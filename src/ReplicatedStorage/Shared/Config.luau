@@ -688,4 +688,52 @@ Config.Rewards = {
 	Gifts = { { at = 120, bananas = 60 }, { at = 420, finders = 1 }, { at = 900, bananas = 150 }, { at = 1500, finders = 1, bananas = 80 }, { at = 2400, bananas = 320 }, { at = 3300, finders = 2, bananas = 600 } },
 } :: { [string]: any }
 
+-- Stage 2 and 4
+-- Peel Crates (ShopService decides, Rewards.client shows). Same shape as Config.Shop.Eggs, plus a line; a pool holds pets (Config.Pets.Kinds),
+-- trails (Config.Shop.Trails), poses (Shared/Poses) and skins (Shared/Skins). odds = % per rarity, split evenly over that rarity's things: the
+-- numbers are picked so every thing's own % is exact and the list adds up to 100 (self-test). Change a pool, change the odds with it.
+local crateFrom = {
+	Common = { "trail_cloud", "trail_mint", "puffling", "pebble_pup", "crate_unripe", "crate_photo" },
+	Rare = { "trail_cyan", "trail_pink", "hold_flex", "kitefin", "prism_frog", "crate_npc", "crate_berry" },
+	Epic = { "trail_lavender", "hold_bounce", "hold_zen", "breezy_fox", "geode_bat", "crate_micro" },
+	Legendary = { "hold_spin", "storm_owl", "crystal_stag", "crate_chrome" },
+	Mythic = { "hold_aura", "comet_cat", "aurora_drake", "crate_404" },
+} :: { [string]: { string } }
+local function crate(id: string, name: string, line: string, currency: string, cost: number, pct: { [string]: number }, productId: number?, fallback: number?): any
+	local odds, pool = {}, {}
+	for _, rarity in { "Common", "Rare", "Epic", "Legendary", "Mythic" } do
+		if pct[rarity] then
+			table.insert(odds, { rarity = rarity, pct = pct[rarity] })
+			for _, thing in crateFrom[rarity] do table.insert(pool, thing) end
+		end
+	end
+	return { id = id, name = name, line = line, currency = currency, cost = cost, odds = odds, pool = pool, productId = productId, fallbackBananas = fallback }
+end
+Config.Crates = {
+	List = {
+		crate("crate_peel", "Peel Crate", "It was behind a shop. It is yours now.", "Bananas", 300, { Common = 54, Rare = 31.5, Epic = 12, Legendary = 2.2, Mythic = 0.3 }),
+		crate("crate_heavy", "Heavy Crate", "Heavier. That has to mean something.", "Bananas", 600, { Common = 30, Rare = 42, Epic = 21, Legendary = 6, Mythic = 1 }),
+		crate("crate_nice", "The Nice Crate", "No common things in it. It has standards.", "Bananas", 1000, { Rare = 49, Epic = 36, Legendary = 12, Mythic = 3 }),
+		crate("crate_royal", "Royal Crate", "The King packed it himself. Epic or better.", "Robux", 99, { Epic = 60, Legendary = 32, Mythic = 8 }, 0, 1200), -- id 0 = not created yet, hidden. The last number: bananas instead, if Roblox says no crates for this player after all
+	} :: { any },
+	Free = "crate_peel", -- what an earned crate is
+	TrailRarity = { trail_cloud = "Common", trail_mint = "Common", trail_cyan = "Rare", trail_pink = "Rare", trail_lavender = "Epic" } :: { [string]: string },
+	Refund = { Common = 60, Rare = 120, Epic = 300, Legendary = 900, Mythic = 2500 } :: { [string]: number }, -- bananas for one you already have
+	Shout = { Legendary = true, Mythic = true } :: { [string]: boolean }, -- the whole server hears about these...
+	ReelTime = 5.6, -- ...once the reel (this long) has stopped on your own screen
+	-- earned: the first enemy popped, each of these boss bunches, day 7 of the calendar, every LevelStep levels, DuelWins in a row (once a day)
+	Bosses = { "BP_king" }, LevelStep = 5, DuelWins = 3,
+}
+-- over your head: the first one you have. bunch = a bunch you found, stat = a counter in profile.stats
+Config.Titles = {
+	{ id = "clean", text = "Beat the King. Not a scratch", rarity = "Mythic", bunch = "BP_clean" },
+	{ id = "king", text = "Beat the King", rarity = "Legendary", bunch = "BP_king" },
+	{ id = "unhurt", text = "Cannot Be Touched", rarity = "Epic", stat = "unhurt" },
+} :: { { id: string, text: string, rarity: string, bunch: string?, stat: string? } }
+Config.PetReach = { Common = 12, Rare = 16, Epic = 20, Legendary = 26, Mythic = 34 } :: { [string]: number } -- studs: how far the first pet goes for what an enemy dropped
+Config.ClaimGap = 0.8 -- s between two claims of the same kind that a client may send (pops, stuns, hits)
+-- Out of hearts: an ad or this product fills them where you stand (AdOffer). Never in the shop list: it is only good for anything right there
+table.insert(Config.Shop.Products, { key = "HeartRefill", id = 0, name = "Heart Refill", desc = "All your hearts back, right where you are", robux = 10, bananas = 0, hearts = true } :: any)
+Config.AdOffer = { AskTime = 8, AskGap = 120, DuelTime = 12 } -- s: how long the question stands, and not again for this long; the offer after a duel
+
 return Config
