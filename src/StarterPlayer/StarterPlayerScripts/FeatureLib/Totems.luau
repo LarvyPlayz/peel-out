@@ -61,11 +61,12 @@ return {
 			s.open = true
 			Card.hide(s, 1)
 			Sfx.cue("rattle", 0.6)
-			Lock.free(s.banana, "THE TOMB IS OPEN!")
+			if not s.door then Lock.free(s.banana, "THE TOMB IS OPEN!") end
 		end
 		if s.open and s.door and s.sink < 1 then
-			s.sink = math.min(1, s.sink + dt / 1.6)
+			s.sink = math.min(1, s.sink + dt / 1.1)
 			s.door:PivotTo(s.doorAt * CFrame.new(0.12 * math.sin(s.sink * 90) * (1 - s.sink), -17 * s.sink * s.sink, 0))
+			if s.sink == 1 then Lock.free(s.banana, "THE TOMB IS OPEN!") end -- everything holds still during the shot: the door goes first
 		end
 		local near = root and (root.Position - (s.m :: Model):GetPivot().Position).Magnitude < 40
 		if near and not s.open and not (s.banana and s.banana:GetAttribute("Ghost")) then

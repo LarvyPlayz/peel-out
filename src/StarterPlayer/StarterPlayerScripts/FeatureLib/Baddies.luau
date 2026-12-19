@@ -158,7 +158,11 @@ return {
 		if not root then return end
 		local to = root.Position - s.pos
 		local far = math.max(flat(to).Magnitude, math.abs(to.Y) * 1.6) -- high over their heads is far away too
-		if far > 150 then return end
+		if far > 150 then
+			local gang = s.guard and groups[s.guard]
+			if gang and Card.owner() == gang then Card.hide(gang) end
+			return
+		end
 		local low = Juice.isCrouching()
 		local ride = me:GetAttribute("Ride")
 		local busy = ride ~= nil and ride ~= "Dive" and ride ~= "Gravity" or Juice.getExternalCamera() == "StageIntro"
