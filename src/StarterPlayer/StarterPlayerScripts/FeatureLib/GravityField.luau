@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
 local RideBody = require(script.Parent.Parent:WaitForChild("RideBody")) :: any
 local Juice = require(script.Parent.Parent:WaitForChild("Juice")) :: any
+local Sfx = require(script.Parent.Parent:WaitForChild("Sfx")) :: any
 
 local player = Players.LocalPlayer
 local C = Config.GravityField
@@ -119,10 +120,12 @@ local function dropCamera()
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	end
 end
-Juice.ResetFired.Event:Connect(function()
+local function drop()
 	stop(false)
 	dropCamera()
-end)
+end
+Juice.ResetFired.Event:Connect(drop)
+player:GetAttributeChangedSignal("InCourse"):Connect(drop)
 
 local function start(f: Field, hum: Humanoid, root: BasePart, up: Vector3)
 	local v = root.AssemblyLinearVelocity
@@ -258,7 +261,8 @@ return {
 			for _, pad in CollectionService:GetTagged("FieldBounce") do -- gumdrops: straight off the planet, and it lets you go a long way up
 				if a.vn <= 2 and (pad.Position - root.Position).Magnitude < 5 then
 					a.vn, grounded, a.coyote, a.jumpAt = C.Bounce, false, 0, now
-					Juice.triggerBounce(up * C.Bounce, "Trampoline")
+					Juice.addMove("bounce") -- not triggerBounce: that launch is Movement's, and it ends the planet's pull
+					Sfx.cue("trampoline", 1.15)
 				end
 			end
 			a.grounded = grounded

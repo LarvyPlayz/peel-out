@@ -17,7 +17,7 @@ local C = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config
 
 type Piece = { parts: { BasePart }, home: { CFrame }, at: CFrame }
 type Thing = { m: Model, cf: CFrame, size: Vector3, pieces: { Piece }, solid: { BasePart }, light: boolean, sound: string, broken: boolean, bonk: number, tip: BillboardGui? }
-type Chunk = { parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, cf: CFrame, v: Vector3, w: Vector3, floor: number, r: number, t: number }
+type Chunk = { parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, cf: CFrame, v: Vector3, w: Vector3, floor: number, r: number, t: number, film: boolean? }
 
 local things: { [Instance]: Thing } = {}
 local chunks: { Chunk } = {}
@@ -99,7 +99,7 @@ function Smash.smash(m: Instance, from: Vector3, v: Vector3)
 		local out = p.at.Position - from
 		out = if out.Magnitude > 0.1 then out.Unit else Vector3.yAxis
 		local k = if wet then 0.35 else 1
-		table.insert(chunks, { parts = parts, rel = rel, size = size, cf = p.at, floor = floor, t = 0, r = math.min(p.parts[1].Size.X, p.parts[1].Size.Y, p.parts[1].Size.Z) / 2,
+		table.insert(chunks, { parts = parts, rel = rel, size = size, cf = p.at, floor = floor, t = 0, film = Players.LocalPlayer:GetAttribute("Cutscene") ~= nil, r = math.min(p.parts[1].Size.X, p.parts[1].Size.Y, p.parts[1].Size.Z) / 2,
 			v = (v * (0.35 + math.random() * 0.45) + out * (10 + math.random() * 14) + Vector3.new(0, 14 + math.random() * 16, 0)) * k,
 			w = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 22 * k })
 	end
@@ -124,10 +124,10 @@ Juice.ResetFired.Event:Connect(function() for m in things do Smash.mend(m) end e
 RunService.PreRender:Connect(function(dt: number)
 	dt = math.min(dt, 0.05)
 	local eye = workspace.CurrentCamera.CFrame.Position
-	local scene = Players.LocalPlayer:GetAttribute("Cutscene") ~= nil -- nothing tumbles through the shot
+	local scene = Players.LocalPlayer:GetAttribute("Cutscene") ~= nil -- nothing tumbles through the shot, unless it broke in it
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
-		c.t = if scene then math.max(c.t + dt, C.PieceLife - 0.2) else c.t + dt
+		c.t = if scene and not c.film then math.max(c.t + dt, C.PieceLife - 0.2) else c.t + dt
 		if c.t > C.PieceLife then
 			for _, p in c.parts do p:Destroy() end
 			chunks[i] = chunks[#chunks]

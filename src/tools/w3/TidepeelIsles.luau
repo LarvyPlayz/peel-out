@@ -151,7 +151,7 @@ return function(W, _fetch)
 	local POOL = -58 -- the water's surface in the Sunken Hall
 	block("DryHall", V(18, POOL + 18, -22), V(132, 36, 100))
 	block("DryShaft", V(SHAFT.X, POOL + 32, SHAFT.Z), V(30, 64, 30))
-	block("CurrentReef", V(50, -40, 80), V(30, 50, 54), V(8, 22, 24)) -- the hole in the reef blows out, harder than a monkey can swim
+	block("CurrentReef", V(50, -40, 80), V(30, 50, 54), V(9, 25, 28)) -- the hole in the reef blows out, harder than a monkey can swim
 	local function skin(p: BasePart, tu: number, tv: number, speed: number, alpha: number)
 		for _, f in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
 			local t = Instance.new("Texture")
@@ -328,14 +328,14 @@ return function(W, _fetch)
 		in2("I7_BtShell", 22, -22)
 		for _, u in { { 19, 10 }, { 27, 15.5 } } do in2("I7_BtUrchin", u[1], u[2], nil, nil, { scale = 0.9 }) end
 		for i = 0, 2 do in2("C5_Brain", 28.5 + i * 4.6, -2.6, nil, nil, { scale = 0.62 }) end
-		in2("I7_BtAngler", 27, -11, nil, 11, { scale = 0.66 })
+		in2("I7_BtAngler", 27, -11, nil, 12, { scale = 0.66 })
 		in2("I7_BtPlug", 39, -19)
-		in2("I7_BtJelly", 26, 17.5, nil, 15, { scale = 0.42 })
+		in2("I7_BtJelly", 26, 17.5, nil, 16, { scale = 0.42 })
 		for i, k in { { -37, 1 }, { -21, 0.7 }, { 6, 0.8 }, { 17, 0.6 }, { 33, 0.7 } } do in2("C5_Kelp", k[1], -22.5, -1 - i % 2 * 3.4, nil, { scale = k[2], tag = "Sway", attrs = { AngleDeg = 4, Period = 3.6 + i * 0.4, Rooted = true } }) end
 		do -- the scallop's bubbles, and the air the whole bottle is full of
 			local b = part("StageBubbles", face * CFrame.new(22, -19, -3), V(6, 1, 2), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 			local e = Instance.new("ParticleEmitter")
-			e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle, e.Size, e.Transparency, e.Parent = "rbxasset://textures/particles/sparkles_main.dds", 34, NumberRange.new(1.6, 2.2), NumberRange.new(15, 19), Vector2.new(5, 5), NumberSequence.new(0.7, 1.5), NumberSequence.new(0.15, 1), b
+			e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle, e.Size, e.Transparency, e.Parent = "rbxasset://textures/particles/sparkles_main.dds", 34, NumberRange.new(1, 1.25), NumberRange.new(15, 19), Vector2.new(5, 5), NumberSequence.new(0.7, 1.5), NumberSequence.new(0.15, 1), b
 			W.FK.fish("Tang", 5, face * CFrame.new(0, 6, 2), V(70, 24, 3), W.deco, 0.5, 5)
 		end
 		for _, x in { -30, 0, 30 } do
@@ -559,7 +559,7 @@ return function(W, _fetch)
 		CS:AddTag(m, "SeaRide")
 	end
 	-- the old turtle: from the beach along the reef's edge, through the giant's mask, down past the arch and round by the trench
-	swimmer("F7_Turtle", "F7_TurtleFlip", { V(-34, -8, 206), V(-70, -14, 220), V(-118, -38, 222), V(-158, -70, 214), V(-192, -78, 196), V(-228, -72, 160), V(-232, -62, 90), V(-196, -52, 60), V(-150, -46, 92), V(-122, -40, 138), V(-84, -20, 160), V(-44, -9, 176) }, { x = 3.4, y = -0.4, z = -2.4, speed = 13, ride = true, beat = 0.35, flap = 30, scale = 1.15 })
+	swimmer("F7_Turtle", "F7_TurtleFlip", { V(-72, -10, 214), V(-100, -30, 226), V(-136, -56, 226), V(-160, -70, 214), V(-192, -78, 196), V(-228, -70, 168), V(-252, -50, 142), V(-251, -24, 118), V(-222, -28, 138), V(-180, -36, 154), V(-140, -38, 160), V(-104, -26, 174), V(-80, -13, 192) }, { x = 3.4, y = -0.4, z = -2.4, speed = 13, ride = true, beat = 0.35, flap = 30, scale = 1.15 })
 	for i = 0, 2 do swimmer("F7_Manta", "F7_MantaWing", { V(-120, -58, -60), V(-210, -70, -110), V(-240, -84, 0), V(-230, -66, 130), V(-160, -56, 160), V(-126, -62, 60) }, { x = 2.8, speed = 17, beat = 0.28, flap = 24, offset = i * 34, scale = 1.1 + i * 0.2 }) end
 	for _, f in { { "Tang", 12, 60, -20, 178, 60 }, { "Angel", 8, -20, -20, 160, 50 }, { "Clown", 10, 110, -22, 170, 46 }, { "Tang", 10, 190, -20, -40, 60 }, { "Banana", 2, 40, -18, 190, 60 }, { "Puffer", 3, 30, -22, 230, 40 }, { "Angel", 8, -160, -66, 180, 70 }, { "Tang", 14, -200, -70, 90, 70 },
 		{ "Jelly", 8, -226, -120, 60, 60 }, { "Jelly", 8, -150, -130, -230, 70 }, { "Jelly", 5, 10, -78, -20, 50 }, { "Clown", 6, 170, -20, -170, 50 } } do

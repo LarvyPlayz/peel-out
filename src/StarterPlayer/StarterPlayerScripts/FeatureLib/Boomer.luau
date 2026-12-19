@@ -17,7 +17,9 @@ local ray = RaycastParams.new()
 ray.FilterType, ray.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
 
 local function show(m: Instance?, on: boolean)
-	for _, d in if m then m:GetDescendants() else {} do if d:IsA("BasePart") then d.LocalTransparencyModifier = if on then 0 else 1 end end
+	for _, d in if m then m:GetDescendants() else {} do
+		if d:IsA("BasePart") then d.LocalTransparencyModifier = if on then 0 else 1 elseif d:IsA("Light") then d.Enabled = on end
+	end
 end
 local function home(s: any)
 	s.mode, s.t, s.p, s.v, s.yaw = "idle", 0, s.at.Position, Vector3.zero, s.yaw0
@@ -66,6 +68,7 @@ return {
 		local at = (m :: Model):GetPivot()
 		local s: any = { m = m, at = at, yaw0 = math.atan2(-at.LookVector.X, -at.LookVector.Z), calm = m:WaitForChild("Calm", 10), lit = m:FindFirstChild("Lit"), swim = m:GetAttribute("Kind") == "swim", fuse = m:GetAttribute("Fuse") or 8, range = m:GetAttribute("Range") or 120,
 			light = m:FindFirstChildWhichIsA("PointLight", true), seed = math.random() * 6, tick = 0, keepAlive = false }
+		if s.light and s.lit then s.light.Parent = s.lit:FindFirstChildWhichIsA("BasePart", true) end -- it glows where the fuse burns
 		home(s)
 		local function reset() home(s) end
 		me:GetAttributeChangedSignal("InCourse"):Connect(reset)

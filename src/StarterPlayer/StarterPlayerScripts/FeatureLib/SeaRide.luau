@@ -40,10 +40,12 @@ return {
 			if f then table.insert(fins, { m = f, rel = base:ToObjectSpace(f:GetPivot()), s = if side == "FinL" then -1 else 1 }) end
 		end
 		return { m = m, body = body, fins = fins, line = line, at = at, len = at[#at], speed = m:GetAttribute("Speed") or 12, ride = m:GetAttribute("Ride") == true, beat = m:GetAttribute("Beat") or 0.4, flap = math.rad(m:GetAttribute("Flap") or 26),
-			off = (m:GetAttribute("Offset") or 0) :: number, keepAlive = true, free = 0, look = base.LookVector }
+			off = (m:GetAttribute("Offset") or 0) :: number, keepAlive = true, free = 0, seen = 0, look = base.LookVector }
 	end,
 	step = function(s: any, now: number, dt: number, F: any)
 		-- a little faster with you on its back, but only for you: your own copy runs ahead
+		if s.on and now - s.seen > 0.3 then s.off -= (now - s.seen) * s.speed end -- you looked at the map: he waited
+		s.seen = now
 		if s.on then s.off += s.speed * 0.9 * dt end
 		local d = (now * s.speed + s.off) % s.len
 		local lo, hi = 1, #s.line - 1

@@ -207,7 +207,7 @@ local function moment(b: BasePart, n: number, opened: any)
 			Cutaway.wait(0.35)
 		end
 		player:SetAttribute("Pose", nil)
-		root.CFrame = old
+		if not Cutaway.racing() then root.CFrame = old end -- a duel took you somewhere else meanwhile
 		if prize then prize:Destroy() end
 		dim.Enabled, focus.Enabled = false, false
 	end)
@@ -241,7 +241,7 @@ end
 
 -- "Tell me when there is something new": Roblox's own prompt, once, after a few bunches, never before you know what the game is. Roblox decides who
 -- may see it (13+, not asked in the last 30 days).
-local ASK_AT = 4
+local ASK_AT = 6 -- no world opens at this count, so it never covers the unveiling
 local function askOptIn()
 	local service = game:GetService("ExperienceNotificationService")
 	local ok, can = pcall(function() return service:CanPromptOptInAsync() end)
@@ -280,10 +280,10 @@ local function get(b: BasePart)
 		refresh()
 		if opened then
 			open[opened.id] = true
-			unveil(opened)
+			if not Cutaway.racing() then unveil(opened) end
 		end
-		if count == ASK_AT then askOptIn() end
 		taking = false
+		if count == ASK_AT and not Cutaway.racing() then askOptIn() end
 	end)
 end
 

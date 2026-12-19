@@ -43,10 +43,10 @@ local function needOf(worldId: string): number
 	return 0
 end
 
--- may this player walk into that world? The creator of the place always may.
+-- may this player walk into that world? The creator of the place and Config.Testers always may.
 function BunchService.CanEnter(player: Player, worldId: string): boolean
 	local need = needOf(worldId)
-	if need == 0 or player.UserId == game.CreatorId then return true end
+	if need == 0 or player.UserId == game.CreatorId or table.find(Config.Testers, player.UserId) then return true end
 	local profile = DataService.Get(player)
 	return profile ~= nil and #foundList(profile) >= need
 end
@@ -153,6 +153,8 @@ function BunchService._selfTest(): string
 		if w.need > 0 then assert(BunchService.OpenedBy(w.need) == w.id, w.id .. " opens") end
 	end
 	assert(BunchService.OpenedBy(1) == nil, "the first bunch opens nothing")
+	local final = Config.Worlds[#Config.Worlds].id
+	assert(not BunchService.CanEnter({ UserId = -1 } :: any, final), "a stranger needs the bunches")
 	return ("%d worlds, last at %d"):format(#Config.Worlds, last)
 end
 

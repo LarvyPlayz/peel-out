@@ -143,8 +143,6 @@ local function play(id: string)
 		if Juice.getExternalCamera() ~= OWNER then Juice.setExternalCamera(OWNER) end
 		cam.CameraType = Enum.CameraType.Scriptable
 		if running then t += dt end
-		local me = root()
-		if me and me.Anchored then me.AssemblyLinearVelocity = Vector3.zero end -- Movement keeps holding you up against gravity: it must not add up
 		local shot = shots[cut]
 		for _, d in if player.Character then player.Character:GetDescendants() else {} do -- one Kevin at a time: you wait off stage
 			if d:IsA("BasePart") then d.LocalTransparencyModifier = if shot then 1 else 0 end
@@ -171,6 +169,7 @@ local function play(id: string)
 		if strike then strike() end
 		focus:Destroy()
 		gui:Destroy()
+		for _, d in if player.Character then player.Character:GetDescendants() else {} do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 		local r = root()
 		if r then
 			r.AssemblyLinearVelocity = Vector3.zero
@@ -193,7 +192,7 @@ local function play(id: string)
 	end
 	local here = root()
 	local bud = Peelway.homeOf(map) -- you came by Peelway: you wait in it
-	if here then
+	if here and token == my then
 		here.Anchored = true
 		if bud then here.CFrame = Peelway.inside(bud) end
 	end
@@ -228,13 +227,16 @@ local function play(id: string)
 	if me then
 		local f = Vector3.new(me.CFrame.LookVector.X, 0, me.CFrame.LookVector.Z).Unit
 		local off = Cutaway.vantage(me.Position + Vector3.yAxis * 2, 34, nil, { player.Character :: any }, -f + Vector3.yAxis * 0.4)
+		Cutaway.forget()
 		from, fromFov = CFrame.lookAt(me.Position + Vector3.yAxis * 2 + off, me.Position + Vector3.yAxis * 2), 58
 	end
 	cut, t = #shots + 1, if skipped then SWOOP * 0.45 else 0
 	while t < SWOOP and token == my do task.wait() end
 	uncover()
 	finish()
-	if bud then Peelway.burst(bud) end
+	if bud then
+		if token == my then Peelway.burst(bud) else bud.shut = false end
+	end
 	if token == my then Sfx.cue("go") end
 end
 
@@ -247,7 +249,7 @@ local function arrive()
 	local id = player:GetAttribute("InCourse")
 	local spot = player:GetAttribute("ArriveAt") ~= nil -- straight to the door of a 2D stage: no fly-over
 	player:SetAttribute("ArriveAt", nil)
-	if typeof(id) == "string" and Data[id] and not spot and player:GetAttribute("SkipStartMenu") ~= true then
+	if typeof(id) == "string" and Data[id] and not spot and not player:GetAttribute("Racing") and player:GetAttribute("SkipStartMenu") ~= true then
 		local ok, why = pcall(play, id)
 		if not ok then
 			warn("[StageIntro]", why)
@@ -261,10 +263,13 @@ local function arrive()
 			Juice.setExternalCamera(nil)
 			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 			player:SetAttribute("StageIntro", nil)
+			local bud = Peelway.homeOf(workspace.Maps:FindFirstChild(id) or workspace)
+			if bud then Peelway.burst(bud) end
 		end
 	else
 		token += 1
 	end
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(arrive)
+player:GetAttributeChangedSignal("Racing"):Connect(function() if player:GetAttribute("Racing") then token += 1 end end) -- a race does not wait for a film
 if player:GetAttribute("InCourse") then task.spawn(arrive) end

@@ -897,8 +897,12 @@ local function nextFlagshipId(currentId: string?): string
 	if type(list) == "table" and #list > 0 then
 		for i, entry in list do
 			if entry.id == currentId then
-				local nxt = list[(i % #list) + 1]
-				return nxt.id
+				local need = {}
+				for _, w in Config.Worlds do need[w.id] = w.need end
+				for step = 0, #list - 1 do -- the next one that lets you in
+					local nxt = list[(i + step) % #list + 1].id
+					if (need[nxt] or 0) <= (player:GetAttribute("BunchCount") or 0) then return nxt end
+				end
 			end
 		end
 		return list[1].id

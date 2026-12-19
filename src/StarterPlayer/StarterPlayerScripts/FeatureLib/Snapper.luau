@@ -10,7 +10,9 @@ return {
 	tags = { "Snapper" },
 	attach = function(m: Instance, _tag: string, _F: any): any
 		local lid = m:WaitForChild("Lid", 10) :: Model
-		return { m = m, lid = lid, hinge = lid:GetPivot(), mouth = m:WaitForChild("Mouth", 10), offset = m:GetAttribute("Offset") or 0, k = 1, keepAlive = false }
+		local shell = {}
+		for _, d in lid:GetDescendants() do if d:IsA("BasePart") then table.insert(shell, d) end end
+		return { m = m, lid = lid, shell = shell, hinge = lid:GetPivot(), mouth = m:WaitForChild("Mouth", 10), offset = m:GetAttribute("Offset") or 0, k = 1, keepAlive = false }
 	end,
 	step = function(s: any, now: number, dt: number, F: any)
 		local t = (now + s.offset) % PERIOD
@@ -20,6 +22,11 @@ return {
 		local was = s.k
 		s.k += (goal - s.k) * (1 - math.exp(-(if shut then 26 else 3) * dt))
 		s.lid:PivotTo(s.hinge * CFrame.Angles(GAPE * s.k + (if warn then 0.05 * math.sin(now * 60) else 0.03 * math.sin(now * 1.3) * s.k), 0, 0))
+		local closed = s.k < 0.3 -- shut is shut: no swimming through the lid to the pearl
+		if closed ~= s.closed then
+			s.closed = closed
+			for _, p in s.shell do p.CanCollide, p.CanQuery = closed, closed end
+		end
 		local root: BasePart? = F.root
 		if was > 0.5 and s.k <= 0.5 and root then
 			if (root.Position - s.hinge.Position).Magnitude < 90 then

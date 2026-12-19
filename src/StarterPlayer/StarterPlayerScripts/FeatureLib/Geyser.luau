@@ -30,7 +30,7 @@ return {
 		local column, crown, deck = m:FindFirstChild("Column"), m:FindFirstChild("Crown"), m:FindFirstChild("Deck")
 		if not (column and crown and deck and deck:IsA("BasePart")) then return nil end -- a geyser of the old kind in an archived map
 		local s: any = { m = m, cf = (m :: Model):GetPivot(), column = {}, crown = crown, splash = m:FindFirstChild("Splash"), deck = deck, lid = m:FindFirstChild("Lid"), height = m:GetAttribute("Height") or 30, offset = m:GetAttribute("Offset") or 0,
-			period = m:GetAttribute("Period") or 7, erupt = m:GetAttribute("Erupt") or 4.6, gain = m:GetAttribute("Gain") or 1, group = m:GetAttribute("Group"), h = 0, k = 1, phase = "", shut = 0, lidAt = 1, lidV = 0, seed = math.random() * 6, keepAlive = true, spray = {} }
+			period = m:GetAttribute("Period") or 7, erupt = m:GetAttribute("Erupt") or 4.6, gain = m:GetAttribute("Gain") or 1, group = m:GetAttribute("Group"), h = 0, k = 1, phase = "", shut = 0, lidAt = 1, lidV = 0, seed = math.random() * 6, keepAlive = false, spray = {} }
 		for _, p in column:GetDescendants() do if p:IsA("BasePart") then table.insert(s.column, { p = p, size = p.Size, rel = s.cf:ToObjectSpace(p.CFrame) }) end end
 		for _, e in m:GetDescendants() do if e:IsA("ParticleEmitter") then table.insert(s.spray, e) end end
 		if s.lid then s.hinge = (s.lid :: Model):GetPivot() end
@@ -124,7 +124,7 @@ return {
 		if root then
 			local d = root.Position - base
 			local flat = Vector3.new(d.X, 0, d.Z)
-			local standing = F.floor == deck
+			local standing = solid and F.floor == deck
 			if standing then
 				F.shift(UP * up)
 			elseif solid and flat.Magnitude < 4.6 and d.Y > -2 and d.Y < h - 0.5 and Players.LocalPlayer:GetAttribute("Ride") == nil then -- in the column: up you go

@@ -294,6 +294,12 @@ player:GetAttributeChangedSignal("InCourse"):Connect(updateZone)
 player:GetAttributeChangedSignal("LightsOut"):Connect(updateZone)
 player:GetAttributeChangedSignal("TitleOrbit"):Connect(updateZone)
 player:GetAttributeChangedSignal("InArena"):Connect(updateZone)
+player:GetAttributeChangedSignal("Underwater"):Connect(function() -- what Dive puts back may be another world's light, if you went under in the middle of a change
+	if not player:GetAttribute("Underwater") then
+		current = nil
+		updateZone()
+	end
+end)
 updateZone()
 task.spawn(function() -- distance check twice a second: character root, else the camera
 	while true do

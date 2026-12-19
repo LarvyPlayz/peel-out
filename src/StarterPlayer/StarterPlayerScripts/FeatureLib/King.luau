@@ -23,7 +23,7 @@ local IDLE, HIGH, RAISED = { 48, -64, -58 }, { 66, -30, -40 }, { 78, 12, 14 } --
 local LINES = {
 	wake = { "who let a monkey in.", "do you have an appointment.", "i'm not getting up for this." }, spit = { "here. hold this.", "for you.", "catch." },
 	dizzy = { "the room. it is spinning.", "five more minutes.", "who turned that on." }, hurt = { "ow. the CROWN.", "i am calling someone.", "..." },
-	lose = { "next.", "pathetic. lovely.", "and stay down there." }, hit = { "ha.", "got you.", "too slow." }, small = { "please tell nobody.", "i was bigger.", "what." },
+	lose = { "next.", "pathetic. lovely.", "and stay down there." }, hit = { "ha.", "got you.", "too slow." }, close = { "personal space.", "do you mind.", "off the robe." }, small = { "please tell nobody.", "again? fine. hit reset.", "i was bigger." },
 }
 local said: { [string]: number } = {}
 
@@ -32,8 +32,7 @@ local function smooth(u: number): number u = clamp(u, 0, 1) return u * u * (3 - 
 
 ---------------------------------------------------------------- the card: three crowns to take, four hearts to lose
 local gui = Pop.screen("KingCard", 7)
-gui.Enabled = false
-local card = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(300, 96), BackgroundColor3 = Pop.GLASS, BackgroundTransparency = 0.12 }, gui)
+local card = Pop.new("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(300, 96), BackgroundColor3 = Pop.GLASS, BackgroundTransparency = 0.12 }, gui)
 Pop.round(card, 20)
 Pop.edge(card)
 Pop.text(card, "KING PEEL", 24, { Position = UDim2.fromOffset(0, 8), TextColor3 = Pop.GOLD })
@@ -89,6 +88,7 @@ local function prizes(s: any, on: boolean)
 	end
 end
 local function reset(s: any)
+	s.visit, s.gone = (s.visit or 0) + 1, nil
 	s.mode, s.t, s.round, s.hearts, s.clean, s.act, s.acts = "asleep", 0, 0, HEARTS, true, nil, {}
 	s.yaw, s.hop, s.lid, s.brow, s.shout, s.hurtAt, s.bend = 0, 0, 1, 0, false, 0, 0
 	for i, a in s.arms do
@@ -102,7 +102,8 @@ local function reset(s: any)
 	for _, w in s.warn do w.Transparency = 1 end
 	table.clear(s.waves)
 	for _, b in s.stars do show(b, false) end
-	s.bubble.Enabled, s.low.Enabled, gui.Enabled = false, false, false
+	s.bubble.Enabled, s.low.Enabled, card.Visible = false, false, false -- the card, not its gui: the map and the films switch guis off and on again
+	if s.far then s.far = false Juice.standBack(nil) end
 	me:SetAttribute("BossFight", nil)
 	prizes(s, false)
 	if s.core then s.core.CanCollide = true end
@@ -119,7 +120,9 @@ local function lose(s: any, F: any)
 		pose(a, HIGH, 6)
 	end
 	say(s, "lose", 3)
+	local visit = s.visit
 	task.spawn(Pop.iris, function() return if F.root then F.root.Position else s.foot end, function()
+		if s.visit ~= visit then return nil end -- you left in the middle of it
 		local root: BasePart? = F.root
 		if root then
 			root.AssemblyLinearVelocity = ZERO
@@ -149,12 +152,15 @@ local function outward(s: any, p: Vector3): Vector3
 	local d = Vector3.new(p.X - s.foot.X, 0, p.Z - s.foot.Z)
 	return if d.Magnitude > 0.1 then d.Unit else Vector3.zAxis
 end
--- is this arm, lying flat, where you are? (near him it is high enough to run under)
+-- An arm that hits: down steeply from the shoulder (STEEP), then out along the floor. Right by him there is room under it, but see "close" in step.
+local STEEP = rad(60)
+local function slap(s: any): { number } return { -60, 60 - math.deg(s.lie), math.deg(s.lie) } end
+-- is it where you are?
 local function struck(s: any, a: any, root: BasePart, wide: number): boolean
 	local r, y = from(s, root.Position)
 	local off = turn(a.yaw, bearing(s, root.Position))
-	if r < s.hingeR + 4 or r > s.reach + 2 or math.abs(off) > math.pi / 2 or math.abs(math.sin(off)) * r > wide then return false end
-	local h = s.hingeY - math.tan(s.slope) * (r - s.hingeR)
+	if r < s.elbow or r > s.tip + 2 or math.abs(off) > math.pi / 2 or math.abs(math.sin(off)) * r > wide then return false end
+	local h = math.max(1.2, s.hingeY - math.sin(STEEP) * s.seg - math.tan(s.lie) * (r - s.elbow)) -- how high it is there
 	return y - 3 < h + 1.4 and y + 2.6 > h - 2.4
 end
 
@@ -184,14 +190,14 @@ local function slam(s: any, n: number, tell: number): any
 			for k, a in arms do
 				a.aim = s.want + a.off
 				local w = s.warn[k]
-				w.CFrame = s.base * CFrame.Angles(0, a.aim, 0) * CFrame.new(0, 0.25, -(s.hingeR + s.reach) / 2 - 4)
+				w.CFrame = s.base * CFrame.Angles(0, a.aim, 0) * CFrame.new(0, 0.25, -(s.elbow + s.tip) / 2)
 				w.Transparency = 0.82 - 0.45 * (t / tell) - (if t > tell - 0.34 then 0.2 else 0)
 			end
 			return false
 		end
 		if not hitYet then
 			for k, a in arms do
-				if a.rate ~= 30 then pose(a, flat(s), 30, a.aim) end
+				if a.rate ~= 30 then pose(a, slap(s), 30, a.aim) end
 				s.warn[k].Transparency = 1
 			end
 			if t < tell + 0.12 then return false end
@@ -201,8 +207,9 @@ local function slam(s: any, n: number, tell: number): any
 			local away = outward(s, root.Position)
 			for _, a in arms do
 				a.yaw = a.aim
-				for q = 1, 4 do F.puff((s.base * CFrame.Angles(0, a.yaw, 0) * CFrame.new(0, 1, -s.reach * (0.35 + q * 0.16))).Position, Color3.fromHex("FFF1C9"), 8) end
+				for q = 1, 4 do F.puff((s.base * CFrame.Angles(0, a.yaw, 0) * CFrame.new(0, 1, -s.tip * (0.35 + q * 0.16))).Position, Color3.fromHex("FFF1C9"), 8) end
 				if struck(s, a, root, 8.2) then hurt(s, F, (away + away:Cross(UP) * 0.7).Unit) end
+				if s.mode ~= "fight" then return true end -- that was the last heart
 			end
 			return false
 		end
@@ -232,7 +239,7 @@ local function sweep(s: any, n: number, dir: number, speed: number): any
 			for k = 1, n do
 				local a = s.arms[(k - 1) * 2 + 1]
 				arms[k] = a
-				pose(a, flat(s), 7, at + (k - 1) * math.pi * 2 / n)
+				pose(a, slap(s), 7, at + (k - 1) * math.pi * 2 / n)
 			end
 			s.shout = true
 			Sfx.cueAt("rattle", s.foot, 1.2)
@@ -247,6 +254,7 @@ local function sweep(s: any, n: number, dir: number, speed: number): any
 			a.aim += dir * speed * k * dt
 			a.yaw = a.aim
 			if struck(s, a, F.root, 6.4) then hurt(s, F, (outward(s, F.root.Position) * 0.7 + CFrame.Angles(0, a.yaw + dir * math.pi / 2, 0).LookVector).Unit) end
+			if s.mode ~= "fight" then return true end
 		end
 		if t > 0.95 + 2 * math.pi * (if n > 1 then 0.8 else 1.1) / speed then
 			for _, a in s.arms do pose(a, IDLE, 5) end
@@ -265,12 +273,12 @@ local function quake(s: any, rings: number): any
 		s.hop = if i >= rings or u > 1.05 then 0 elseif u < 0.45 then -5 * math.sin(u / 0.45 * math.pi / 2) else -5 * (1 - clamp((u - 0.45) / 0.1, 0, 1)) + 15 * math.sin((u - 0.45) / 0.6 * math.pi)
 		if landed < rings and t > landed * BEAT + 1.05 then
 			landed += 1
-			s.waves[landed] = os.clock()
+			s.waves[landed] = s.clock
 			Sfx.cueAt("boom", s.foot, 1.2)
 			Juice.bump(1)
 		end
 		for k, at in s.waves do
-			local R = s.hingeR + (os.clock() - at) * 33
+			local R = s.hingeR + (s.clock - at) * 33
 			if R > s.radius + 3 then s.waves[k] = nil continue end
 			local r, y = from(s, F.root.Position)
 			if math.abs(r - R) < 2 and y < 4.6 and not hit[k] then
@@ -337,7 +345,8 @@ end
 -- the air goes out of him: a banana-sized king, round the arena and back down to earth
 local function finale(s: any, F: any)
 	s.mode, s.t = "over", 0
-	gui.Enabled = false
+	local visit = s.visit -- a reset or another world in the middle of it: the film stops and nothing is given
+	card.Visible = false
 	me:SetAttribute("BossFight", nil)
 	for _, b in s.stars do show(b, false) end
 	local home = s.base
@@ -355,7 +364,9 @@ local function finale(s: any, F: any)
 			Sfx.cue("tick", 0.8 + i * 0.08)
 			Cutaway.wait(0.07)
 		end
-		s.gone, s.shake = true, 0
+		s.shake = 0
+		if s.visit ~= visit then return end
+		s.gone = true
 		if s.core then s.core.CanCollide = false end
 		for _, m in s.big do show(m, false) end
 		show(s.small, true)
@@ -367,7 +378,7 @@ local function finale(s: any, F: any)
 		local t0, puffAt = os.clock(), 0
 		local far = (s.base * CFrame.new(0, s.top * 0.55, s.radius * -1.35)).Position
 		setView(function() return CFrame.lookAt(far, at:Lerp(s.foot + UP * 14, 0.35)), 60 end)
-		while os.clock() - t0 < 2.7 and not Cutaway.skipped() do
+		while os.clock() - t0 < 2.7 and not Cutaway.skipped() and s.visit == visit do
 			local u = (os.clock() - t0) / 2.7
 			local a, r = u * 21 + math.sin(u * 13) * 1.4, (1 - u) * s.radius * 0.75
 			local p = s.foot + Vector3.new(math.cos(a) * r, 5 + (1 - u) * (s.top * 0.7) + math.sin(u * 37) * 7 * (1 - u), math.sin(a) * r)
@@ -381,6 +392,7 @@ local function finale(s: any, F: any)
 			end
 			task.wait()
 		end
+		if s.visit ~= visit then return end
 		s.small:ScaleTo(1)
 		s.small:PivotTo(home)
 		Sfx.cue("pot")
@@ -395,9 +407,10 @@ local function finale(s: any, F: any)
 		KevinCam.say("boss")
 		Cutaway.wait(1.9)
 	end)
+	if s.visit ~= visit then return end
 	s.small:ScaleTo(1)
 	s.small:PivotTo(home)
-	s.mode = "small"
+	s.mode, s.far = "small", false
 	Juice.standBack(nil)
 	Juice.addMove("king")
 	prizes(s, true)
@@ -424,18 +437,21 @@ local function crowned(s: any, F: any)
 end
 
 local function wake(s: any)
+	local visit = s.visit
 	s.mode, s.t = "waking", 0
 	task.spawn(function()
 		Cutaway.look(s.foot + UP * s.top * 0.68, { dist = 112, view = s.base.LookVector + Vector3.new(0.12, 0.02, 0), without = { s.m }, kind = "king", color = PURPLE }, "KING PEEL", function()
+			if s.visit ~= visit then return end
 			s.mode = "woken"
 			say(s, "wake", 3)
 			Sfx.cue("bricks", 0.7)
 		end)
 		if s.mode ~= "woken" then return end
 		s.mode, s.t = "fight", 0
-		gui.Enabled = true
+		card.Visible = true
 		me:SetAttribute("BossFight", true)
 		score(s)
+		s.far = true
 		Juice.standBack(21)
 		plan(s)
 	end)
@@ -448,9 +464,12 @@ return {
 		local base = model:GetPivot()
 		local function num(n: string): number return m:GetAttribute(n) :: number end
 		local s: any = { m = m, base = base, body = base, foot = base.Position, radius = num("Radius"), hingeR = num("HingeR"), hingeY = num("HingeY"), seg = num("Seg"), len = num("Len"), top = num("Top"),
-			arms = {}, big = {}, rel = {}, warn = {}, wave = {}, waves = {}, stars = {}, boomers = {}, keepAlive = true, shake = 0 }
+			arms = {}, big = {}, rel = {}, warn = {}, wave = {}, waves = {}, stars = {}, boomers = {}, film = true, shake = 0, clock = 0 }
 		s.slope = math.asin((s.hingeY - 1) / s.len)
-		s.reach = s.hingeR + math.cos(s.slope) * s.len
+		-- the same three pieces as slap() lays them: where the elbow is, how gently the second one comes down, where the tip lands
+		s.elbow = s.hingeR + math.cos(STEEP) * s.seg
+		s.lie = math.asin((s.hingeY - math.sin(STEEP) * s.seg - 1.2) / s.seg)
+		s.tip = s.elbow + math.cos(s.lie) * s.seg + s.len - 2 * s.seg
 		for _, n in { "Body", "EyeL", "EyeR", "LidL", "LidR", "BrowL", "BrowR", "Shut", "Open", "Crown" } do
 			local p = m:WaitForChild(n, 10) :: Model
 			s.rel[n] = base:ToObjectSpace(p:GetPivot())
@@ -473,7 +492,7 @@ return {
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency, p.Parent = true, false, false, false, false, 1, m
 			return p
 		end
-		for i = 1, 3 do s.warn[i] = ghost("Warn", Vector3.new(14.5, 0.3, s.reach - s.hingeR - 2), PURPLE) end
+		for i = 1, 3 do s.warn[i] = ghost("Warn", Vector3.new(14.5, 0.3, s.tip - s.elbow), PURPLE) end
 		for i = 1, 72 do
 			s.wave[i] = ghost("Wave", Vector3.one * 4, Color3.fromHex("FFF1C9"), Enum.PartType.Ball)
 			s.wave[i].Material = Enum.Material.SmoothPlastic
@@ -500,19 +519,17 @@ return {
 		F.shared.king = {
 			near = function(p: Vector3): boolean
 				local r, y = from(s, p)
-				return s.mode == "fight" and r < s.hingeR + 7 and y > -4 and y < 30
+				return s.mode == "fight" and r < s.hingeR + 12 and y > -4 and y < 30
 			end,
 			over = function(): boolean return s.mode ~= "fight" end, -- no bombs while he is talking
 			blast = function(p: Vector3)
-				if s.mode == "fight" and (from(s, p)) < s.hingeR + 12 then dizzy(s, F) end
+				if s.mode == "fight" and (from(s, p)) < s.hingeR + 16 then dizzy(s, F) end
 			end,
 		}
 		reset(s)
-		me:GetAttributeChangedSignal("InCourse"):Connect(function()
-			if gui.Enabled then Juice.standBack(nil) end
-			s.gone = nil
-			reset(s)
-		end)
+		local function again() reset(s) end
+		me:GetAttributeChangedSignal("InCourse"):Connect(again)
+		Juice.ResetFired.Event:Connect(again)
 		return s
 	end,
 	step = function(s: any, now: number, dt: number, F: any)
@@ -520,6 +537,7 @@ return {
 		local held = me:GetAttribute("Cutscene") == true
 		if root and not held then
 			s.t += dt
+			s.clock += dt -- his own: it stops while you look at the map
 			local r, y = from(s, root.Position)
 			if s.mode == "asleep" then
 				if r < s.radius - 3 and y > -1 and y < 12 and F.floor and not Cutaway.racing() then wake(s) end
@@ -529,6 +547,14 @@ return {
 				elseif y < -22 and not s.fell then -- off the edge: it costs a heart, the rescue brings you back
 					s.fell = true
 					hurt(s, F, nil)
+				end
+				local calm = s.boomers[1]:GetAttribute("Resting") and s.boomers[2]:GetAttribute("Resting")
+				s.close = if calm and r < 28 and y < 12 then (s.close or 0) + dt else 0 -- hiding under his chin is no answer, unless you bring him something
+				if s.close > 1.5 then
+					s.close = 0
+					F.launch(outward(s, root.Position) * 44 + UP * 28)
+					say(s, "close")
+					Sfx.cue("boing", 0.9)
 				end
 				if not s.act then
 					s.act, s.at = table.remove(s.acts, 1), 0
@@ -563,7 +589,6 @@ return {
 				s.low.Enabled = r < 12
 			end
 			if s.mode ~= "asleep" and s.mode ~= "small" and s.mode ~= "over" and r > s.radius * 2.1 then
-				Juice.standBack(nil)
 				reset(s)
 			end
 		end
@@ -630,7 +655,7 @@ return {
 		-- the waves he makes, and the stars he sees
 		local n = 0
 		for _, t0 in s.waves do
-			local R = s.hingeR + (os.clock() - t0) * 33
+			local R = s.hingeR + (s.clock - t0) * 33
 			for q = 1, 36 do
 				n += 1
 				local w = s.wave[n]

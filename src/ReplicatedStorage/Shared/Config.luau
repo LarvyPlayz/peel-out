@@ -199,6 +199,8 @@ local Config = {
 	MapVersion = { Course_0 = 4, Course_1 = 4, Course_2 = 3, Course_3 = 3, Hub = 4 } :: { [string]: number }, -- +1 each for the v6 movement port (old times ran on old physics); Course_0 +1 more for the slide bar
 	-- UserIds allowed to moderate boards in chat: ";rmtime <userId> <mapId>", ";boardban <userId>", ";unban <userId>".
 	Admins = {} :: { number },
+	-- UserIds that may walk into every world without the bunches, like the owner (BunchService.CanEnter). Playtesting only: no other powers.
+	Testers = { 1997397874 } :: { number }, -- ShisuiUchi1ha
 	TagEnabled = false, -- owner: lobby is just a lobby for now; flip to true to bring tag rounds + the round banner back
 
 	-- Rides (docs/art-revamp2/parkour-features.md): catch in the air, ride a path in Physics state, exit via Juice.BounceFired.
@@ -481,7 +483,6 @@ Config.Features = {
 	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
 	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
 	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
-	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8 }, -- only FeatureMath's self-test still reads it: FeatureLib/Geyser keeps its own clock
 	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
 }
 
@@ -604,12 +605,12 @@ Config.WorldMap = {
 		StarChart = { title = "Star Chart", subtitle = "Every star pulls its own way", stars = 4, bunch = "SP_chart" },
 	},
 	Flagships = {
-		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", stars = 1, difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
-		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
-		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 18 },
-		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 19 },
-		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING", goldPrefix = "BP_", goldTotal = 4 },
-	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
+		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", stars = 1, difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM" },
+		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE" },
+		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES" },
+		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT" },
+		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING" },
+	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string } },
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }

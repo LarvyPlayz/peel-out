@@ -19,7 +19,7 @@ local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 
 type Key = { part: BasePart, n: number, lit: boolean, inside: boolean, shown: number }
-type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean }, keepAlive: boolean }
+type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean }, keepAlive: boolean, close: boolean? }
 local LIT, REACH = 0.35, 0.7
 
 local function paint(s: State, k: Key, on: boolean)
@@ -99,7 +99,8 @@ local function card(s: State, now: number, near: boolean)
 		if Card.owner() == s then Card.hide(s) end
 		return
 	end
-	if Card.owner() ~= nil and Card.owner() ~= s and s.count == 0 then return end
+	local who = Card.owner()
+	if who and who ~= s and (who.close or not s.close) then return end -- the one you are standing at goes first (a running Trial always is)
 	local letters, icon = s.m:GetAttribute("Letters"), tostring(s.m:GetAttribute("Icon") or "⭐")
 	local slots = {}
 	for i = 1, s.need do
@@ -143,7 +144,8 @@ return {
 	step = function(s: State, now: number, dt: number, F: any)
 		local root: BasePart?, hum: Humanoid? = F.root, F.hum
 		if not root or not hum then return end
-		if s.m:GetAttribute("Card") then card(s, now, Players.LocalPlayer:GetAttribute("Ride") ~= "Stage2D" and (s.m:GetAttribute("Near") and s.count > 0 or (root.Position - s.m:GetPivot().Position).Magnitude < (s.m:GetAttribute("Near") or 34))) end
+		s.close = (root.Position - s.m:GetPivot().Position).Magnitude < (s.m:GetAttribute("Near") or 34)
+		if s.m:GetAttribute("Card") then card(s, now, Players.LocalPlayer:GetAttribute("Ride") ~= "Stage2D" and (s.close or s.m:GetAttribute("Near") ~= nil and s.count > 0)) end
 		if s.solved or s.kind == "Smash" then return end
 		local window = tonumber(s.m:GetAttribute("Window"))
 		if window and s.count > 0 and now - s.first > window then fail(s) end
