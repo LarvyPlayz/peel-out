@@ -97,10 +97,11 @@ local function biomeSky(side: string, up: string, dn: string, stars: number): { 
 	return { SkyboxBk = s, SkyboxDn = d, SkyboxFt = s, SkyboxLf = s, SkyboxRt = s, SkyboxUp = u, StarCount = stars }
 end
 local JUNGLE: Preset = { -- Set 2 Vinewild: Ocarina-of-Time sunlit god-ray forest canopy with emerald-gold haze
-	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(106, 120, 112),
-		OutdoorAmbient = Color3.fromRGB(160, 174, 158), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
-		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.24 },
-	Atmosphere = { Density = 0.24, Offset = 0.22, Color = Color3.fromRGB(196, 232, 186), Decay = Color3.fromRGB(132, 178, 136), Glare = 0.35, Haze = 1.2 },
+	-- 2026-12-19: dark under the leaves and gold where the sun gets through (it was the same green everywhere)
+	Lighting = { ClockTime = 9.2, Brightness = 3.1, ExposureCompensation = 0.06, GeographicLatitude = 22, Ambient = Color3.fromRGB(82, 99, 101),
+		OutdoorAmbient = Color3.fromRGB(118, 138, 127), ColorShift_Top = Color3.fromRGB(255, 226, 150), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
+		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.18 },
+	Atmosphere = { Density = 0.29, Offset = 0.12, Color = Color3.fromRGB(206, 232, 178), Decay = Color3.fromRGB(104, 158, 128), Glare = 0.6, Haze = 1.8 },
 	BloomEffect = { Intensity = 0.26, Size = 32, Threshold = 1.44 },
 	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.07, Saturation = 0.02, TintColor = Color3.fromRGB(255, 252, 240) },
 	SunRaysEffect = { Intensity = 0.28, Spread = 0.85 },
@@ -162,9 +163,10 @@ local WEAVE: Preset = { -- Set 6 Flickerweave: luminous indigo twilight loom, ze
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(126, 120, 194) },
 	Sky = biomeSky("138557533239398", "119815473778779", "117402319400376", 0),
 }
-local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox with oak bounce and soft window rays
-	Lighting = { ClockTime = 14.1, Brightness = 2.6, ExposureCompensation = 0.12, GeographicLatitude = 12, Ambient = Color3.fromRGB(176, 160, 150),
-		OutdoorAmbient = Color3.fromRGB(190, 176, 164), ColorShift_Top = Color3.fromRGB(255, 226, 180), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
+local GIANTROOM: Preset = { -- GiantRoom: late afternoon. The sun stands where it comes in at the window and lies across the rug (the trees outside cast no
+	-- shadow, or it never would); less light from nowhere, so that it shows
+	Lighting = { ClockTime = 15.5, Brightness = 3.4, ExposureCompensation = 0.1, GeographicLatitude = 12, Ambient = Color3.fromRGB(150, 134, 134),
+		OutdoorAmbient = Color3.fromRGB(164, 148, 146), ColorShift_Top = Color3.fromRGB(255, 216, 160), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
 		EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.42, ShadowSoftness = 0.28 },
 	Atmosphere = { Density = 0.16, Offset = 0.2, Color = Color3.fromRGB(255, 234, 196), Decay = Color3.fromRGB(224, 186, 148), Glare = 0.3, Haze = 0.6 },
 	BloomEffect = { Intensity = 0.26, Size = 30, Threshold = 1.48 },

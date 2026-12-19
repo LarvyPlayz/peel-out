@@ -72,7 +72,7 @@ return function(W, _fetch)
 			pts[i] = V(p.X, p.Y + 1, p.Z)
 		end
 		W.crystals("throw", "LONG THROW", V(0, 2, -8), pts, 8)
-		W.bunch("throw", "Long Throw", "Three crystals on three rocks you cannot reach. You really cannot", -14, G(-14, -6, 14) + 4.8, -6)
+		W.bunch("throw", "Long Throw", "Three crystals on three rocks you cannot reach. You really cannot", 11, G(11, 6, 14) + 4.8, 6)
 	end)
 	game:GetService("ChangeHistoryService"):SetWaypoint("Foes")
 	return table.concat(out, "\n")

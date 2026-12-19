@@ -123,7 +123,7 @@ return function(W, _fetch)
 	W.ride("GrindRail", { L(-221, 221, 106), L(-221, 221, -20), L(-221, 221, -146) }, "C9973F", 2.2)
 	part("Garden", cf(-640, -60, 0), V(800, 8, 1200), "7FB55C", Enum.Material.Grass, { CanCollide = false })
 	for _, t in { { -380, -230, 4.2, "T_Tree_A" }, { -470, 10, 5, "T_Tree_B" }, { -360, 240, 3.8, "T_Tree_C" }, { -620, -140, 5.4, "T_Tree_C" }, { -600, 190, 5, "T_Tree_A" } } do
-		put(t[4], cf(t[1], -62, t[2], t[2]), { scale = t[3], ghost = true, solo = true })
+		put(t[4], cf(t[1], -62, t[2], t[2]), { scale = t[3], ghost = true, solo = true, noShadow = true }) -- no shadow: they stand between the sun and the window
 	end
 
 	---------------------------------------------------------------- big furniture

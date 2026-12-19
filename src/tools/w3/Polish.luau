@@ -50,6 +50,7 @@ return function(W, _fetch)
 		local all = map:GetDescendants()
 		-- the height chart by the door measures the toys now
 		for _, d in all do if d:IsA("Decal") and string.find(d.Texture, "122377449049288", 1, true) then d.Texture = "rbxassetid://82330467697043" table.insert(out, "height chart") end end
+		for _, d in all do if d:IsA("BasePart") and d.Position.X < 2160 then d.CastShadow = false end end -- the garden: it stood between the sun and the window
 		-- the marbles on the bed, where you can get them
 		local trial = map.Geometry:FindFirstChild("Trial_pillow")
 		for i, p in { V(122, 57.5, -84), V(152, 58.5, -108), V(197, 76, -74), V(197, 76, -142), V(146, 57.5, -138) } do
