@@ -23,8 +23,31 @@ Not done in Stage 0: the sock's stripes are still soft (vertex colours on a coar
 
 Not tested by anyone yet: a phone, two real players, the ring re-grab by feel, the fish by feel.
 
+## Stage 1a: done, deployed, played once (2026-12-19)
+
+The root cause of "the chatterbox can't damage you" and "no way to attack them": `Baddies` measured the touch with `far`, which counts height
+1.6 times over. A standing body's middle is 3 studs up, so `far` was never under 4.8, and teeth, acorns and blobs reach 4.1 at most. Nobody
+who was not sliding could be bumped or could stomp. The touch is measured along the floor now.
+
+| What | Where | Checked |
+|---|---|---|
+| Hearts: 3 while exploring, off in races and in The Big Peel | `Health.luau`, `Config.Combat` | 3 hits took 3 hearts, then the wipe back to the start pad with all 3 |
+| Tail spin: Q / click / R1 / SPIN, 0.28 s, reach 6, no velocity change | `Combat.client.luau`, pose in `BodyPose` (`twirl`), `PeelBody` | popped a tooth from 6 studs; the pose itself not seen from outside |
+| Bananarang: X / middle click / L1 / THROW, homes on what you look at, stuns 2.2 s | `Combat.client.luau` (`StunUntil` on the enemy; `RangHit` on a `RangSwitch`, which nothing reads yet) | thrown, came back, left a tooth dizzy |
+| Wind-up teeth: stop at 11, wind up 0.5 s, lunge at 34, rest 0.8 s, one at a time | `Baddies`, `Config.Combat.Teeth` | lunges hit; the turn-taking and the 34 were set after the pass and only boot-checked |
+| Heart drop from a pop when you are short (34%) | `Health.drop` | not seen |
+| Hint cards for both moves | `Config.Hints`, `Onboarding` | not seen |
+
+Standing still in the middle of the three teeth costs a heart about every 1.25 s (they still run into you between lunges). Numbers for the
+owner to tune by feel: `Config.Combat.Hearts`, `SafeTime`, `Teeth.*`, and the 1.1 s `bonkUntil` in `Baddies`.
+
+The Bananarang is the loose banana model for now and everybody has it (`RangFromStart`): the real one and the mini-boss that hands it over come
+with the W8_Foes art pack. Still to do in Stage 1: the other worlds' enemy behaviours, the new Giant Room toys, Big Chatter, switches, placement.
+
 ## Things found on the way (for later stages)
-- F is the Banana Finder in a world (Rewards.client). The tail spin needs another key.
+- F / R2 / click fire an active Peel Pop, and F is the Banana Finder in a world. A click also spins now: harmless, both happen.
+- The Studio tools put the camera type back to what it was when a call started. A long script that spans a stage fly-over leaves the play
+  camera frozen: pictures after that show the wrong place. Start probe scripts after the fly-over has ended.
 - `Deploy.luau` leaves "Weave" as plain Fabric on purpose (L2_Weave read as black dots up close). Not a bug.
 - Studio uploads only from the session's own folder: `Desktop/Robloxian Games/Peel Out/export`. `assets/export` is listed as shared but refused.
 - A fish on land flops three times and is a monkey again: probe scripts must put it in water within a second.
