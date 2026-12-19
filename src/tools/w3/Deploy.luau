@@ -138,7 +138,7 @@ function modes.look()
 		v.Parent = MS
 	end
 	for name, tile in { L2_Bark = 22, L2_Planks = 14, L2_Bronze = 12 } do (MS :: any)[name].StudsPerTile = tile end
-	for name, from in { PeelSkin = { "G4_Peel", 0.6 }, LooseBanana = { "K_Banana", 1.25 }, Bunch = { "K_Bunch", 1 }, FishKevin = { "E_FishKevin", 1.15 }, FishKevinTail = { "E_FishKevinTail", 1.15 }, Shrimp = { "T7_Shrimp", 1 }, StarBit = { "T7_StarBit", 1 }, IntroCart = { "I_Cart", 1 },
+	for name, from in { PeelSkin = { "G4_Peel", 0.6 }, LooseBanana = { "K_Banana", 1.25 }, Bunch = { "K_Bunch", 1 }, FishKevin = { "E_FishKevin", 1.15 }, FishKevinTail = { "E_FishKevinTail", 1.15 }, Shrimp = { "T7_Shrimp", 1 }, StarBit = { "T7_StarBit", 1 }, Padlock = { "N8_Padlock", 1.15 }, Bananarang = { "N8_Rang", 1.5 }, Heart = { "N8_Heart", 1 }, IntroCart = { "I_Cart", 1 },
 		IntroWheel = { "I_CartWheel", 1 }, IntroPile = { "I_BunchPile", 1 } } do
 		local m = SS.W3Assets[from[1]]:Clone()
 		m.Name = "body"

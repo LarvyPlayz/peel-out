@@ -56,6 +56,9 @@ export type Profile = {
 	badges: Flags, -- badges already awarded (saves a BadgeService call per join)
 	stats: { [string]: number }, -- lifetime counters for badges / analytics (finishes, medals, ...)
 	golden: Flags, -- golden bananas found (GoldenService, keyed by GoldenId)
+	charms: Flags, -- charms unlocked (Shared/Charms)
+	equippedCharm: string,
+	crates: number, -- Peel Crates earned and not opened yet (ShopService)
 }
 type Session = {
 	profile: Profile,
@@ -178,6 +181,9 @@ local function profileWithDefaults(raw: any): Profile
 		badges = {},
 		stats = {},
 		golden = {},
+		charms = {},
+		equippedCharm = "",
+		crates = 0,
 	}
 	fillDefaults(result, defaults)
 	result.v = 2
@@ -726,6 +732,7 @@ function DataService._selfTest()
 	assert(legacy.v == 2 and legacy.bananas == 91 and legacy.bananasEarned == 91, "v1 migration")
 	assert(legacy.xp == 27 and legacy.level == 4 and legacy.pbs.Course_1 == 30000, "v1 fields kept")
 	assert(legacy.streakDays == 3 and legacy.lastLoginDay == 12 and legacy.finders == 1, "v1 defaults")
+	assert(next(legacy.charms) == nil and legacy.equippedCharm == "" and legacy.crates == 0, "stage 2 defaults")
 	assert(legacy.boardBan == false and next(legacy.pbSplits) == nil and legacy.finishes.day == 0, "new defaults")
 	legacy.bananas = 40
 	legacy.pass.claimedFree["1"] = true

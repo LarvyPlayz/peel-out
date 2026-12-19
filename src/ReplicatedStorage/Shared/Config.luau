@@ -584,12 +584,13 @@ Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, colo
 Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
 -- The worlds, in the order bunches open them (need = bunches found anywhere). Total = bunches in it; the map builder asserts it.
 Config.Worlds = {
-	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 16 },
-	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
-	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 18 },
-	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 19 },
+	-- foes = how many of them tools/w3/Foes puts in (not the map's own builder, and not part of a race)
+	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 18, foes = 2 },
+	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 16, foes = 1 },
+	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 19, foes = 1 },
+	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 20, foes = 1 },
 	{ id = "BigPeel", name = "The Big Peel", prefix = "BP_", need = 40, total = 4 }, -- the boss: more than half of everything there is
-} :: { { id: string, name: string, prefix: string, need: number, total: number } }
+} :: { { id: string, name: string, prefix: string, need: number, total: number, foes: number? } }
 Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
 	Origin = Vector3.new(-4000, 200, 4000), -- Maps.WorldMap (tools/w3/WorldMap), walked by WorldMap.client
@@ -619,14 +620,17 @@ Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.2
 Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31, FlatView = 1.2 } -- FeatureLib/Stage2D, stage units. FlatView: a stage with attribute Flat is a screen (the laptop); the camera stands this far back and stays there, so you see the monitor round the game (1 = the screen fills the picture)
 -- Fighting (owner, 2026-12-19). Hearts: Health.luau. The tail spin and the Bananarang: Combat.client. What enemies do with them: FeatureLib/Baddies.
 -- The spin never changes your velocity, so no jump, medal time or record moves. NoHearts: worlds that keep their own count (the King).
--- RangFromStart: until the Giant Room's mini-boss hands it over, everybody has the Bananarang.
+-- RangFromStart = false: the thing under the bed in the Giant Room has the Bananarang (bunch GR_bed). true: everybody has it.
 Config.Combat = { Hearts = 3, SafeTime = 1, NoHearts = { BigPeel = true }, HeartDrop = 0.34, HeartLife = 12,
 	SpinTime = 0.28, SpinGap = 0.42, SpinReach = 6,
-	RangFromStart = true, RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	RangFromStart = false, RangBunch = "GR_bed", RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	Robot = { LungeAt = 13, Windup = 0.75, Lunge = 0.45, LungeSpeed = 3.2, Rest = 1.3, Wait = 0.7 }, -- the tin guard: puts his shield down while he rests
+	Jack = { Near = 15, Wind = 1.15, Out = 2.6, Rest = 1.6, Bite = 7.5, Rise = 78 }, -- jack-in-the-box: you come this near, the tune runs this long, he is out this long; Rise = studs his head throws you
+	Chatter = { Hits = 3, Wake = 30, Speed = 13, Windup = 0.85, Lunge = 0.75, LungeSpeed = 50, Stuck = 3.2, Faster = 0.16 }, -- Big Chatter: every hit makes him this much quicker
 	Teeth = { LungeAt = 11, Windup = 0.5, Lunge = 0.38, LungeSpeed = 2, Rest = 0.8, Wait = 0.7 } } -- wind-up teeth: this near they stop, wind up (the tell), throw themselves at you (x their walk: 34, a sprint is 36.6, so running gets you clear), and need a rest. Wait: one at a time, the others hold back this long after it
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
 Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it
-Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
+Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 6 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Bounce = 44, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
@@ -687,5 +691,53 @@ Config.Rewards = {
 	GiftRound = 3600,
 	Gifts = { { at = 120, bananas = 60 }, { at = 420, finders = 1 }, { at = 900, bananas = 150 }, { at = 1500, finders = 1, bananas = 80 }, { at = 2400, bananas = 320 }, { at = 3300, finders = 2, bananas = 600 } },
 } :: { [string]: any }
+
+-- Stage 2 and 4
+-- Peel Crates (ShopService decides, Rewards.client shows). Same shape as Config.Shop.Eggs, plus a line; a pool holds pets (Config.Pets.Kinds),
+-- trails (Config.Shop.Trails), poses (Shared/Poses) and skins (Shared/Skins). odds = % per rarity, split evenly over that rarity's things: the
+-- numbers are picked so every thing's own % is exact and the list adds up to 100 (self-test). Change a pool, change the odds with it.
+local crateFrom = {
+	Common = { "trail_cloud", "trail_mint", "puffling", "pebble_pup", "crate_unripe", "crate_photo" },
+	Rare = { "trail_cyan", "trail_pink", "hold_flex", "kitefin", "prism_frog", "crate_npc", "crate_berry" },
+	Epic = { "trail_lavender", "hold_bounce", "hold_zen", "breezy_fox", "geode_bat", "crate_micro" },
+	Legendary = { "hold_spin", "storm_owl", "crystal_stag", "crate_chrome" },
+	Mythic = { "hold_aura", "comet_cat", "aurora_drake", "crate_404" },
+} :: { [string]: { string } }
+local function crate(id: string, name: string, line: string, currency: string, cost: number, pct: { [string]: number }, productId: number?, fallback: number?): any
+	local odds, pool = {}, {}
+	for _, rarity in { "Common", "Rare", "Epic", "Legendary", "Mythic" } do
+		if pct[rarity] then
+			table.insert(odds, { rarity = rarity, pct = pct[rarity] })
+			for _, thing in crateFrom[rarity] do table.insert(pool, thing) end
+		end
+	end
+	return { id = id, name = name, line = line, currency = currency, cost = cost, odds = odds, pool = pool, productId = productId, fallbackBananas = fallback }
+end
+Config.Crates = {
+	List = {
+		crate("crate_peel", "Peel Crate", "It was behind a shop. It is yours now.", "Bananas", 300, { Common = 54, Rare = 31.5, Epic = 12, Legendary = 2.2, Mythic = 0.3 }),
+		crate("crate_heavy", "Heavy Crate", "Heavier. That has to mean something.", "Bananas", 600, { Common = 30, Rare = 42, Epic = 21, Legendary = 6, Mythic = 1 }),
+		crate("crate_nice", "The Nice Crate", "No common things in it. It has standards.", "Bananas", 1000, { Rare = 49, Epic = 36, Legendary = 12, Mythic = 3 }),
+		crate("crate_royal", "Royal Crate", "The King packed it himself. Epic or better.", "Robux", 99, { Epic = 60, Legendary = 32, Mythic = 8 }, 0, 1200), -- id 0 = not created yet, hidden. The last number: bananas instead, if Roblox says no crates for this player after all
+	} :: { any },
+	Free = "crate_peel", -- what an earned crate is
+	TrailRarity = { trail_cloud = "Common", trail_mint = "Common", trail_cyan = "Rare", trail_pink = "Rare", trail_lavender = "Epic" } :: { [string]: string },
+	Refund = { Common = 60, Rare = 120, Epic = 300, Legendary = 900, Mythic = 2500 } :: { [string]: number }, -- bananas for one you already have
+	Shout = { Legendary = true, Mythic = true } :: { [string]: boolean }, -- the whole server hears about these...
+	ReelTime = 5.6, -- ...once the reel (this long) has stopped on your own screen
+	-- earned: the first enemy popped, each of these boss bunches, day 7 of the calendar, every LevelStep levels, DuelWins in a row (once a day)
+	Bosses = { "GR_bed", "BP_king" }, LevelStep = 5, DuelWins = 3,
+}
+-- over your head: the first one you have. bunch = a bunch you found, stat = a counter in profile.stats
+Config.Titles = {
+	{ id = "clean", text = "Beat the King. Not a scratch", rarity = "Mythic", bunch = "BP_clean" },
+	{ id = "king", text = "Beat the King", rarity = "Legendary", bunch = "BP_king" },
+	{ id = "unhurt", text = "Cannot Be Touched", rarity = "Epic", stat = "unhurt" },
+} :: { { id: string, text: string, rarity: string, bunch: string?, stat: string? } }
+Config.PetReach = { Common = 12, Rare = 16, Epic = 20, Legendary = 26, Mythic = 34 } :: { [string]: number } -- studs: how far the first pet goes for what an enemy dropped
+Config.ClaimGap = 0.8 -- s between two claims of the same kind that a client may send (pops, stuns, hits)
+-- Out of hearts: an ad or this product fills them where you stand (AdOffer). Never in the shop list: it is only good for anything right there
+table.insert(Config.Shop.Products, { key = "HeartRefill", id = 0, name = "Heart Refill", desc = "All your hearts back, right where you are", robux = 10, bananas = 0, hearts = true } :: any)
+Config.AdOffer = { AskTime = 8, AskGap = 120, DuelTime = 12 } -- s: how long the question stands, and not again for this long; the offer after a duel
 
 return Config

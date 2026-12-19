@@ -3,7 +3,8 @@
 -- Remote "Race" C->S: ("solo", worldId) | ("quit") | ("challenge", userId, worldId) | ("accept") | ("decline") | ("quick", worldId).
 -- S->C { kind = "invite", from, name, world } | { kind = "waiting" } | { kind = "go", world, foe, foeName, at, target } |
 -- { kind = "score", me, foe } | { kind = "over", won, foeName, reward, foe, world } | { kind = "info", text }.
--- Player attributes: Racing (bunches are back, nothing cuts away, the clock may run), DuelFoe (userId), RaceHold (server time of GO).
+-- Player attributes: Racing (bunches are back, nothing cuts away, the clock may run), DuelFoe (userId), RaceHold (server time of GO),
+-- DuelStreak (wins in a row this visit; leaving ends it, so nobody saves one by pulling the plug). Titles.client shows it, RewardService pays it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config) :: any
@@ -41,6 +42,7 @@ local function over(d: Duel, winner: Player?)
 			local reward = EconomyService.Grant(p, if won then C.Win else C.Lose, "finish")
 			local profile = DataService.Get(p)
 			if profile and won then profile.stats.duelWins = (profile.stats.duelWins or 0) + 1 end
+			if winner and d.live then p:SetAttribute("DuelStreak", if won then ((p:GetAttribute("DuelStreak") :: number?) or 0) + 1 else nil) end -- a tie, or one that never started, changes nothing
 			local foe = other(d, p)
 			remote:FireClient(p, { kind = "over", won = won, foe = foe.UserId, foeName = foe.DisplayName, reward = reward, world = d.world, wins = profile and profile.stats.duelWins or 0 })
 		end

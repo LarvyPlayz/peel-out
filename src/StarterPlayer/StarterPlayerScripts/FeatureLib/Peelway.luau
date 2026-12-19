@@ -1,6 +1,7 @@
 --!strict
--- The Peelway (tag "Peelway"): the one thing that is the same in every world. A giant banana bud; come near and its four peels fold open, hop in,
--- they zip shut, and you are somewhere else. Children: Models "Petal1".."Petal4" (pivot = hinge). Attributes:
+-- The Peelway (tag "Peelway"): the one thing that is the same in every world. Two carved bananas lean together over a stone round, and what turns
+-- between them is not here: come near and it opens wide, walk in, and you are somewhere else. (It was a closed banana bud until 2026-12-19; the
+-- owner found it ugly.) Children: Models "Gate" and "Swirl" (pivot = its middle, it turns round its own z). Attributes:
 --   Link   another Peelway of this map with the same Link: in here, out there (both ways)
 --   Home   the way out of a world: opens the world map
 --   Out    Vector3, how it throws you out (default: up and along its LookVector)
@@ -13,14 +14,26 @@ local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Pop = require(Scripts:WaitForChild("Pop")) :: any
 
 local me = Players.LocalPlayer
-local OPEN, NEAR, MOUTH = math.rad(-98), 24, 4.6
+local NEAR, IDLE = 24, 0.62 -- studs; how open it stands when nobody is near
 local all: { any } = {}
 local busy = false
 local UP = Vector3.yAxis
 
-local function swing(s: any)
-	for i, p in s.petals do
-		p:PivotTo(s.hinges[i] * CFrame.Angles(OPEN * s.k, 0, 0))
+-- the turning thing in a gate: { parts, size, at }. k = how open (0 = shut, 1 = wide)
+local function swirlOf(m: Model): any
+	local w: any = { m = m, at = m:GetPivot(), parts = {}, scale = m:GetScale() }
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then w.parts[d] = { size = d.Size, rel = w.at:ToObjectSpace(d.CFrame) } end
+	end
+	return w
+end
+local function drawSwirl(w: any, k: number, now: number)
+	local q = math.max(k, 0.02)
+	local turn = w.at * CFrame.Angles(0, 0, -now * (0.9 + 1.5 * math.min(k, 1)))
+	for p, d in w.parts do
+		p.Size = Vector3.new(d.size.X * q, d.size.Y * q, d.size.Z)
+		p.CFrame = turn * (d.rel.Rotation + d.rel.Position * q)
+		p.LocalTransparencyModifier = if k < 0.03 then 1 else 0
 	end
 end
 local function outOf(s: any): Vector3
@@ -32,7 +45,7 @@ local function spit(s: any, F: any)
 	s.k, s.v, s.hush = 0.1, 16, os.clock() + 1.1
 	Sfx.cueAt("boing", s.cf.Position, 0.9)
 	Sfx.cueAt("mini", s.cf.Position, 1)
-	F.puff(s.cf.Position + UP * 4, Color3.fromHex("FFE27A"), 22)
+	F.puff(s.mid, Color3.fromHex("7FF6E2"), 24)
 	Juice.bump(0.35)
 end
 
@@ -43,14 +56,14 @@ local function hopIn(s: any, hum: Humanoid, root: BasePart, F: any)
 	local body = RideBody.start(hum, root, "Peelway", Vector3.new(look.X, 0.001, look.Z).Unit)
 	body.maxStepDist = 1e5
 	local from, t0, home = root.Position, os.clock(), s.m:GetAttribute("Home") == true
-	local goal = s.cf.Position + UP * 1.5
+	local goal = s.mid
 	s.ride = { body = body, from = from, goal = goal, t0 = t0 }
 	s.shut = true
 	Sfx.cue("slip", 1.25)
 	task.delay(0.2, function()
 		if not s.ride then return end
 		Sfx.cueAt("close", s.cf.Position, 1.4)
-		Pop.iris(function() return s.cf.Position + UP * 5 end, function()
+		Pop.iris(function() return s.mid end, function()
 			local r = s.ride
 			s.ride, s.shut, busy = nil, false, false
 			if not r or RideBody.lost(r.body) then
@@ -84,9 +97,9 @@ Juice.ResetFired.Event:Connect(drop)
 me:GetAttributeChangedSignal("InCourse"):Connect(drop)
 me:GetAttributeChangedSignal("Racing"):Connect(drop)
 
-local Peelway = {}
+local Peelway = { swirlOf = swirlOf, drawSwirl = drawSwirl, IDLE = IDLE }
 local toolbox: any = nil
--- put yourself inside the bud a world starts with (it has to be there), and later let it throw you out
+-- put yourself inside the gate a world starts with (it has to be there), and later let it throw you out
 function Peelway.homeOf(map: Instance): any
 	for _, s in all do if s.m.Parent and s.m:GetAttribute("Home") and s.m:IsDescendantOf(map) then return s end end
 	return nil
@@ -110,11 +123,9 @@ for k, v in {
 	tags = { "Peelway" },
 	attach = function(m: Instance, _tag: string, F: any): any
 		toolbox = F
-		local s: any = { m = m, cf = (m :: Model):GetPivot(), petals = {}, hinges = {}, k = 0, v = 0, hush = 0, shut = false, seed = math.random() * 9, keepAlive = false, link = m:GetAttribute("Link") }
-		for i = 1, 4 do
-			local p = m:WaitForChild("Petal" .. i, 10) :: Model
-			s.petals[i], s.hinges[i] = p, p:GetPivot()
-		end
+		local s: any = { m = m, cf = (m :: Model):GetPivot(), k = 0, v = 0, hush = 0, shut = false, seed = math.random() * 9, keepAlive = false, link = m:GetAttribute("Link") }
+		s.swirl = swirlOf(m:WaitForChild("Swirl", 10) :: Model)
+		s.mid, s.size = s.swirl.at.Position, s.swirl.scale
 		if s.link then
 			for _, o in all do
 				if o.link == s.link and o.m.Parent and o.m.Parent == m.Parent then s.other, o.other = o, s end
@@ -125,29 +136,26 @@ for k, v in {
 	end,
 	step = function(s: any, now: number, dt: number, F: any)
 		local r = s.ride
-		if r then -- a hop over the lip, then down and round
+		if r then -- pulled off your feet, in and round
 			local u = math.clamp((os.clock() - r.t0) / 0.3, 0, 1)
-			local at = r.from:Lerp(r.goal, u) + UP * math.sin(u * math.pi) * 4.5
+			local at = r.from:Lerp(r.goal, u * u)
 			RideBody.driveCF(r.body, (at - r.body.root.Position) * math.min(24, 1 / math.max(dt, 1e-3)), CFrame.Angles(0, u * 9, 0), dt, 20)
 		end
 		local root, hum = F.root, F.hum
 		local d = if root then root.Position - s.cf.Position else Vector3.one * 1e4
 		local flat = Vector3.new(d.X, 0, d.Z).Magnitude
 		local works = (s.other or s.m:GetAttribute("Home")) and not me:GetAttribute("Racing")
-		local want = if s.shut or not works then 0 elseif flat < NEAR and math.abs(d.Y) < 26 or os.clock() < s.hush then 1 else 0
-		if want == 1 and s.want == 0 and flat < NEAR then Sfx.cueAt("open", s.cf.Position, 1.2) end
+		local want = if s.shut or not works then 0 elseif flat < NEAR and math.abs(d.Y) < 26 or os.clock() < s.hush then 1 else IDLE
+		if want == 1 and s.want == IDLE and flat < NEAR then Sfx.cueAt("open", s.cf.Position, 1.2) end
 		s.want = want
-		-- a springy hinge: it overshoots a little when it opens and shivers while it is shut
+		-- springy: it overshoots a little when it opens, and breathes
 		s.v += ((want - s.k) * (if s.shut then 420 else 150) - s.v * (if s.shut then 30 else 13)) * math.min(dt, 0.03)
 		s.k += s.v * math.min(dt, 0.03)
 		if s.k < 0 then s.k, s.v = 0, math.abs(s.v) * 0.25 end
-		local beat = (now * 0.4 + s.seed) % 2.4
-		local shiver = if want == 0 and beat < 0.35 then 0.035 * math.abs(math.sin(beat / 0.35 * math.pi * 3)) else 0.02 * math.sin(now * 2.2 + s.seed) * s.k
-		s.k += shiver
-		swing(s)
-		s.k -= shiver
+		drawSwirl(s.swirl, s.k * (1 + 0.035 * math.sin(now * 2.2 + s.seed)), now + s.seed)
 		if not works or busy or r or not (root and hum) or os.clock() < s.hush or not RideBody.open() then return end
-		if flat < MOUTH and d.Y > 0 and d.Y < 9 and s.k > 0.5 then hopIn(s, hum, root, F) end
+		local q = s.cf:PointToObjectSpace((root :: BasePart).Position) / s.size -- through the opening, from either side
+		if math.abs(q.X) < 3.9 and math.abs(q.Z) < 1.9 and q.Y > 0 and q.Y < 13 and s.k > 0.5 then hopIn(s, hum, root, F) end
 	end,
 } :: { [string]: any } do (Peelway :: any)[k] = v end
 return Peelway

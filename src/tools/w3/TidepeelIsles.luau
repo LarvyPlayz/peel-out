@@ -11,7 +11,7 @@ return function(W, _fetch)
 	local terrain = workspace.Terrain
 	local PI = math.pi
 	local O = V(12000, 200, 6000)
-	W.map("TidepeelIsles", O, { DisplayName = "Tidepeel Isles", LightingPreset = "ISLES", FinishLast = false, FallDepth = 240, Goal = "Find all 18 bunches, over the water and under it" })
+	W.map("TidepeelIsles", O, { DisplayName = "Tidepeel Isles", LightingPreset = "ISLES", FinishLast = false, FallDepth = 240, Goal = "Find all 19 bunches, over the water and under it" })
 	local solo, ghost = { solo = true }, { solo = true, ghost = true }
 	local rng = Random.new(11)
 	local SAND = "F0D7A0"

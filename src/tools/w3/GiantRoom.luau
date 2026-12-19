@@ -10,7 +10,7 @@ return function(W, _fetch)
 	local CS = game:GetService("CollectionService")
 	local PI = math.pi
 	W.map("GiantRoom", V(2400, 220, 6000), { DisplayName = "The Giant Room", LightingPreset = "GIANTROOM", FinishLast = false,
-		Goal = "Find all 16 bunches around the bedroom" })
+		Goal = "Find all 18 bunches around the bedroom" })
 
 	---------------------------------------------------------------- the room: 460 x 380 x 250
 	local PL, SM = Enum.Material.Plaster, Enum.Material.SmoothPlastic
@@ -89,6 +89,7 @@ return function(W, _fetch)
 		local along = math.max(w[3], w[4])
 		for i = 1, math.floor(along / 24) do
 			local o = -along / 2 + (i - 0.5) * along / math.floor(along / 24)
+			if i > 1 then W.wallPanel(w, o - along / math.floor(along / 24) / 2) end
 			part("PanelBatten", cf(w[1] + (if w[3] > 2 then o else 0), 32, w[2] + (if w[3] > 2 then 0 else o)), V(if w[3] > 2 then 3 else 2.8, 40, if w[3] > 2 then 2.8 else 3), "FBF6EC", Enum.Material.SmoothPlastic)
 		end
 	end
@@ -109,7 +110,7 @@ return function(W, _fetch)
 		d.Face, d.Texture, d.Parent = Enum.NormalId.Front, "rbxassetid://" .. id, p
 	end
 	drawing("139466700842705", cf(-62, 25, 188.2), 62, 36.4)                  -- beside the dresser, where nobody would look
-	drawing("122377449049288", cf(146, 27, 188.2), 35, 47)                     -- by the door: how tall am I now
+	drawing("82330467697043", cf(146, 27, 188.2), 35, 47)                      -- by the door: somebody measured the toys. KEVIN's line is at your head
 	drawing("139466700842705", cf(60, 26, -188.2, 180), 58, 34)               -- behind the bed
 	W.board(cf(-69, 10.6, 33, -45, 8), V(16, 20.6, 0.5), "FFF6DF", "4A3A2A", Enum.Material.Cardboard)
 	part("BoardLeg", cf(-69, 6.3, 33, -45, -24) * CFrame.new(0, 0, 5.5), V(5, 18, 0.4), "E8D8B4", Enum.Material.Cardboard)
@@ -122,7 +123,7 @@ return function(W, _fetch)
 	W.ride("GrindRail", { L(-221, 221, 106), L(-221, 221, -20), L(-221, 221, -146) }, "C9973F", 2.2)
 	part("Garden", cf(-640, -60, 0), V(800, 8, 1200), "7FB55C", Enum.Material.Grass, { CanCollide = false })
 	for _, t in { { -380, -230, 4.2, "T_Tree_A" }, { -470, 10, 5, "T_Tree_B" }, { -360, 240, 3.8, "T_Tree_C" }, { -620, -140, 5.4, "T_Tree_C" }, { -600, 190, 5, "T_Tree_A" } } do
-		put(t[4], cf(t[1], -62, t[2], t[2]), { scale = t[3], ghost = true, solo = true })
+		put(t[4], cf(t[1], -62, t[2], t[2]), { scale = t[3], ghost = true, solo = true, noShadow = true }) -- no shadow: they stand between the sun and the window
 	end
 
 	---------------------------------------------------------------- big furniture
@@ -453,13 +454,14 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- the toy theatre (2D stage): the xylophone is its orchestra, and its last note leads to the tube
 	local T0 = V(-141, 36, 178)
+	local function THEATRE_DOOR(stage: CFrame): CFrame return stage * CFrame.new(38, -36, -12.5) end
 	local stageCF = CFrame.lookAt(L(T0.X, T0.Y, T0.Z), L(T0.X, T0.Y, 0)) -- out toward the audience
 	put("A_Theatre", stageCF, { ghost = true, solo = true })
 	W.solid(stageCF, 1, { { -54, 27, -11, 54, 36, 10 }, { -52, -36, -11, 52, -25, 10 }, { -52, -25, 7, 52, 27, 10 }, { -52, -25, -10, -43, 27, 7 }, { 43, -25, -10, 52, 27, 7 } })
 	put("A_Sign", stageCF * CFrame.new(6, 36, 5), { ghost = true, solo = true, glow = 0.5 })
 	local stage = W.FK.stage2d({
-		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -13), exit = Vector2.new(-33, 16.5), banana = "theatre",
-		door = "Hole", entryMouth = L(-92, 3.4, 138.8), exitMouth = L(T0.X - 33, 77, 178), exitFling = V(15, 34, -2),
+		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -16.8), exit = Vector2.new(-33, 16.5), banana = "theatre",
+		door = "Hole", entryMouth = (THEATRE_DOOR(stageCF) * CFrame.new(0, 3.1, -1.1)).Position, exitMouth = L(T0.X - 33, 77, 178), exitFling = V(15, 34, -2),
 		items = {
 			{ x = 33.5, y = -21.5, w = 17, h = 6, kind = "solid" }, -- dock
 			{ x = 8, y = -18.4, w = 14, h = 2.4, kind = "solid", move = { dx = 10, dy = 0, period = 5, phase = 0 } }, -- steamer
@@ -481,7 +483,6 @@ return function(W, _fetch)
 		return m
 	end
 	on("A_Dock", 33.5, -21.5)
-	on("A_Elbow", 38, -14.8)
 	on("A_Boat", 8, -18.4, nil, 2)
 	on("A_Rock", -12, -19.2)
 	on("A_Drum", -25.5, -17)
@@ -492,7 +493,6 @@ return function(W, _fetch)
 	on("A_CloudD", 24, 5.6)
 	on("A_Plank", -4, 15.6)
 	on("A_Plank", -29, 12.2)
-	on("A_Chimney", -33, 18.4)
 	for i, w in { { "A_WaveB", -1.2, -21.6, 2.6 }, { "A_WaveA", -3.6, -22.2, -2.2 }, { "A_WaveB", -6.2, -23.4, 1.8 } } do
 		local m = on(w[1], 0, w[3], w[2])
 		m:SetAttribute("Offset", V(w[4], 0, 0))
@@ -507,11 +507,12 @@ return function(W, _fetch)
 		local l = Instance.new("SpotLight")
 		l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("FFF6E0"), 45, 110, 1.6, Enum.NormalId.Front, part("StageLight", stageCF * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 	end
-	-- the way in: somebody cut Kevin out of a sheet of wrapping paper. Walk into the hole and you are paper too
-	_ = W.cut("Paper", cf(-92, 0, 140), "FF86B2")
-	put("G_Crayon", cf(-84, 1.6, 132, 60, 90), { solo = true, ghost = true }) -- and the crayon he did it with
-	W.spot("ToyTheatre", cf(-92, 2, 118, 180))
-	put("K7_CutPaper", cf(T0.X - 33, 72.4, 184, 0, 90), { solo = true, ghost = true, scale = 0.9 }) -- out through the roof the same way
+	-- the way in: the theatre's stage door. Somebody cut Kevin out of a sheet of paper and taped it to the front of the stage, right under the spot
+	-- where you come on. Walk into the hole and you are paper too. On stage you step out of the same sheet, and leave through the next one.
+	_ = W.cut("Paper", THEATRE_DOOR(stageCF), "FF86B2", 0.9)
+	W.spot("ToyTheatre", THEATRE_DOOR(stageCF) * CFrame.new(0, 2, -21) * CFrame.Angles(0, PI, 0))
+	for _, d in { { 38, -18.5 }, { -33, 12.95 } } do put("K7_CutPaper", stageCF * CFrame.new(d[1], d[2], -1.2), { solo = true, ghost = true, scale = 0.52 }) end -- he walks on through one and off through the other
+	put("K7_CutPaper", cf(T0.X - 33, 72.4, 183, 0, 90), { solo = true, ghost = true, scale = 0.9 }) -- it comes out flat on the roof, clear of the wall
 
 	---------------------------------------------------------------- behind the skirting board: the mouse is out
 	put("A_MouseArch", cf(14, 0, -189.4), { ghost = true, solo = true })
@@ -539,8 +540,9 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- wind-up teeth loose by the door, guarding one
 	for _, t in { { 112, 108 }, { 72, 152 }, { 118, 154 } } do W.baddie("Teeth", t[1], 0, t[2], 26, "teeth") end
-	-- a trial on the bed: everything on it bounces
-	W.snap(W.trial("pillow", cf(88, 51.6, -108, 90), { V(120, 60, -84), V(150, 72, -112), V(197, 78, -142), V(197, 78, -74), V(140, 66, -140) }, 22, "Marble"))
+	-- a trial on the bed. Three lie on the quilt within a jump (feet to fingertips is 13 studs up there); the two over the pillows need the pillows.
+	-- They used to hang 14 and 20 up with nothing under them that bounces: nobody could get them
+	W.snap(W.trial("pillow", cf(88, 51.6, -108, 90), { V(122, 57.5, -84), V(152, 58.5, -108), V(197, 76, -74), V(197, 76, -142), V(146, 57.5, -138) }, 26, "Marble"))
 	W.sign(34, 0, -176, 160)
 	W.raceArch(-38, 0, 44, 180)
 

@@ -1,25 +1,29 @@
 --!strict
--- Reasons to come back, and what they buy: skins (Shared/Skins), bunch poses (Shared/Poses), the daily crate, timed gifts and Banana Finders.
--- Remote "Rewards" C->S (action, argument); "RewardState" S->C (full state, or an event: { event = "crate" | "gift" | "skin" | "finder" }).
--- Every clock and every price is checked here; the client only draws. Nothing sold touches speed, jumps or times. Rewarded ads grant the
--- Finder developer product through ShopService's ProcessReceipt, so an ad and a purchase take the same, saved path.
+-- Reasons to come back, and what they buy: skins (Shared/Skins) and the charm each one brings (Shared/Charms), bunch poses (Shared/Poses), the
+-- daily crate, timed gifts, Banana Finders, the Peel Crates you earn (ShopService opens them) and the title over your head (Config.Titles).
+-- Remote "Rewards" C->S (action, argument); "RewardState" S->C (full state, or an event: { event = "crate" | "gift" | "skin" | "finder" | "reel"... }).
+-- Every clock and every price is checked here; the client only draws. Nothing sold touches a time. Rewarded ads grant a developer product
+-- (a Finder, or a Heart Refill) through ShopService's ProcessReceipt, so an ad and a purchase take the same, saved path. Never anything random.
 local AdService = game:GetService("AdService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config) :: any
+local Charms = require(ReplicatedStorage.Shared.Charms)
 local Skins = require(ReplicatedStorage.Shared.Skins)
 local Poses = require(ReplicatedStorage.Shared.Poses)
 local DataService = require(script.Parent.DataService) :: any
 local EconomyService = require(script.Parent.EconomyService) :: any
 local BunchService = require(script.Parent.BunchService) :: any
+local ShopService = require(script.Parent.ShopService) :: any
 
-local C = Config.Rewards
+local C, K = Config.Rewards, Config.Crates
+local JET = Color3.fromHex("FF8A3D") -- what Jet Peel leaves behind
 
 local RewardService = {}
 local state: RemoteEvent
-local session: { [Player]: { start: number, claimed: { [number]: boolean }, round: number, busy: boolean } } = {}
+local session: { [Player]: { start: number, claimed: { [number]: boolean }, round: number, busy: boolean, met: boolean } } = {} -- met: the goals have been looked at once
 
 -- which gift round a player is in and how far into it: gifts start over every C.GiftRound seconds
 local function gift(start: number, now: number): (number, number)
@@ -49,6 +53,61 @@ local function met(profile: any, goal: string?): boolean
 	return n ~= nil and BunchService.Count(profile) >= n
 end
 
+-- charms: yours once the skin is (or the goal is met), and then for good. Says which ones are new.
+local function unlockCharms(p: any): { string }
+	local new = {}
+	for _, c in Charms.List do
+		if not p.charms[c.id] and (if c.earn then met(p, c.earn) else owned(p, Skins.ById[c.skin])) then
+			p.charms[c.id] = true
+			table.insert(new, c.id)
+		end
+	end
+	return new
+end
+local function canWear(p: any, id: any): boolean
+	return id == "" or (type(id) == "string" and Charms.ById[id] ~= nil and p.charms[id] == true)
+end
+local function wearCharm(player: Player, p: any, id: string?)
+	if id then p.equippedCharm = id end
+	local on = if p.equippedCharm ~= "" and canWear(p, p.equippedCharm) then p.equippedCharm else nil
+	player:SetAttribute("Charm", on)
+	ShopService.Streak(player, "JetTrail", if on == "JetPeel" then JET else nil, -0.4, -2.4)
+end
+-- the first charm goes on by itself: something you earned has to change something, right now
+local function charmsNow(player: Player, p: any): { string }
+	local new = unlockCharms(p)
+	if #new > 0 and p.equippedCharm == "" then wearCharm(player, p, new[1]) end
+	return new
+end
+
+-- Peel Crates this profile has earned and not been given: how many, and it is written down that they were.
+local function crateGifts(p: any, streak: number, day: number): number
+	local n, st = 0, p.stats
+	local function once(key: string, mark: number)
+		if st[key] ~= mark then
+			st[key] = mark
+			n += 1
+		end
+	end
+	if (st.pops or 0) > 0 then once("crate:pop", 1) end
+	for _, id in K.Bosses do if p.golden[id] then once("crate:" .. id, 1) end end
+	if p.calendar.streakIndex == 7 then once("crate:week", p.calendar.lastClaimDay) end
+	if streak >= K.DuelWins then once("crate:duel", day) end -- once a day: two friends can lose on purpose all evening
+	local steps, had = p.level // K.LevelStep, st["crate:level"] or 0
+	if steps > had then
+		st["crate:level"] = steps
+		n += steps - had
+	end
+	return n
+end
+
+local function titleOf(p: any): string?
+	for _, t in Config.Titles do
+		if t.bunch and p.golden[t.bunch] or t.stat and (p.stats[t.stat] or 0) > 0 then return t.id end
+	end
+	return nil
+end
+
 local function push(player: Player, event: { [string]: any }?)
 	local p, s = DataService.Get(player), session[player]
 	if not p or not s then return end
@@ -61,7 +120,7 @@ local function push(player: Player, event: { [string]: any }?)
 	local product = Config.Shop.Products
 	local adId = 0
 	for _, pr in product do if pr.finders then adId = pr.id end end
-	state:FireClient(player, { bananas = p.bananas, earned = p.bananasEarned, skins = list, skin = p.equippedSkin, poses = poses, pose = p.pose, finders = p.finders, crate = { index = index, ready = canClaim },
+	state:FireClient(player, { bananas = p.bananas, earned = p.bananasEarned, skins = list, skin = p.equippedSkin, charms = p.charms, charm = p.equippedCharm, poses = poses, pose = p.pose, finders = p.finders, crate = { index = index, ready = canClaim },
 		gifts = { start = s.start, round = s.round, claimed = s.claimed }, finderProduct = adId > 0, event = event })
 end
 
@@ -69,12 +128,22 @@ end
 local function checkGoals(player: Player)
 	local p = DataService.Get(player)
 	if not p then return end
+	local s = session[player]
+	if s and not s.met then -- what they already had when they came in: said once, but nothing is put on for them
+		s.met = true
+		local new = unlockCharms(p)
+		if #new > 0 then push(player, { kind = "charm", id = new[1] }) end
+	end
 	for _, skin in Skins.List do
 		if skin.earn and not owned(p, skin) and met(p, skin.earn) then
 			p.skins[skin.id] = true
+			charmsNow(player, p)
 			push(player, { kind = "skin", id = skin.id })
 		end
 	end
+	for _, id in charmsNow(player, p) do push(player, { kind = "charm", id = id }) end -- one that came without a skin
+	ShopService.GiveCrates(player, crateGifts(p, (player:GetAttribute("DuelStreak") :: number?) or 0, os.time() // 86400))
+	player:SetAttribute("Title", titleOf(p))
 	for _, pose in Poses.List do
 		if pose.earn and not ownsPose(p, pose) and met(p, pose.earn) then
 			p.poses[pose.id] = true
@@ -97,6 +166,7 @@ function act.skin(player, p, id)
 	local skin = Skins.ById[id]
 	if not skin then return end
 	if not owned(p, skin) then
+		if skin.crate and not ShopService.Restricted(player) then return end -- out of a crate, unless crates are not for this player: then the price is the price
 		if not skin.cost or not EconomyService.Spend(player, skin.cost, "skin") then
 			push(player, { kind = "poor", need = skin.cost })
 			return
@@ -104,11 +174,17 @@ function act.skin(player, p, id)
 		p.skins[id] = true
 		p.equippedSkin = id
 		dress(player)
+		charmsNow(player, p)
 		push(player, { kind = "skin", id = id })
 		return
 	end
 	p.equippedSkin = id
 	dress(player)
+	push(player)
+end
+function act.charm(player, p, id) -- "" takes it off
+	if not canWear(p, id) then return end
+	wearCharm(player, p, id)
 	push(player)
 end
 function act.pose(player, p, id)
@@ -156,15 +232,17 @@ function act.buyFinder(player, p)
 		push(player, { kind = "poor", need = C.FinderCost })
 	end
 end
--- "Watch an ad for a Banana Finder". Roblox shows the ad and, if it is watched to the end, sends the product's receipt.
-function act.ad(player)
+-- "Watch an ad for a Banana Finder" (what = nil) or for all your hearts ("hearts"): the player pressed the button that says so. Roblox shows
+-- the ad and, if it is watched to the end, sends the product's receipt.
+function act.ad(player, _p, what)
 	for _, pr in Config.Shop.Products do
-		if pr.finders and pr.id > 0 then
+		if pr.id > 0 and (if what == "hearts" then pr.hearts else pr.finders) then
 			local ok, result = pcall(function()
 				local reward = (AdService :: any):CreateAdRewardFromDevProductId(pr.id)
 				return (AdService :: any):ShowRewardedVideoAdAsync(player, reward)
 			end)
 			if not ok then warn("[RewardService] ad failed", result) end
+			if not ok or result ~= (Enum :: any).ShowAdResult.ShowCompleted then push(player, { kind = "noAd" }) end -- AdOffer is waiting to hear
 			return
 		end
 	end
@@ -185,15 +263,19 @@ function RewardService.Init(remotes: Folder)
 		if not ok then warn("[RewardService]", action, err) end
 	end)
 	local function onPlayer(player: Player)
-		session[player] = { start = workspace:GetServerTimeNow(), claimed = {}, round = 0, busy = false }
+		session[player] = { start = workspace:GetServerTimeNow(), claimed = {}, round = 0, busy = false, met = false }
 		player.CharacterAdded:Connect(function(char)
 			char:WaitForChild("Flap4B", 10)
 			dress(player)
+			local p = DataService.Get(player)
+			if p then wearCharm(player, p) end
 		end)
 		task.spawn(function()
 			while player.Parent and not DataService.Get(player) do task.wait(0.3) end
 			if not player.Parent then return end
 			dress(player)
+			local p = DataService.Get(player)
+			if p then wearCharm(player, p) end
 			push(player)
 			while player.Parent do -- goals are met all over the place; a slow look is enough
 				checkGoals(player)
@@ -205,6 +287,7 @@ function RewardService.Init(remotes: Folder)
 	for _, p in Players:GetPlayers() do onPlayer(p) end
 	Players.PlayerRemoving:Connect(function(p) session[p] = nil end)
 	EconomyService.Changed:Connect(function(player: Player) task.defer(push, player) end)
+	ShopService.Opened:Connect(push) -- what was in the crate, as an event for the reel
 	-- a pass that brings a skin: put it on at once (deferred, so ShopService has written the pass down first)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, bought: boolean)
 		for _, pass in if bought then Config.Shop.Passes else {} do
@@ -215,6 +298,7 @@ function RewardService.Init(remotes: Folder)
 						if not p or not owned(p, skin) then return end
 						p.equippedSkin = skin.id
 						dress(player)
+						charmsNow(player, p)
 						push(player, { kind = "skin", id = skin.id })
 					end)
 				end
@@ -239,7 +323,26 @@ function RewardService._selfTest(): string
 		assert(not seen[s.id] and (s.cost or s.earn), s.id .. " must be gettable")
 		seen[s.id] = true
 	end
-	return "skins, gifts, goals"
+	-- charms: the skin brings it, Jet Peel only comes from its goal, anything else is refused
+	local w = { skins = { peel = true, aura = true }, gamepasses = { Drip = true }, charms = {}, bananasEarned = 0, streakDays = 0, golden = {}, level = 1, stats = {}, calendar = { streakIndex = 0, lastClaimDay = 0 } } :: any
+	unlockCharms(w)
+	assert(w.charms.SpringHeels and w.charms.Magnet and not w.charms.JetPeel and not w.charms.IceGrip, "charms follow skins; the Aura skin alone is not Jet Peel")
+	assert(#unlockCharms(w) == 0, "a charm unlocks once")
+	assert(canWear(w, "SpringHeels") and canWear(w, "") and not canWear(w, "IceGrip"), "wear what you own, or nothing")
+	assert(not canWear(w, "Nope") and not canWear(w, 5) and not canWear(w, nil) and not canWear(w, {}), "unknown charm ids are refused")
+	-- earned crates: once each, the level ones once per step, the duel one once a day
+	assert(crateGifts(w, 0, 1) == 0, "nothing done, no crate")
+	w.stats.pops, w.level = 1, K.LevelStep * 2 + 1
+	assert(crateGifts(w, 0, 1) == 3 and crateGifts(w, 0, 1) == 0, "first pop + two level steps, once")
+	assert(crateGifts(w, K.DuelWins, 1) == 1 and crateGifts(w, K.DuelWins + 1, 1) == 0 and crateGifts(w, K.DuelWins, 2) == 1, "duel streak: one a day")
+	w.calendar = { streakIndex = 7, lastClaimDay = 9 }
+	assert(crateGifts(w, 0, 2) == 1 and crateGifts(w, 0, 2) == 0, "day 7, once a week")
+	assert(titleOf(w) == nil, "no title yet")
+	w.golden.BP_king = true
+	assert(titleOf(w) == "king" and crateGifts(w, 0, 2) == 1, "the King: a title and a crate")
+	w.golden.BP_clean = true
+	assert(titleOf(w) == "clean", "the better title wins")
+	return "skins, gifts, goals, charms, earned crates, titles"
 end
 
 return RewardService

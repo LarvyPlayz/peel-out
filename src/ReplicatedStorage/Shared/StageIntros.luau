@@ -12,6 +12,7 @@ return {
 			{ t = 1.9, at = V(-84, 12, 12), to = V(-78, 10, 6), look = V(-46, 11, -9), lookTo = V(-46, 8, -16), fov = 52, ease = "lin", text = "KNOCK STUFF OVER",
 				act = { kind = "ground", path = { V(-46, 0, 13), V(-46, 0, -44) }, from = 0.35, time = 1.15, smash = "CupPyramid" } },
 			{ t = 1.8, at = V(-146, 104, -14), to = V(-162, 99, -26), look = V(-206, 88, -34), fov = 52, text = "HACK KEVIN'S LAPTOP" },
+			{ t = 1.8, at = V(70, 13, -42), to = V(80, 11, -50), look = V(108, 11, -76), fov = 56, text = "DO NOT LOOK UNDER THE BED" },
 			{ t = 1.8, at = V(-96, 168, -128), to = V(-70, 188, -96), look = V(30, 212, 0), fov = 64, text = "GO TO SPACE (SORT OF)" },
 		},
 	},

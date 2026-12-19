@@ -1,6 +1,6 @@
 --!strict
 -- Banana bunches on this screen (BunchService keeps the books): picks them up while you explore, plays the moment you get one, opens the
--- next world on camera, keeps the count in the corner and the list behind it (B). Found ones stay where they are as pale ghosts. In a race
+-- next world on camera, keeps the count in the corner and the list behind it (B). Where you found one an empty peel is left. In a race
 -- (attribute Racing) all of them are back and the HUD's run code collects instead.
 -- It also puts you back on your feet: fall out of a world while exploring (or in a duel) and you are set down where you last stood.
 local CollectionService = game:GetService("CollectionService")
@@ -34,29 +34,53 @@ local function here(): any
 	local id = player:GetAttribute("InCourse")
 	return if typeof(id) == "string" then worlds[id] else nil
 end
-local function folderOf(id: string): Instance?
+local function bunchesOf(id: string): { Instance }
 	local maps = workspace:FindFirstChild("Maps")
 	local m = maps and maps:FindFirstChild(id)
-	return m and m:FindFirstChild("Bananas")
+	return if m then Lock.bunches(m) else {}
 end
 local function idOf(b: Instance): string? return b:GetAttribute("GoldenId") :: string? end
 
----------------------------------------------------------------- how a bunch looks: gold, or the ghost of one you have
+---------------------------------------------------------------- how a bunch looks: gold, or the peel of one you have
+-- The peel lies on the floor under it. One that travels (the train's) or has no floor near leaves none.
+local peels: { [Instance]: Model } = {}
+local down = RaycastParams.new()
+down.FilterType, down.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+local function leavePeel(b: BasePart, on: boolean)
+	local p = peels[b]
+	if p and not (on and p.Parent) then
+		peels[b] = nil
+		p:Destroy()
+		p = nil
+	end
+	if not on or p or b:GetAttribute("Roam") then return end
+	local src = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("PeelSkin")
+	down.FilterDescendantsInstances = { b, player.Character :: any }
+	local hit = workspace:Raycast(b.Position, Vector3.yAxis * -26, down)
+	if not (src and hit) then return end
+	local m = src:Clone() :: Model
+	m:ScaleTo(m:GetScale() * 1.5)
+	m:PivotTo(CFrame.new(hit.Position) * CFrame.fromAxisAngle(Vector3.yAxis, b.Position.X % 6))
+	m.Name, m.Parent = "LeftPeel", b
+	peels[b] = m
+end
 local function paint(b: Instance)
 	local id = idOf(b)
 	if not id or not b:IsA("BasePart") then return end
 	local ghost = found[id] == true and not Cutaway.racing()
 	b:SetAttribute("Ghost", ghost or nil)
 	if ghost and b:GetAttribute("Locked") then Lock.set(b, false) end
+	leavePeel(b, false)
 	for _, d in b:GetDescendants() do
-		if d:IsA("BasePart") and d.Name ~= "Bubble" then
-			if not b:GetAttribute("Locked") then d.Color = if ghost then Color3.fromHex("9FC4FF") else Color3.new(1, 1, 1) end
-			d.Transparency = if ghost then 0.62 else 0
+		if d:IsA("BasePart") then
+			if d.Name == "Bubble" or d:FindFirstAncestor("Padlock") then continue end
+			d.Transparency = if ghost then 1 else 0
 			d.CastShadow = not ghost
 		elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
 			(d :: any).Enabled = not ghost and not b:GetAttribute("Locked")
 		end
 	end
+	leavePeel(b, ghost)
 end
 local function paintAll() for _, b in CollectionService:GetTagged("Bunch") do paint(b) end end
 CollectionService:GetInstanceAddedSignal("Bunch"):Connect(function(b) task.defer(paint, b) end)
@@ -108,9 +132,9 @@ local foot = Pop.text(list.body, "", 20, { AnchorPoint = Vector2.new(0, 1), Posi
 function list.onOpen()
 	for _, c in scroll:GetChildren() do if c:IsA("Frame") then c:Destroy() end end
 	local w = here() or Config.Worlds[1]
-	local folder = folderOf(w.id)
-	local bs = if folder then folder:GetChildren() else {}
-	table.sort(bs, function(a, b) return (tonumber(string.sub(a.Name, 2)) or 0) < (tonumber(string.sub(b.Name, 2)) or 0) end)
+	local bs = bunchesOf(w.id)
+	local function rank(b: Instance): number return (tonumber(string.sub(b.Name, 2)) or 0) + (if string.sub(b.Name, 1, 1) == "F" then 100 else 0) end -- F = minded by an enemy or a crystal (Foes)
+	table.sort(bs, function(a, b) return rank(a) < rank(b) end)
 	local hints = 3 -- the next few get a clue, the rest stay a mystery
 	for i, b in bs do
 		local got = found[idOf(b) or ""] == true
@@ -135,6 +159,29 @@ local paid: { [string]: number } = {} -- bunch id -> bananas the server paid for
 local dim = Pop.new("ColorCorrectionEffect", { Name = "PeelBunchDim", Enabled = false }, Lighting)
 local focus = Pop.new("DepthOfFieldEffect", { Name = "PeelBunchFocus", Enabled = false, FarIntensity = 0.4, NearIntensity = 0.2, InFocusRadius = 7, FocusDistance = 10 }, Lighting)
 
+local LAND = 0.55 -- s: how long it circles him before it is his
+
+-- light behind the prize, turning: nine soft shafts round one point
+local function halo(at: Vector3): (BasePart, (CFrame, number) -> ())
+	local p = Pop.new("Part", { Name = "BunchHalo", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, CFrame = CFrame.new(at) }, workspace)
+	local hub = Pop.new("Attachment", {}, p)
+	local rays = {}
+	for i = 1, 9 do
+		local tip = Pop.new("Attachment", {}, p)
+		local beam = Pop.new("Beam", { Attachment0 = hub, Attachment1 = tip, Width0 = 0.2, Width1 = if i % 2 == 0 then 2.2 else 3.4, FaceCamera = true, Segments = 1, Texture = "rbxassetid://121259258441609", TextureMode = Enum.TextureMode.Stretch,
+			LightEmission = 1, LightInfluence = 0, Color = ColorSequence.new(Color3.fromHex("FFE9A0")), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 1) }) }, p)
+		rays[i] = { tip = tip, beam = beam }
+	end
+	return p, function(cf: CFrame, t: number) -- cf faces whoever looks; t = seconds since it landed
+		p.CFrame = cf
+		local open = 1 - math.exp(-t * 9)
+		for i, r in rays do
+			local a = i / 9 * 2 * math.pi + t * 0.5
+			r.tip.Position = Vector3.new(math.cos(a), math.sin(a), 0) * (if i % 2 == 0 then 7 else 5.4) * open * (1 + 0.06 * math.sin(t * 4 + i * 2))
+		end
+	end
+end
+
 local function moment(b: BasePart, n: number, opened: any)
 	local char = player.Character :: Model
 	local root, head = char:FindFirstChild("HumanoidRootPart") :: BasePart, char:FindFirstChild("Head") :: BasePart
@@ -148,6 +195,7 @@ local function moment(b: BasePart, n: number, opened: any)
 	local face = off - up * off:Dot(up)
 	local old = root.CFrame
 	local dropped = math.huge
+	local glow: BasePart? = nil
 	Cutaway.play(function(setView, g)
 		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end -- it is in his hands now
 		root.CFrame = CFrame.lookAt(old.Position, old.Position + face, up)
@@ -156,34 +204,46 @@ local function moment(b: BasePart, n: number, opened: any)
 		local from, fov0, t0 = cam.CFrame, cam.FieldOfView, os.clock()
 		local base = old.Position
 		setView(function(t)
-			local k = Cutaway.ease(t / 0.45)
-			local goal = CFrame.lookAt(base + off * (1 - 0.05 * math.min(t, 3)) + up * 1.2, base + up * 1.5, up)
-			return from:Lerp(goal, k), fov0 + (52 - fov0) * k
+			-- round him from below while it circles, and a jolt when it lands
+			local k = Cutaway.ease(t / (LAND + 0.1))
+			local round = CFrame.fromAxisAngle(up, math.rad(9) * (2 * Cutaway.ease(t / 2.6) - 1))
+			local jolt = if t > LAND then 9 * math.exp(-(t - LAND) * 8) else 0
+			local goal = CFrame.lookAt(base + round * off * (1 - 0.05 * math.min(t, 3)) + up * (1.2 - 1.1 * (1 - k)), base + up * (2.2 - 0.1 * k), up)
+			return from:Lerp(goal, k), fov0 + (52 - fov0) * k - jolt
 		end)
 		if prize then
 			prize:ScaleTo(prize:GetScale() * 0.55)
 			for _, d in prize:GetDescendants() do if d:IsA("BasePart") then d.Color, d.Transparency, d.LocalTransparencyModifier, d.CastShadow = Color3.new(1, 1, 1), 0, 0, false end end
 			prize.Parent = workspace
 			local size0 = prize:GetScale()
-			task.spawn(function() -- flies to his hands, then shows itself off
+			local ray: ((CFrame, number) -> ())? = nil
+			task.spawn(function() -- twice round him and up, into his hands, then it shows itself off
 				while prize.Parent do
 					local t = os.clock() - t0
-					local k = Cutaway.ease(t / 0.3)
+					local k = Cutaway.ease(t / LAND)
 					local down = if dropped == math.huge then 0 else os.clock() - dropped -- the gag: it lands on his head, hops off and is gone
 					local fall = if down <= 0 then 0 elseif down < 0.2 then -1.9 * (down / 0.2) ^ 2 else -1.9 + 5 * (down - 0.2) - 13 * (down - 0.2) ^ 2
 					local p = b.Position:Lerp(head.Position + up * (3 + 0.12 * math.sin(t * 5) + fall) + root.CFrame.RightVector * math.max(0, down - 0.2) * 7, k)
-					prize:ScaleTo(size0 * (if t < 0.3 then 1 elseif t < 0.5 then 1 + 0.5 * math.sin((t - 0.3) / 0.2 * math.pi) else 1))
-					prize:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(0, t * 3.2, 0))
+					if t < LAND then p += CFrame.fromAxisAngle(up, t / LAND * 4 * math.pi) * face.Unit * 4.5 * math.sin(math.pi * math.min(1, t / LAND)) end
+					local hit = t - LAND
+					prize:ScaleTo(size0 * (if hit < 0 then 0.8 elseif hit < 0.22 then 1 + 0.6 * math.sin(hit / 0.22 * math.pi) else 1))
+					prize:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(0, if hit < 0 then t * 22 else LAND * 22 + hit * 2.4, 0))
+					if hit >= 0 and not ray then glow, ray = halo(p) end
+					if ray then ray(CFrame.lookAlong(p - face.Unit * 1.6, face.Unit, up), math.max(0, hit)) end
 					task.wait()
 				end
 			end)
 		end
+		for i = 1, 3 do
+			Sfx.playScale(i * 2)
+			Cutaway.wait(LAND / 3)
+		end
 		Sfx.playBanana(math.min(n, 8), 8)
-		Cutaway.wait(0.28)
 		Sfx.cue("win", 1.12)
+		Juice.bump(0.5)
 		Juice.burst("banana", head.Position + up * 3)
 		Pop.confetti(0.5, 0.3, 36)
-		local top = Pop.text(g, "BANANA BUNCH!", 78, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.13), Size = UDim2.fromOffset(1400, 90), TextColor3 = Pop.GOLD }, true)
+		local top = Pop.text(g, "BANANA BUNCH!", 78, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromOffset(1400, 90), TextColor3 = Pop.GOLD }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 2.2 }, top), 0.3, { Scale = 1 })
 		local tag = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = CREAM }, g)
 		Pop.round(tag, 16)
@@ -209,10 +269,64 @@ local function moment(b: BasePart, n: number, opened: any)
 		else
 			Cutaway.wait(0.35)
 		end
+		if b:GetAttribute("Gives") == "Bananarang" and not Cutaway.racing() then -- there was something else under there
+			for _, l in { top, tag, line } do l:Destroy() end
+			if prize then prize:Destroy() end
+			if glow then glow:Destroy() end
+			local src2 = ReplicatedStorage.Assets:FindFirstChild("Bananarang")
+			local tool = if src2 then src2:Clone() :: Model else nil
+			if tool then
+				tool.Parent = workspace
+				local t1, ray = os.clock(), nil :: any
+				glow, ray = halo(head.Position + up * 3)
+				local held = glow :: BasePart
+				task.spawn(function()
+					while held.Parent do
+						local t = os.clock() - t1
+						local p = head.Position + up * (2.7 + 0.12 * math.sin(t * 4) - 2 * math.exp(-t * 12))
+						tool:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, t * 3, 0))
+						ray(CFrame.lookAlong(p - face.Unit * 1.4, face.Unit, up), t)
+						task.wait()
+					end
+					tool:Destroy()
+				end)
+			end
+			Sfx.cue("unlock")
+			Juice.bump(0.6)
+			local big = Pop.text(g, "YOU GOT THE BANANARANG!", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.08), Size = UDim2.fromOffset(1500, 80), TextColor3 = Pop.GOLD }, true)
+			Pop.tween(Pop.new("UIScale", { Scale = 2.2 }, big), 0.3, { Scale = 1 })
+			local keys = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Tap THROW" elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Press L1" else "Press X"
+			Pop.text(g, keys .. ". It makes enemies dizzy and lights crystals. It comes back. Most bananas do not", 26, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromOffset(1300, 40), TextColor3 = CREAM }, true)
+			Cutaway.wait(3)
+		end
 		player:SetAttribute("Pose", nil)
 		if not Cutaway.racing() then root.CFrame = old end -- a duel took you somewhere else meanwhile
 		if prize then prize:Destroy() end
+		if glow then glow:Destroy() end
 		dim.Enabled, focus.Enabled = false, false
+	end)
+end
+
+-- the story, in one picture: you beat the thing under the bed, and far away somebody turned over in his sleep (tools/w3/BigPeel). The shot is the
+-- last one of that world's fly-over, which is known to touch nothing
+local function meanwhile()
+	local sky = Vector3.new(9000, 300, 11000)
+	Pop.wipe(function()
+		task.spawn(Cutaway.play, function(setView, g)
+			player:SetAttribute("PreviewSnap", true)
+			player:SetAttribute("PreviewLighting", "KING")
+			setView(function(t)
+				local u = Cutaway.ease(t / 3.4)
+				return CFrame.lookAt(sky + Vector3.new(14, 40, 66):Lerp(Vector3.new(9, 43, 56), u), sky + Vector3.new(0, 46, 0)), 50
+			end)
+			Cutaway.bars(g)
+			Cutaway.wait(0.7)
+			Pop.text(g, "somewhere, a very large banana felt that", 40, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(1300, 50), TextColor3 = CREAM }, true)
+			Sfx.cue("bricks", 0.6)
+			Cutaway.wait(2.6)
+			player:SetAttribute("PreviewLighting", nil)
+			player:SetAttribute("PreviewSnap", nil)
+		end)
 	end)
 end
 
@@ -260,6 +374,7 @@ local function get(b: BasePart)
 	found[id] = true
 	count += 1
 	player:SetAttribute("BunchCount", count)
+	if id == Config.Combat.RangBunch then player:SetAttribute("HasRang", true) end
 	acked[id] = false
 	task.spawn(function() -- the server sees you a moment later than you do: say it again until it agrees
 		for _ = 1, 5 do
@@ -281,6 +396,7 @@ local function get(b: BasePart)
 		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 		paint(b)
 		refresh()
+		if b:GetAttribute("Gives") and not opened and not Cutaway.racing() then meanwhile() end
 		if opened then
 			open[opened.id] = true
 			if not Cutaway.racing() then unveil(opened) end
@@ -308,6 +424,7 @@ remote.OnClientEvent:Connect(function(msg: any)
 	for _, id in msg.open or {} do open[id] = true end
 	ready = true
 	player:SetAttribute("BunchCount", count)
+	player:SetAttribute("HasRang", found[Config.Combat.RangBunch] == true)
 	paintAll()
 	refresh()
 	signs()
@@ -362,9 +479,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 	if w and not Cutaway.busy() and not taking then
 		local from = if lastPos and (pos - lastPos).Magnitude < 60 then lastPos else pos
 		if not Cutaway.racing() and ready then
-			local folder = folderOf(w.id)
 			local reach = if Juice.wideReach then G.SwingRadius else G.PickupRadius
-			for _, b in if folder then folder:GetChildren() else {} do
+			for _, b in bunchesOf(w.id) do
 				local hidden = b:GetAttribute("RevealBy") and not b:GetAttribute("Revealed")
 				if b:IsA("BasePart") and not hidden and not b:GetAttribute("Locked") and not b:GetAttribute("Ghost") and segment(from, pos, b.Position) <= reach then
 					get(b)

@@ -97,10 +97,11 @@ local function biomeSky(side: string, up: string, dn: string, stars: number): { 
 	return { SkyboxBk = s, SkyboxDn = d, SkyboxFt = s, SkyboxLf = s, SkyboxRt = s, SkyboxUp = u, StarCount = stars }
 end
 local JUNGLE: Preset = { -- Set 2 Vinewild: Ocarina-of-Time sunlit god-ray forest canopy with emerald-gold haze
-	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(106, 120, 112),
-		OutdoorAmbient = Color3.fromRGB(160, 174, 158), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
-		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.24 },
-	Atmosphere = { Density = 0.24, Offset = 0.22, Color = Color3.fromRGB(196, 232, 186), Decay = Color3.fromRGB(132, 178, 136), Glare = 0.35, Haze = 1.2 },
+	-- 2026-12-19: dark under the leaves and gold where the sun gets through (it was the same green everywhere)
+	Lighting = { ClockTime = 9.2, Brightness = 3.1, ExposureCompensation = 0.06, GeographicLatitude = 22, Ambient = Color3.fromRGB(82, 99, 101),
+		OutdoorAmbient = Color3.fromRGB(118, 138, 127), ColorShift_Top = Color3.fromRGB(255, 226, 150), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
+		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.18 },
+	Atmosphere = { Density = 0.29, Offset = 0.12, Color = Color3.fromRGB(206, 232, 178), Decay = Color3.fromRGB(104, 158, 128), Glare = 0.6, Haze = 1.8 },
 	BloomEffect = { Intensity = 0.26, Size = 32, Threshold = 1.44 },
 	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.07, Saturation = 0.02, TintColor = Color3.fromRGB(255, 252, 240) },
 	SunRaysEffect = { Intensity = 0.28, Spread = 0.85 },
@@ -162,9 +163,10 @@ local WEAVE: Preset = { -- Set 6 Flickerweave: luminous indigo twilight loom, ze
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(126, 120, 194) },
 	Sky = biomeSky("138557533239398", "119815473778779", "117402319400376", 0),
 }
-local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox with oak bounce and soft window rays
-	Lighting = { ClockTime = 14.1, Brightness = 2.6, ExposureCompensation = 0.12, GeographicLatitude = 12, Ambient = Color3.fromRGB(176, 160, 150),
-		OutdoorAmbient = Color3.fromRGB(190, 176, 164), ColorShift_Top = Color3.fromRGB(255, 226, 180), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
+local GIANTROOM: Preset = { -- GiantRoom: late afternoon. The sun stands where it comes in at the window and lies across the rug (the trees outside cast no
+	-- shadow, or it never would); less light from nowhere, so that it shows
+	Lighting = { ClockTime = 15.5, Brightness = 3.4, ExposureCompensation = 0.1, GeographicLatitude = 12, Ambient = Color3.fromRGB(150, 134, 134),
+		OutdoorAmbient = Color3.fromRGB(164, 148, 146), ColorShift_Top = Color3.fromRGB(255, 216, 160), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
 		EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.42, ShadowSoftness = 0.28 },
 	Atmosphere = { Density = 0.16, Offset = 0.2, Color = Color3.fromRGB(255, 234, 196), Decay = Color3.fromRGB(224, 186, 148), Glare = 0.3, Haze = 0.6 },
 	BloomEffect = { Intensity = 0.26, Size = 30, Threshold = 1.48 },
@@ -568,6 +570,43 @@ watch("Sway", function(inst)
 	})
 end)
 
+-- Brush: grass, ferns and flowers lean out of your way, more the faster you go, and flat before a tail spin; then they spring back.
+type Brush = { inst: Model, base: CFrame, b: number, v: number, axis: Vector3 }
+local brushes: { Brush } = {}
+watch("Brush", function(inst)
+	if inst:IsA("Model") then table.insert(brushes, { inst = inst, base = inst:GetPivot(), b = 0, v = 0, axis = Vector3.xAxis }) end
+end)
+local brushT = 0
+local function stepBrushes(t: number)
+	local dt = math.clamp(t - brushT, 0, 0.04)
+	brushT = t
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = if root then root.Position else Vector3.one * 1e6
+	local v = if root then root.AssemblyLinearVelocity else Vector3.zero
+	local pace = math.min(Vector3.new(v.X, 0, v.Z).Magnitude / 34, 1)
+	local spun = os.clock() < ((player:GetAttribute("SpinUntil") :: number?) or 0)
+	local reach = if spun then 10 else 6
+	for i = #brushes, 1, -1 do
+		local s = brushes[i]
+		if not alive(brushes, i, s.inst) then continue end
+		local d = s.base.Position - at
+		local want = 0
+		if math.abs(d.X) < reach and math.abs(d.Z) < reach and math.abs(d.Y) < 7 then
+			local flat = Vector3.new(d.X, 0, d.Z)
+			local near = 1 - flat.Magnitude / reach
+			if near > 0 then
+				want = if spun then 0.5 + near else near * (0.35 + 0.9 * pace)
+				if flat.Magnitude > 0.05 then s.axis = Vector3.yAxis:Cross(flat.Unit) end
+			end
+		elseif s.b < 0.004 and s.b > -0.004 and math.abs(s.v) < 0.02 then
+			continue
+		end
+		s.v += ((want - s.b) * 130 - s.v * 9) * dt
+		s.b += s.v * dt
+		s.inst:PivotTo(CFrame.new(s.base.Position) * CFrame.fromAxisAngle(s.axis, math.clamp(s.b, -0.5, 1.2)) * s.base.Rotation)
+	end
+end
+
 -- GlowBreathe (Period = 4): emissive (Neon) parts and PointLights breathe; phase follows position, so a cluster breathes together.
 type Glow = {
 	inst: PVInstance,
@@ -820,6 +859,7 @@ local function stepLiving(t: number, camPos: Vector3)
 			s.inst:PivotTo(s.base * CFrame.fromAxisAngle(s.axis, t * s.speed))
 		end
 	end
+	stepBrushes(t)
 	for i = #sways, 1, -1 do
 		local s = sways[i]
 		if alive(sways, i, s.inst) and (s.hinge.Position - camPos).Magnitude < LIVE_RANGE then

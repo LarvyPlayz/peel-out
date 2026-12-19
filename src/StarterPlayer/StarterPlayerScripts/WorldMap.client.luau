@@ -1,6 +1,6 @@
 --!strict
 -- The world map: not a menu but a little place (workspace.Maps.WorldMap, built by tools/w3/WorldMap) that you walk about on. On a path you can only
--- follow it; in the yard, the woods, the beaches and up on the cloud you are free to roam. Every level is a small Peelway you hop into. Stone
+-- follow it; in the yard, the woods, the beaches and up on the cloud you are free to roam. Every level is a small Peelway (a gate) you go through. Stone
 -- Kevins stand on the paths and want feeding before they let you by: that is how bunches open worlds, where you can see it.
 -- It is the front door of the game (BootDone = "menu"), the M key, and where the Peelway at the start of every world takes you.
 -- Nothing here touches your real body: it waits, held, where you left it.
@@ -31,8 +31,7 @@ local Logo = require(game:GetService("ReplicatedFirst"):WaitForChild("Logo") :: 
 local V3, UP = Vector3.new, Vector3.yAxis
 local O: Vector3 = Config.WorldMap.Origin
 local WALK, RUN, SIZE = 28, 42, 1.3
-local OPEN = math.rad(-98)
-local BUD = V3(0, 0, -8.5) -- a level's little Peelway stands behind its pad, so the path runs on past it
+local BUD = V3(0, 0, -8.5) -- a level's gate stands behind its pad, so the path runs on past it
 local REGION: { [string]: any } = {
 	yard = { name = "KEVIN'S YARD", light = "SKY" }, room = { name = "BEDTIME HILL", light = "SKY" }, woods = { name = "EMERALD WOODS", light = "JUNGLE" }, beach = { name = "FLIP-FLOP BEACH", light = "ISLES" },
 	isle = { name = "CASTLE ISLE", light = "ISLES" }, cloud = { name = "STARLIGHT STEPS", light = "STARLIGHT" }, peel = { name = "THE BIG PEEL", light = "STARLIGHT" },
@@ -55,7 +54,7 @@ local function inWorld(prefix: string): number
 end
 
 ---------------------------------------------------------------- the place
-type Node = { id: string, def: any, p: Vector3, bud: Vector3, m: Model?, petals: { Model }, hinges: { CFrame }, k: number, v: number, pad: { BasePart }, flag: Model? }
+type Node = { id: string, def: any, p: Vector3, bud: Vector3, m: Model?, swirl: any, k: number, v: number, pad: { BasePart }, flag: Model? }
 local nodes: { [string]: Node } = {}
 local lines: { any } = {}
 local gates: { [string]: any } = {}
@@ -71,12 +70,10 @@ local function setUp()
 	map = m
 	for id, def in Land.nodes do
 		local y = if def.field then Land.fields[def.field].y else def.at[3]
-		local n: Node = { id = id, def = def, p = V3(def.at[1], y, def.at[2]), bud = V3(def.at[1], y, def.at[2]) + BUD, m = m:FindFirstChild("Node_" .. id, true) :: Model?, petals = {}, hinges = {}, k = 0, v = 0, pad = {}, flag = nil }
+		local n: Node = { id = id, def = def, p = V3(def.at[1], y, def.at[2]), bud = V3(def.at[1], y, def.at[2]) + BUD, m = m:FindFirstChild("Node_" .. id, true) :: Model?, swirl = nil, k = 0, v = 0, pad = {}, flag = nil }
 		if n.m then
-			for i = 1, 4 do
-				local q = n.m:FindFirstChild("Petal" .. i) :: Model?
-				if q then n.petals[i], n.hinges[i] = q, q:GetPivot() end
-			end
+			local w = n.m:FindFirstChild("Swirl") :: Model?
+			if w then n.swirl = Peelway.swirlOf(w) end
 			n.flag = n.m:FindFirstChild("Flag") :: Model?
 			local pad = n.m:FindFirstChild("Pad")
 			for _, d in if pad then pad:GetDescendants() else {} do if d:IsA("BasePart") and d.Name == "Plain" then table.insert(n.pad, d) end end
@@ -477,7 +474,7 @@ local function hopInto(n: Node)
 	local from, t0 = pos, os.clock()
 	acting = function()
 		local u = math.clamp((os.clock() - t0) / 0.42, 0, 1)
-		return from:Lerp(n.bud, u) + UP * (math.sin(u * math.pi) * 7 - 2 * u * u), u * 8, "ball"
+		return from:Lerp(n.bud, u) + UP * (math.sin(u * math.pi) * 4 + 2 * u), u * 8, "ball"
 	end
 	local c0 = workspace.CurrentCamera.CFrame
 	camScene = function()
@@ -713,12 +710,11 @@ local function frame(dt: number)
 		end
 	end
 	for _, n in nodes do
-		local want = if (n :: any).shut then 0 elseif unlocked(n) and (n == at or (n.bud - pos).Magnitude < 15) then 1 else 0
+		if not n.swirl then continue end
+		local want = if (n :: any).shut or not unlocked(n) then 0 elseif n == at or (n.bud - pos).Magnitude < 15 then 1 else Peelway.IDLE -- an empty arch is a world you have not opened
 		n.v += ((want - n.k) * (if (n :: any).shut then 420 else 150) - n.v * 13) * math.min(dt, 0.03)
 		n.k = math.max(0, n.k + n.v * math.min(dt, 0.03))
-		local beat = (now * 0.4 + n.p.X) % 2.4
-		local shiver = if want == 0 and unlocked(n) and beat < 0.35 then 0.04 * math.abs(math.sin(beat / 0.35 * math.pi * 3)) else 0
-		for i, q in n.petals do q:PivotTo(n.hinges[i] * CFrame.Angles(OPEN * (n.k + shiver), 0, 0)) end
+		Peelway.drawSwirl(n.swirl, n.k * (1 + 0.04 * math.sin(now * 2.2 + n.p.X)), now + n.p.X)
 	end
 	for _, g in gates do -- they chew, they shake their heads
 		local since = now - g.nod
@@ -837,7 +833,7 @@ local function openMap()
 	Pop.new("DepthOfFieldEffect", { Name = "PeelMapFocus", FocusDistance = 95, InFocusRadius = 34, NearIntensity = 0.28, FarIntensity = 0.3 }, Lighting)
 	-- out of the bud he came by
 	local n = nodes[id]
-	if n and #n.petals > 0 then
+	if n and n.swirl then
 		n.k, n.v = 0.1, 16
 		local t0, to = os.clock(), pos
 		acting = function()

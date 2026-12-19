@@ -47,6 +47,8 @@ if RunService:IsStudio() then
 			EconomyService = EconomyService._selfTest,
 			RunGuard = RunGuard._selfTest,
 			RewardService = RewardService._selfTest,
+			SpeedrunService = SpeedrunService._selfTest, -- before Init: no remotes yet
+			Charms = require(ReplicatedStorage.Shared.Charms)._selfTest,
 			MoveMath = function()
 				return MoveMath.selfTest(Config) -- movement fairness: wiggle, air strafe, turns, ice, startup, carry
 			end,

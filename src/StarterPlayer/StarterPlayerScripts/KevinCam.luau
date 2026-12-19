@@ -18,6 +18,7 @@ local LINES: { [string]: { string } } = {
 	boom = { "that was on purpose.", "he had a family.", "i'm not paying for that.", "indoor voice." },
 	gate = { "he ate them. all of them.", "rude.", "i was saving those.", "open wide." },
 	king = { "that is a banana.", "i can take him. he's lying down.", "your majesty. no." },
+	bed = { "i knew it.", "mom said there was nothing under there.", "he brushes. respect.", "i slept on top of that." },
 	boss = { "ok.", "he was tired.", "so who's paying for the castle?" },
 	lost = { "we saw that.", "again. but good this time.", "gravity is a choice." },
 }

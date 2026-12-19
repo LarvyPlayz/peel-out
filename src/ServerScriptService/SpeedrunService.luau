@@ -27,6 +27,7 @@ type Run = {
 	count: number,
 	total: number,
 	splits: { number },
+	duel: boolean, -- a race against somebody: charms may be on, so it can never become a time
 }
 type Allow = (Player, string, number) -> boolean
 
@@ -258,6 +259,21 @@ local function refreshBoard(mapId: string)
 	label.Text = table.concat(lines, "\n")
 end
 
+-- Charms (Shared/Charms) work while you explore and in a duel, never on a clock that counts: time attack, the courses and reps with a board,
+-- hunts, tag. This is the only place that writes PerksOn.
+local function perksFor(running: boolean, duel: boolean, racing: boolean, inRound: boolean, course: any): boolean
+	if duel then return true end
+	return not running and not racing and not inRound and (course == nil or worldIds[course] == true)
+end
+local function setPerks(player: Player)
+	local run = runs[player]
+	player:SetAttribute("PerksOn", perksFor(run ~= nil and not run.duel, player:GetAttribute("DuelFoe") ~= nil, player:GetAttribute("Racing") == true, player:GetAttribute("InRound") == true, player:GetAttribute("InCourse")))
+end
+-- may this run become a time? Not with charms on, whatever the reason they are
+local function mayRecord(player: Player, run: Run): boolean
+	return not run.duel and player:GetAttribute("PerksOn") ~= true
+end
+
 -- Cancels the active run (if any) and tells the client. Returns the cancelled run's mapId.
 function SpeedrunService.Cancel(player: Player, reason: string?): string?
 	local run = runs[player]
@@ -266,6 +282,7 @@ function SpeedrunService.Cancel(player: Player, reason: string?): string?
 	end
 	runs[player] = nil
 	RunGuard.End(player)
+	setPerks(player)
 	fire(player, { kind = "cancelled", mapId = run.mapId, runId = run.id, reason = reason })
 	return run.mapId
 end
@@ -320,6 +337,12 @@ local function finish(player: Player, run: Run, ms: number, sendProfile: (Player
 	runs[player] = nil
 	local trace = RunGuard.End(player)
 	local mapId = run.mapId
+	local counts = mayRecord(player, run)
+	setPerks(player)
+	if not counts then
+		fire(player, { kind = "cancelled", mapId = mapId, runId = run.id, reason = if run.duel then "duel" else "perks" })
+		return
+	end
 	local minMs = Config.MinRunMs[mapId] or 5000
 	if ms < minMs then
 		-- P1-2: never silent. Logged so a real record can be used to retune MinRunMs.
@@ -408,8 +431,10 @@ function SpeedrunService.Begin(player: Player, mapId: string)
 		count = 0,
 		total = #bananas:GetChildren(),
 		splits = {},
+		duel = player:GetAttribute("DuelFoe") ~= nil,
 	}
 	runs[player] = run
+	setPerks(player) -- off before the first step of a run that counts
 	RunGuard.Begin(player, start.Position, function(reason)
 		if runs[player] == run then
 			SpeedrunService.Cancel(player, reason)
@@ -570,6 +595,15 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 		end
 	end)
 
+	local function watchPerks(p: Player)
+		for _, a in { "Racing", "DuelFoe", "InRound", "InCourse" } do
+			p:GetAttributeChangedSignal(a):Connect(function() setPerks(p) end)
+		end
+		setPerks(p)
+	end
+	Players.PlayerAdded:Connect(watchPerks)
+	for _, p in Players:GetPlayers() do watchPerks(p) end
+
 	Players.PlayerRemoving:Connect(function(p)
 		runs[p] = nil
 		paidAt[p] = nil
@@ -586,6 +620,36 @@ function SpeedrunService.Init(remotes: Folder, sendProfile: (Player) -> (), allo
 			task.wait(60)
 		end
 	end)
+end
+
+-- Runs before Init (no remotes yet): a fake player, the real finish().
+function SpeedrunService._selfTest(): string
+	local world = (Config :: any).Worlds[1].id
+	assert(perksFor(false, false, false, false, nil) and perksFor(false, false, false, false, world), "charms on: the plaza, exploring a world")
+	assert(perksFor(false, true, true, false, world), "charms on: a duel")
+	assert(not perksFor(false, false, true, false, world) and not perksFor(true, false, true, false, world), "charms off: time attack, before and after GO")
+	assert(not perksFor(true, false, false, false, nil), "charms off: a hunt from the plaza")
+	assert(not perksFor(false, false, false, false, "Course_1") and not perksFor(false, false, false, true, nil), "charms off: a course with a board, a tag round")
+	local attrs: { [string]: any } = {}
+	local fake = { UserId = -7, Name = "Test", GetAttribute = function(_, k: string) return attrs[k] end, SetAttribute = function(_, k: string, v: any) attrs[k] = v end } :: any
+	local function run(duel: boolean): Run
+		return { id = 0, mapId = world, startT = 0, collected = {}, count = 1, total = 1, splits = {}, duel = duel }
+	end
+	local function recorded(r: Run): boolean
+		local done = false
+		finish(fake, r, Config.MinRunMs[world] + 1, function() done = true end) -- sendProfile is the last thing a time that counts does
+		return done
+	end
+	attrs.PerksOn = true
+	assert(not recorded(run(false)), "a time with charms on is refused")
+	attrs.PerksOn = false
+	assert(not recorded(run(true)), "a duel is never a time")
+	attrs.Racing = true
+	runs[fake] = run(false)
+	setPerks(fake)
+	assert(attrs.PerksOn == false and mayRecord(fake, run(false)), "a run that counts switches them off, and may be recorded")
+	runs[fake] = nil
+	return "charms never touch a time"
 end
 
 return SpeedrunService

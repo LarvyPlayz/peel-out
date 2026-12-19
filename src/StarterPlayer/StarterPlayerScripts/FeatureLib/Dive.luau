@@ -15,6 +15,7 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local Scripts = script.Parent.Parent
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+local Charms = require(ReplicatedStorage.Shared:WaitForChild("Charms"))
 local C, FISH = Config.Dive, Config.Fish
 local RideBody = require(Scripts:WaitForChild("RideBody")) :: any
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
@@ -281,7 +282,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 			s.face, s.breath = tow.look, C.Breath
 		end
 	end
-	if not F.shared.tow and clock - dashAt < 0.15 and clock - s.dashAt > C.DashGap then
+	if not F.shared.tow and clock - dashAt < 0.15 and clock - s.dashAt > C.DashGap * (if Charms.has("DolphinKick") then Charms.num("DolphinKick") else 1) then
 		dashAt, s.dashAt = -math.huge, clock
 		s.dash = if wish.Magnitude > 0.1 then wish.Unit else s.face
 		s.v = s.dash * dash

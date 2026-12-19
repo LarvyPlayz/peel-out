@@ -142,11 +142,13 @@ def family():
 
 
 def marks():
-    """Height chart: a ladder of pencil lines, and the goal."""
-    S = [("#7A4A2A", 12, [(120, 40), (126, 980)])]
-    for i, (y, t, c) in enumerate(((900, "ME", "#D9483B"), (720, "ME", "#3F9B46"), (590, "ME", "#3C6FC4"), (180, "KEVIN", "#8A5230"))):
-        S += [(c, 12, [(70, y), (230, y + 6)])] + words(t, 262, y - 44, 13, c, 10)
-    S += [("#FFC21C", 12, [(400, 420), (452, 372), (520, 360), (580, 392)]), ("#FFC21C", 12, [(400, 420), (450, 440), (530, 440), (580, 392)]), ("#7A4A2A", 12, [(580, 392), (596, 372)])]
+    """The child measured the toys. The sheet hangs 47 studs tall with its foot 3.5 off the floor (21.7 px a stud), so KEVIN's line is where your
+    head is when you stand at it. The banana is for scale. (It used to say ME three times: nobody knew who ME was.)"""
+    S = [("#7A4A2A", 12, [(120, 30), (126, 1008)])]
+    for y, t, c in ((200, "TEDDY", "#D9483B"), (560, "ROBOT", "#3C6FC4"), (955, "KEVIN", "#8A5230")):
+        S += [(c, 12, [(60, y), (236, y + 6)])] + words(t, 262, y - 44, 13, c, 10)
+    S += [("#7A4A2A", 6, [(112 + (k % 2) * 4, 30 + k * 49), (140, 30 + k * 49)]) for k in range(1, 20)]          # centimetres, roughly
+    S += [("#FFC21C", 13, [(650, 1000), (694, 984), (716, 950), (712, 908)]), ("#FFC21C", 13, [(650, 1000), (672, 964), (684, 930), (690, 900)]), ("#7A4A2A", 12, [(700, 904), (706, 884)])]
     return crayon((760, 1020), S)
 
 
