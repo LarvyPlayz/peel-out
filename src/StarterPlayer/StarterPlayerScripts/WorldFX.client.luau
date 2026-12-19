@@ -82,10 +82,10 @@ local LANTERN: Preset = { -- Lobby2 "Peelhaven": warm golden afternoon, sunlit s
 	Lighting = { ClockTime = 15.65, Brightness = 2.05, ExposureCompensation = 0, GeographicLatitude = 69.75, Ambient = Color3.fromRGB(98, 96, 138),
 		OutdoorAmbient = Color3.fromRGB(156, 144, 188), ColorShift_Top = Color3.fromRGB(255, 208, 148), ColorShift_Bottom = Color3.fromRGB(126, 138, 208),
 		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.35, ShadowSoftness = 0.24 },
-	Atmosphere = { Density = 0.16, Offset = 0.18, Color = Color3.fromRGB(255, 218, 182), Decay = Color3.fromRGB(196, 186, 228), Glare = 0.32, Haze = 0.45 },
+	Atmosphere = { Density = 0.16, Offset = 0.18, Color = Color3.fromRGB(255, 218, 182), Decay = Color3.fromRGB(196, 186, 228), Glare = 0.1, Haze = 0.45 },
 	BloomEffect = { Intensity = 0.28, Size = 34, Threshold = 1.46 },
 	ColorCorrectionEffect = { Brightness = 0.03, Contrast = 0.09, Saturation = 0.08, TintColor = Color3.fromRGB(255, 249, 240) },
-	SunRaysEffect = { Intensity = 0.18, Spread = 0.68 },
+	SunRaysEffect = { Intensity = 0.06, Spread = 0.68 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 224, 198) },
 	Sky = { -- warm golden afternoon sky gradient
 		SkyboxBk = "rbxassetid://119180934820202", SkyboxDn = "rbxassetid://126484121340170", SkyboxFt = "rbxassetid://119180934820202",
@@ -97,24 +97,24 @@ local function biomeSky(side: string, up: string, dn: string, stars: number): { 
 	return { SkyboxBk = s, SkyboxDn = d, SkyboxFt = s, SkyboxLf = s, SkyboxRt = s, SkyboxUp = u, StarCount = stars }
 end
 local JUNGLE: Preset = { -- Set 2 Vinewild: Ocarina-of-Time sunlit god-ray forest canopy with emerald-gold haze
-	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(82, 114, 96),
-		OutdoorAmbient = Color3.fromRGB(142, 174, 138), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
+	Lighting = { ClockTime = 9.5, Brightness = 2.15, ExposureCompensation = 0.04, GeographicLatitude = 22, Ambient = Color3.fromRGB(106, 120, 112),
+		OutdoorAmbient = Color3.fromRGB(160, 174, 158), ColorShift_Top = Color3.fromRGB(255, 238, 172), ColorShift_Bottom = Color3.fromRGB(78, 132, 116),
 		EnvironmentDiffuseScale = 0.55, EnvironmentSpecularScale = 0.32, ShadowSoftness = 0.24 },
 	Atmosphere = { Density = 0.24, Offset = 0.22, Color = Color3.fromRGB(196, 232, 186), Decay = Color3.fromRGB(132, 178, 136), Glare = 0.35, Haze = 1.2 },
 	BloomEffect = { Intensity = 0.26, Size = 32, Threshold = 1.44 },
-	ColorCorrectionEffect = { Brightness = 0.03, Contrast = 0.09, Saturation = 0.14, TintColor = Color3.fromRGB(252, 255, 240) },
+	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.07, Saturation = 0.02, TintColor = Color3.fromRGB(255, 252, 240) },
 	SunRaysEffect = { Intensity = 0.28, Spread = 0.85 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 250, 224) },
 	Sky = biomeSky("76555150161659", "79909782902650", "108337207291769", 0),
 }
 local STARLIGHT: Preset = { -- StarlightPipeway: vibrant celestial golden-azure sky, never black void
-	Lighting = { ClockTime = 17.6, Brightness = 1.75, ExposureCompensation = 0.14, GeographicLatitude = 48, Ambient = Color3.fromRGB(108, 128, 184),
+	Lighting = { ClockTime = 17.6, Brightness = 1.6, ExposureCompensation = 0.02, GeographicLatitude = 48, Ambient = Color3.fromRGB(108, 128, 184),
 		OutdoorAmbient = Color3.fromRGB(144, 168, 222), ColorShift_Top = Color3.fromRGB(255, 222, 152), ColorShift_Bottom = Color3.fromRGB(82, 138, 218),
 		EnvironmentDiffuseScale = 0.6, EnvironmentSpecularScale = 0.45, ShadowSoftness = 0.25 },
 	Atmosphere = { Density = 0.2, Offset = 0.28, Color = Color3.fromRGB(148, 194, 248), Decay = Color3.fromRGB(246, 206, 158), Glare = 0.38, Haze = 0.9 },
-	BloomEffect = { Intensity = 0.34, Size = 36, Threshold = 1.46 },
-	ColorCorrectionEffect = { Brightness = 0.04, Contrast = 0.1, Saturation = 0.14, TintColor = Color3.fromRGB(248, 250, 255) },
-	SunRaysEffect = { Intensity = 0.2, Spread = 0.72 },
+	BloomEffect = { Intensity = 0.22, Size = 30, Threshold = 1.9 }, -- stars and furnace glow, the ground does not
+	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.14, TintColor = Color3.fromRGB(248, 250, 255) },
+	SunRaysEffect = { Intensity = 0.07, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0.3, Color = Color3.fromRGB(255, 232, 196) },
 	Sky = biomeSky("105236063328601", "94188906169445", "118518904749486", 1200),
 }
@@ -163,8 +163,8 @@ local WEAVE: Preset = { -- Set 6 Flickerweave: luminous indigo twilight loom, ze
 	Sky = biomeSky("138557533239398", "119815473778779", "117402319400376", 0),
 }
 local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox with oak bounce and soft window rays
-	Lighting = { ClockTime = 15.2, Brightness = 2.4, ExposureCompensation = 0.02, GeographicLatitude = 36, Ambient = Color3.fromRGB(134, 108, 86),
-		OutdoorAmbient = Color3.fromRGB(178, 146, 114), ColorShift_Top = Color3.fromRGB(255, 228, 174), ColorShift_Bottom = Color3.fromRGB(138, 112, 92),
+	Lighting = { ClockTime = 14.1, Brightness = 2.6, ExposureCompensation = 0.12, GeographicLatitude = 12, Ambient = Color3.fromRGB(176, 160, 150),
+		OutdoorAmbient = Color3.fromRGB(190, 176, 164), ColorShift_Top = Color3.fromRGB(255, 226, 180), ColorShift_Bottom = Color3.fromRGB(150, 140, 136),
 		EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.42, ShadowSoftness = 0.28 },
 	Atmosphere = { Density = 0.16, Offset = 0.2, Color = Color3.fromRGB(255, 234, 196), Decay = Color3.fromRGB(224, 186, 148), Glare = 0.3, Haze = 0.6 },
 	BloomEffect = { Intensity = 0.26, Size = 30, Threshold = 1.48 },
@@ -172,10 +172,30 @@ local GIANTROOM: Preset = { -- GiantRoom: warm sunlit golden-hour bedroom toybox
 	SunRaysEffect = { Intensity = 0.24, Spread = 0.72 },
 	Clouds = { Cover = 0.3, Density = 0.22, Color = Color3.fromRGB(255, 244, 222) },
 }
+local BEDTIME: Preset = { -- the Giant Room with the bedside lamp pulled: moonlight, still readable (FeatureLib/LampCord)
+	Lighting = { ClockTime = 0.4, Brightness = 0.9, ExposureCompensation = 0.25, GeographicLatitude = 12, Ambient = Color3.fromRGB(98, 106, 150),
+		OutdoorAmbient = Color3.fromRGB(88, 98, 146), ColorShift_Top = Color3.fromRGB(150, 176, 255), ColorShift_Bottom = Color3.fromRGB(60, 66, 120),
+		EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.3, ShadowSoftness = 0.4 },
+	Atmosphere = { Density = 0.18, Offset = 0.1, Color = Color3.fromRGB(96, 112, 180), Decay = Color3.fromRGB(60, 60, 120), Glare = 0, Haze = 0.6 },
+	BloomEffect = { Intensity = 0.3, Size = 24, Threshold = 1.3 },
+	ColorCorrectionEffect = { Brightness = 0.01, Contrast = 0.1, Saturation = 0.04, TintColor = Color3.fromRGB(222, 230, 255) },
+	SunRaysEffect = { Intensity = 0, Spread = 0.5 },
+	Clouds = { Cover = 0.2, Density = 0.2, Color = Color3.fromRGB(120, 130, 190) },
+}
+local ISLES: Preset = { -- Tidepeel Isles: high summer noon over warm shallow sea
+	Lighting = { ClockTime = 13.4, Brightness = 2.7, ExposureCompensation = 0.06, GeographicLatitude = 24, Ambient = Color3.fromRGB(118, 136, 158),
+		OutdoorAmbient = Color3.fromRGB(150, 172, 196), ColorShift_Top = Color3.fromRGB(255, 236, 196), ColorShift_Bottom = Color3.fromRGB(96, 190, 206),
+		EnvironmentDiffuseScale = 0.7, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.16 },
+	Atmosphere = { Density = 0.22, Offset = 0.24, Color = Color3.fromRGB(190, 230, 246), Decay = Color3.fromRGB(120, 196, 220), Glare = 0.2, Haze = 0.9 },
+	BloomEffect = { Intensity = 0.24, Size = 28, Threshold = 1.6 },
+	ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.12, TintColor = Color3.fromRGB(255, 252, 244) },
+	SunRaysEffect = { Intensity = 0.1, Spread = 0.6 },
+	Clouds = { Cover = 0.5, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
+}
 local ZONE: { [string]: Preset } = { Course_0 = SUNRISE, Course_2 = TWILIGHT, Course_3 = NEON_DUSK, StarlightPipeway = STARLIGHT, GiantRoom = GIANTROOM } -- everything else is SKY
 -- a map can override with a LightingPreset attribute naming one of these
 local PRESETS: { [string]: Preset } = { SKY = SKY, NEON_DUSK = NEON_DUSK, SUNRISE = SUNRISE, TWILIGHT = TWILIGHT, MORNING = MORNING, GOLDEN = GOLDEN,
-	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE }
+	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE, ISLES = ISLES }
 
 local function ensure(className: string, parent: Instance): Instance
 	local x = parent:FindFirstChildOfClass(className)
@@ -208,7 +228,7 @@ local function applyPreset(p: Preset)
 		return
 	end
 	current = p
-	local info = TweenInfo.new(1.2, Enum.EasingStyle.Sine)
+	local info = TweenInfo.new(if player:GetAttribute("PreviewSnap") then 0 else 1.2, Enum.EasingStyle.Sine) -- a film cuts, a walk blends
 	for className, props in p do
 		local target: Instance = if className == "Lighting" then Lighting
 			elseif className == "Clouds" then ensure("Clouds", workspace.Terrain)
@@ -241,7 +261,7 @@ local function presetFor(mapId: string): Preset
 end
 
 -- Peelhaven (Lobby2) has no portal / arena attribute: within LOBBY2_R of its origin it is LANTERN, whatever the attributes say
-local LOBBY2_O, LOBBY2_R = Vector3.new(6000, 200, 6000), 420
+local LOBBY2_O, LOBBY2_R = require(game:GetService("ReplicatedStorage").Shared.Config).LobbyOrigin, 420
 local nearLobby2 = false
 
 -- Peelhaven, else a course you portalled into, else the tag arena you were teleported to, else the Hub
@@ -249,6 +269,10 @@ local function updateZone()
 	local preview = player:GetAttribute("PreviewLighting")
 	if typeof(preview) == "string" and PRESETS[preview] then
 		applyPreset(PRESETS[preview])
+		return
+	end
+	if player:GetAttribute("LightsOut") then
+		applyPreset(BEDTIME)
 		return
 	end
 	if nearLobby2 or player:GetAttribute("TitleOrbit") then
@@ -261,6 +285,7 @@ local function updateZone()
 end
 player:GetAttributeChangedSignal("PreviewLighting"):Connect(updateZone)
 player:GetAttributeChangedSignal("InCourse"):Connect(updateZone)
+player:GetAttributeChangedSignal("LightsOut"):Connect(updateZone)
 player:GetAttributeChangedSignal("TitleOrbit"):Connect(updateZone)
 player:GetAttributeChangedSignal("InArena"):Connect(updateZone)
 updateZone()
@@ -500,7 +525,7 @@ watch("Spin", function(inst)
 	end
 end)
 
--- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds, random phase, lights flicker +/-8%.
+-- Sway (AngleDeg = 6, Period = 3): pendulum about the top of the prop's bounds (the bottom with attribute Rooted), random phase, lights flicker +/-8%.
 type Sway = { inst: PVInstance, hinge: CFrame, rel: CFrame, amp: number, w: number, phase: number, lights: { { light: Light, b: number } } }
 local sways: { Sway } = {}
 watch("Sway", function(inst)
@@ -513,7 +538,7 @@ watch("Sway", function(inst)
 		return
 	end
 	local pv = inst :: PVInstance
-	local hinge = cf * CFrame.new(0, size.Y / 2, 0)
+	local hinge = cf * CFrame.new(0, if inst:GetAttribute("Rooted") then -size.Y / 2 else size.Y / 2, 0)
 	local lights = {}
 	for _, d in inst:GetDescendants() do
 		if d:IsA("Light") then
@@ -684,8 +709,10 @@ local function spawnCritter(z: Zone): Critter
 	local wingSize = if fly then Vector3.new(0.26, 0.02, 0.3) else Vector3.new(0.42, 0.02, 0.5)
 	local wingColor = if fly then Color3.fromRGB(225, 230, 255) else PASTELS[math.random(#PASTELS)]
 	local wingL, wingR = bit("WingL", wingSize, wingColor, m), bit("WingR", wingSize, wingColor, m)
-	if fly then
-		wingL.Transparency, wingR.Transparency = 0.55, 0.55
+	for _, w in { wingL, wingR } do -- round wings, not bits of paper
+		local round = Instance.new("SpecialMesh")
+		round.MeshType, round.Scale, round.Parent = Enum.MeshType.Sphere, Vector3.new(1, 2, 1), w
+		if fly then w.Transparency = 0.55 end
 	end
 	local r = z.radius
 	local ang, dist = math.random() * 2 * math.pi, math.random() * r * 0.5
@@ -1005,7 +1032,7 @@ local function attachGlintTo(inst: Instance, color: Color3)
 		end
 	end
 end
-watch("GoldenBanana", function(inst)
+watch("Bunch", function(inst)
 	attachGlintTo(inst, Color3.fromRGB(255, 232, 118))
 end)
 watch("PullStar", function(inst)
@@ -1077,7 +1104,7 @@ local function syncBeacons()
 	local mapId = player:GetAttribute("InCourse")
 	local maps = workspace:FindFirstChild("Maps")
 	local map = if typeof(mapId) == "string" and maps then maps:FindFirstChild(mapId) else nil
-	local folder = map and map:FindFirstChild("Bananas")
+	local folder = if player:GetAttribute("Racing") then map and map:FindFirstChild("Bananas") else nil -- exploring, you find them yourself
 	if folder == beaconFolder then
 		return
 	end
@@ -1092,6 +1119,7 @@ local function syncBeacons()
 	beaconConn = folder.ChildAdded:Connect(attachBeacon)
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(syncBeacons)
+player:GetAttributeChangedSignal("Racing"):Connect(syncBeacons)
 syncBeacons()
 
 RunService.Heartbeat:Connect(function()

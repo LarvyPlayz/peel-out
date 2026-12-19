@@ -327,6 +327,7 @@ end
 local function startPull(s: StarState, hum: Humanoid, root: BasePart, F: any)
 	local toStar = s.core.Position - root.Position
 	local dir = if toStar.Magnitude > 0.1 then toStar.Unit else Vector3.new(0, 0, -1)
+	RideBody.release() -- off a planet
 	local body = RideBody.start(hum, root, "PullStar", dir)
 	body.maxStepDist = 140
 
@@ -554,7 +555,7 @@ return {
 		end
 
 		-- Idle: find nearest clear star in range.
-		if not RideBody.free() then
+		if not RideBody.open() then
 			currentTarget = nil
 			player:SetAttribute("PullStarTarget", nil)
 			return

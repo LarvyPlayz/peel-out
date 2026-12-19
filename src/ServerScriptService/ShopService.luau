@@ -23,7 +23,7 @@ type Pass = {
 	multiplier: number?,
 	extraSlots: number?,
 }
-type Product = { key: string, id: number, name: string, desc: string, robux: number, bananas: number }
+type Product = { key: string, id: number, name: string, desc: string, robux: number, bananas: number, finders: number? }
 type Trail = { id: string, name: string, color: Color3, cost: number, pass: string? }
 type PetKind = { name: string, rarity: string, bonus: number }
 type PetsConfig = { MaxBonus: number, Kinds: { [string]: PetKind } }
@@ -50,7 +50,7 @@ type ShopConfig = {
 	PetDirect: { Direct },
 }
 -- What a developer product id grants: a banana bundle or a Robux egg.
-type Item = { bananas: number?, egg: Egg? }
+type Item = { bananas: number?, egg: Egg?, finders: number? }
 type Decision = Enum.ProductPurchaseDecision
 type Policy = "eligible" | "restricted" -- PolicyService answer; no entry = still pending
 type Apply = (profile: Profile) -> ()
@@ -89,7 +89,7 @@ end
 for _, product in Shop.Products do
 	productByKey[product.key] = product
 	if product.id > 0 then
-		items[product.id] = { bananas = product.bananas }
+		items[product.id] = { bananas = product.bananas, finders = product.finders }
 	end
 end
 for _, trail in Shop.Trails do
@@ -303,7 +303,7 @@ local function pushState(player: Player)
 	end
 	for _, p in Shop.Products do
 		if p.id > 0 then
-			table.insert(products, { key = p.key, name = p.name, desc = p.desc, robux = p.robux, bananas = p.bananas })
+			table.insert(products, { key = p.key, name = p.name, desc = p.desc, robux = p.robux, bananas = p.bananas, finders = p.finders })
 		end
 	end
 	for _, t in Shop.Trails do
@@ -393,6 +393,8 @@ end
 
 local function applyPasses(player: Player, profile: Profile)
 	player:SetAttribute("VIP", if owns(profile, "VIP") then true else nil) -- name tag flag; HUD/nametag reads it
+	player:SetAttribute("PartySmash", if owns(profile, "PartySmash") then true else nil) -- FeatureLib/Smash: looks and noise only
+	player:SetAttribute("RadioPass", if owns(profile, "Radio") then true else nil) -- Menu settings: pick the music
 	applyTrail(player)
 	pushState(player)
 end
@@ -421,8 +423,9 @@ local function prepareItem(player: Player, profile: Profile, item: Item): (Apply
 	local amount = if egg then egg.fallbackBananas or 0 else item.bananas or 0
 	return function(p)
 		p.bananas += amount
+		p.finders = (p.finders or 0) + (item.finders or 0)
 	end, function()
-		EconomyService.Announce(player, amount, "purchase")
+		EconomyService.Announce(player, math.max(amount, if item.finders then 1 else 0), "purchase") -- a Finder pays no bananas but the client must hear of it
 	end
 end
 

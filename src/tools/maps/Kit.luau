@@ -788,11 +788,11 @@ function Kit.newMap(name: string)
 	maps.Name = "Maps"
 	maps.Parent = workspace
 	local old = maps:FindFirstChild(name)
-	if old then
-		old:Destroy()
-	end
 	local m = Instance.new("Model")
 	m.Name = name
+	if old then -- it goes when the new one stands: a build that fails half way must leave you what you had
+		m.AncestryChanged:Once(function() old:Destroy() end)
+	end
 	local f = {}
 	for _, n in { "Bananas", "Checkpoints", "Geometry", "Decor" } do
 		f[n] = Instance.new("Folder")

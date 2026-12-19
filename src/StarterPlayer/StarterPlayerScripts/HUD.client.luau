@@ -11,6 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local WORLD: { [string]: boolean } = {}
+for _, w in (Config :: any).Worlds do WORLD[w.id] = true end
 local Juice = require(script.Parent:WaitForChild("Juice"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ghost = require(script.Parent:WaitForChild("Ghost"))
@@ -730,9 +732,9 @@ local function sweep(r: RunState, from: Vector3, to: Vector3)
 		return
 	end
 	for _, b in folder:GetChildren() do
-		if b:IsA("BasePart") and not r.got[b.Name] then
+		if b:IsA("BasePart") and not r.got[b.Name] and not b:GetAttribute("Locked") and not (b:GetAttribute("RevealBy") and not b:GetAttribute("Revealed")) then
 			local d = segDist(from, to, b.Position)
-			if d <= COLLECT_R then
+			if d <= (if Juice.wideReach then 11 else COLLECT_R) then
 				pickup(r, b)
 			end
 		end
@@ -1033,7 +1035,7 @@ local CANCEL_TEXT: { [string]: string } = {
 remotes:WaitForChild("SpeedrunEvent").OnClientEvent:Connect(function(e)
 	local r = run
 	if e.kind == "started" then
-		if pendingMap ~= e.mapId then
+		if pendingMap ~= e.mapId and not player:GetAttribute("DuelFoe") then
 			return -- stale: we reset after firing start
 		end
 		pendingMap, armedMap = nil, nil
@@ -1112,7 +1114,7 @@ Juice.ResetFired.Event:Connect(function(mapId: string)
 	hideFinishDock()
 	clearRun()
 	lastRootPos = nil
-	arm(mapId)
+	if not WORLD[mapId] or player:GetAttribute("Racing") then arm(mapId) end
 end)
 
 onRemote("GoToCourse", function()
@@ -1128,7 +1130,7 @@ end)
 local function refreshLevelVisibility()
 	local inCourse = player:GetAttribute("InCourse") ~= nil
 	local inRound = player:GetAttribute("InRound") == true
-	levelLabel.Visible = level > 0 and not inCourse and not inRound and run == nil
+	levelLabel.Visible = level > 0 and not inCourse and not inRound and run == nil and player:GetAttribute("WorldMenuOpen") ~= true
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(refreshLevelVisibility)
 player:GetAttributeChangedSignal("InRound"):Connect(refreshLevelVisibility)
@@ -1146,6 +1148,11 @@ local function updatePad(hrp: BasePart)
 	local mapId: string? = if typeof(inCourse) == "string" then inCourse else nil
 
 	-- fell off the course (or the hunt): instant local retry instead of dying
+	local exploring = mapId ~= nil and WORLD[mapId] and not player:GetAttribute("Racing")
+	if exploring or player:GetAttribute("DuelFoe") then -- no clock, or not ours to stop: Bunches puts you back on your feet
+		if exploring and (r or armedMap) then clearRun() armedMap = nil end
+		return
+	end
 	local refMap = if r then r.mapId else mapId
 	local refStart = refMap and startOf(refMap)
 	if refStart and hrp.Position.Y < refStart.Position.Y - 70 and now - lastFallReset > 1 then

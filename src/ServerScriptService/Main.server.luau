@@ -22,6 +22,7 @@ for _, name in
 		"ComboReport",
 		"ReturnToHub",
 		"TagEvent",
+		"BodyMode",
 	}
 do
 	local r = Instance.new("RemoteEvent")
@@ -36,6 +37,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local RunGuard = require(script.Parent.RunGuard)
 local SpeedrunService = require(script.Parent.SpeedrunService)
 local RoundService = require(script.Parent.RoundService)
+local RewardService = require(script.Parent.RewardService)
 
 if RunService:IsStudio() then
 	local MoveMath = require(ReplicatedStorage.Shared.MoveMath)
@@ -44,6 +46,7 @@ if RunService:IsStudio() then
 			DataService = DataService._selfTest,
 			EconomyService = EconomyService._selfTest,
 			RunGuard = RunGuard._selfTest,
+			RewardService = RewardService._selfTest,
 			MoveMath = function()
 				return MoveMath.selfTest(Config) -- movement fairness: wiggle, air strafe, turns, ice, startup, carry
 			end,
@@ -117,6 +120,7 @@ local function onPlayerAdded(player: Player)
 	ls.Parent = player
 	player.CharacterAdded:Connect(function(char)
 		player:SetAttribute("InCourse", nil)
+		player:SetAttribute("Racing", nil)
 		SpeedrunService.Cancel(player)
 		-- A participant who dies or resets in an off-Hub round spawns at the Hub SpawnLocation: put them back in the arena.
 		local function inOffHubRound(): boolean
@@ -145,6 +149,7 @@ end
 EconomyService.Init(remotes)
 SpeedrunService.Init(remotes, sendProfile, allow)
 RoundService.Init(remotes, sendProfile)
+RewardService.Init(remotes)
 -- Back to the Hub from anywhere (course HUD button / course-end pad). Not an escape hatch from a live tag round.
 local returnToHub = remotes.ReturnToHub :: RemoteEvent
 returnToHub.OnServerEvent:Connect(function(player)
@@ -152,11 +157,23 @@ returnToHub.OnServerEvent:Connect(function(player)
 		return
 	end
 	SpeedrunService.Cancel(player, "reset")
+	player:SetAttribute("Racing", nil)
 	player:SetAttribute("InCourse", nil)
 	local pos = hubSpawnPos()
 	if pos then
 		SpeedrunService.Teleport(player, pos)
 	end
+end)
+-- What a player's body is doing right now (wall run, swing...), so every other client can pose it (PeelBody.client).
+local BODY_MODES: { [string]: boolean } = { swing = true, hang = true, grind = true, wall = true, slide = true, fly = true, hold = true, bonk = true, ball = true, soak = true, swim = true, cheer = true, field = true, fieldair = true }
+for _, pose in require(ReplicatedStorage.Shared.Poses).List do BODY_MODES[pose.id] = true end
+local bodyMode = remotes.BodyMode :: RemoteEvent
+bodyMode.OnServerEvent:Connect(function(player, mode: any, data: any)
+	if not allow(player, "BodyMode", 20) then
+		return
+	end
+	player:SetAttribute("BodyMode", if type(mode) == "string" and BODY_MODES[mode] then mode else nil)
+	player:SetAttribute("BodyData", if typeof(data) == "Vector3" or (type(data) == "number" and data == data) then data else nil)
 end)
 -- Combo quests were removed (they trusted a client-reported count). HUD still fires ComboReport: drain it so the
 -- server never queues unhandled events.
@@ -271,17 +288,19 @@ if RunService:IsStudio() then
 	end
 end
 
--- Gameplay Producer (2026-12-11): golden bananas (GoldenService: Peelhaven + course skill lines).
-local GoldenService = require(script.Parent.GoldenService)
+-- Banana bunches (BunchService) open worlds; racing them is RaceService.
+local BunchService = require(script.Parent.BunchService)
 if RunService:IsStudio() then
-	local ok, err = pcall(GoldenService._selfTest)
+	local ok, err = pcall(BunchService._selfTest)
 	if ok then
-		print(`[SelfTest] GoldenService passed: {err}`)
+		print(`[SelfTest] BunchService passed: {err}`)
 	else
-		warn(`[SelfTest] GoldenService FAILED: {err}`)
+		warn(`[SelfTest] BunchService FAILED: {err}`)
 	end
 end
-GoldenService.Init(remotes)
+BunchService.Init(remotes)
+SpeedrunService.SetWorldCheck(BunchService.CanEnter, BunchService.Missing)
+require(script.Parent.RaceService).Init(remotes)
 
 -- Gameplay Producer (2026-12-11): Level tools reachability validator (Shared/Reach): known Kite Run hops keep their verdicts.
 if RunService:IsStudio() then

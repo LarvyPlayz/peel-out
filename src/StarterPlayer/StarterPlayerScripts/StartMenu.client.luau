@@ -23,72 +23,10 @@ local GOLD_MID = hex("F8BE3D")
 local GOLD_BOT = hex("D9821E")
 local GLASS = hex("24201E")
 
-local FALLBACK_FLAGSHIPS = {
-	{
-		id = "GiantRoom",
-		name = "THE GIANT ROOM",
-		subtitle = "Toy-Scale Collectathon Sandbox",
-		difficulty = "FEATURED",
-		isHub = false,
-		camPos = Vector3.new(2400, 272, 6086),
-		camLook = Vector3.new(2400, 250, 5945),
-		lighting = "GIANTROOM",
-		accent = "D98E45",
-		accentTop = "FFE29E",
-		goldPrefix = "GR_",
-		goldTotal = 3,
-		imageKey = "giantroom",
-		image = "",
-	},
-	{
-		id = "VinewildCanopy",
-		name = "EMERALD CANOPY",
-		subtitle = "Sunlit Forest Basin Sandbox",
-		difficulty = "BEGINNER",
-		isHub = false,
-		camPos = Vector3.new(6062, 262, 6695),
-		camLook = Vector3.new(5985, 224, 6755),
-		lighting = "JUNGLE",
-		accent = "35A879",
-		accentTop = "B4E97D",
-		goldPrefix = "VW_",
-		goldTotal = 4,
-		imageKey = "vinewild",
-		image = "",
-	},
-	{
-		id = "Lobby2",
-		name = "PEELHAVEN PLAZA",
-		subtitle = "Sunlit Sky Village Hub",
-		difficulty = "HUB",
-		isHub = true,
-		camPos = Vector3.new(6000, 255, 6168),
-		camLook = Vector3.new(6000, 224, 6000),
-		lighting = "LANTERN",
-		accent = "63C7A9",
-		accentTop = "FFE29E",
-		goldPrefix = "HUB_",
-		goldTotal = 3,
-		imageKey = "peelhaven",
-		image = "",
-	},
-	{
-		id = "StarlightPipeway",
-		name = "STARLIGHT PIPEWAY",
-		subtitle = "Pull-Stars, 2D Mural & Gravity",
-		difficulty = "ADVANCED",
-		isHub = false,
-		camPos = Vector3.new(2370, 290, 8228),
-		camLook = Vector3.new(2402, 274, 8090),
-		lighting = "STARLIGHT",
-		accent = "4E5EC7",
-		accentTop = "A6DCFF",
-		goldPrefix = "SP_",
-		goldTotal = 3,
-		imageKey = "starlight",
-		image = "",
-	},
-}
+-- accent colours of the cards (Config.WorldMap.Flagships has everything else)
+local LOOK = { GiantRoom = { "D98E45", "FFE29E" }, VinewildCanopy = { "35A879", "B4E97D" }, TidepeelIsles = { "2FB6D6", "FFE6B0" }, StarlightPipeway = { "4E5EC7", "A6DCFF" } }
+local NEED = {}
+for _, w in Config.Worlds do NEED[w.id] = w.need end
 
 local function toColor(value, fallbackHex)
 	if typeof(value) == "Color3" then
@@ -102,51 +40,12 @@ local function toColor(value, fallbackHex)
 	return hex(fallbackHex)
 end
 
-local images = (Config.WorldMap and Config.WorldMap.Images) or {}
 local function buildFlagships()
-	local rawList = Config.WorldMap and Config.WorldMap.Flagships
-	if type(rawList) ~= "table" or #rawList == 0 then
-		local out = {}
-		for i, fb in FALLBACK_FLAGSHIPS do
-			local copy = table.clone(fb)
-			local img = images[copy.imageKey]
-			if type(img) == "string" and img ~= "" then copy.image = img end
-			out[i] = copy
-		end
-		return out
-	end
 	local out = {}
-	for i, raw in rawList do
-		local fb = FALLBACK_FLAGSHIPS[i] or FALLBACK_FLAGSHIPS[1]
-		local id = raw.id or raw.mapId or raw.courseId or raw.key or fb.id
-		local matchFb = fb
-		for _, candidate in FALLBACK_FLAGSHIPS do
-			if candidate.id == id then
-				matchFb = candidate
-				break
-			end
-		end
-		local imageKey = raw.imageKey or raw.key or matchFb.imageKey
-		local img = raw.image or images[imageKey] or matchFb.image or ""
-		local isHub = if raw.isHub ~= nil then raw.isHub elseif raw.visit ~= nil then raw.visit else id == "Lobby2"
-		local camPos = if typeof(raw.camPos) == "Vector3" then raw.camPos else matchFb.camPos
-		local camLook = if typeof(raw.camLook) == "Vector3" then raw.camLook else matchFb.camLook
-		out[#out + 1] = {
-			id = id,
-			name = string.upper(tostring(raw.name or raw.title or matchFb.name)),
-			subtitle = tostring(raw.subtitle or raw.desc or raw.tagline or matchFb.subtitle),
-			difficulty = string.upper(tostring(raw.difficulty or raw.tier or raw.badge or matchFb.difficulty)),
-			isHub = isHub,
-			camPos = camPos,
-			camLook = camLook,
-			lighting = tostring(raw.lighting or raw.preset or matchFb.lighting),
-			accent = raw.accent or raw.tint or matchFb.accent,
-			accentTop = raw.accentTop or raw.top or matchFb.accentTop,
-			goldPrefix = tostring(raw.goldPrefix or raw.prefix or matchFb.goldPrefix),
-			goldTotal = tonumber(raw.goldTotal or raw.total or raw.goldens) or matchFb.goldTotal,
-			imageKey = imageKey,
-			image = if type(img) == "string" then img else "",
-		}
+	for _, raw in Config.WorldMap.Flagships do
+		local look = LOOK[raw.id] or LOOK.GiantRoom
+		table.insert(out, { id = raw.id, name = raw.title, subtitle = raw.subtitle, difficulty = raw.difficulty, isHub = false, camPos = raw.camPos, camLook = raw.camLook, lighting = raw.lighting,
+			accent = look[1], accentTop = look[2], goldPrefix = raw.goldPrefix, goldTotal = raw.goldTotal, image = (Config.WorldMap.Images or {})[raw.id] or "" })
 	end
 	return out
 end
@@ -462,6 +361,7 @@ local function logoLine(word, y, rot, size)
 end
 logoLine("PEEL", 40, -4, 68)
 logoLine("OUT", 92, -3, 62)
+local logoScale = new("UIScale", logo, { Scale = 1 })
 
 -- Top-right single frosted-glass pill: golden bananas + settings gear (+ close button when already in-game).
 local topPill = new("Frame", root, {
@@ -488,13 +388,7 @@ new("UIListLayout", topPill, {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 })
 
-text(topPill, {
-	Name = "BananaIcon",
-	LayoutOrder = 1,
-	Size = xy(28, 32),
-	Text = "\u{1F34C}",
-	TextSize = 24,
-})
+new("ImageLabel", topPill, { Name = "BunchIcon", LayoutOrder = 1, Size = xy(34, 34), BackgroundTransparency = 1, Image = (require(game:GetService("ReplicatedStorage").Shared.Icons) :: any).Bunch })
 local totalGoldLabel = text(topPill, {
 	LayoutOrder = 2,
 	Size = xy(0, 32),
@@ -806,7 +700,10 @@ for i, entry in flagships do
 	new("UIStroke", titleLabel, { Color = hex("0F1215"), Thickness = 1.2, Transparency = 0.35 })
 
 	local sc = new("UIScale", btn, { Scale = 1 })
-	cards[i] = { button = btn, rim = rim, rimGrad = rimGrad, scale = sc, cx = cx }
+	local lock = new("Frame", btn, { Name = "Lock", Size = uv(1, 1), BackgroundColor3 = hex("101218"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false, ZIndex = 4 })
+	round(lock, 16)
+	text(lock, { Size = UDim2.new(1, 0, 1, -38), Text = "\u{1F512}", TextSize = 44, ZIndex = 5 })
+	cards[i] = { button = btn, rim = rim, rimGrad = rimGrad, scale = sc, cx = cx, lock = lock }
 end
 
 local function layout()
@@ -822,6 +719,7 @@ layout()
 -- State.
 local selected = 1
 local pbs, found, goldenTotal, run = {}, {}, 0, nil
+local opened = { GiantRoom = true }
 local allowed, orbiting, busy, skipPending, inGame = true, false, false, false, false
 local focus, oldFov
 local camCurPos, camCurLook, camTargetPos, camTargetLook
@@ -877,6 +775,9 @@ end
 local DIFF_COLORS = {
 	FEATURED = hex("FFD43F"),
 	BEGINNER = hex("69F0AE"),
+	EASY = hex("69F0AE"),
+	MEDIUM = hex("5BF2DA"),
+	HARD = hex("FF8A75"),
 	HUB = hex("5BF2DA"),
 	ADVANCED = hex("A5B8FF"),
 	INTERMEDIATE = hex("A5B8FF"),
@@ -886,7 +787,8 @@ local DIFF_COLORS = {
 local function update()
 	local entry = flagships[selected]
 	local pbMs = pbs[entry.id]
-	allowed = not player:GetAttribute("InRound")
+	local missing = if opened[entry.id] then 0 else math.max(1, (NEED[entry.id] or 0) - #found)
+	allowed = not player:GetAttribute("InRound") and missing == 0
 	cardTitle.Text = entry.name
 	cardSub.Text = entry.subtitle
 	diffText.Text = entry.difficulty
@@ -902,14 +804,15 @@ local function update()
 		if run and run.mapId == entry.id then
 			goldBadge.Text = ("RUN %d/%d"):format(run.count, run.total)
 		elseif entry.goldPrefix ~= "" and entry.goldTotal > 0 then
-			goldBadge.Text = ("GOLD %d/%d"):format(goldCount(entry.goldPrefix), entry.goldTotal)
+			goldBadge.Text = ("BUNCHES %d/%d"):format(goldCount(entry.goldPrefix), entry.goldTotal)
 		else
 			goldBadge.Text = ""
 		end
-		launchText.Text = if allowed then "\u{25B6}  PLAY" else "IN ROUND"
+		launchText.Text = if allowed then "\u{25B6}  PLAY" else ("\u{1F512}  %d MORE"):format(missing)
 	end
 
-	statusText.Text = if allowed then "" else "Finish round first"
+	statusText.Text = if allowed then "" else ("Find %d more banana bunches to open this world"):format(missing)
+	for i, c in cards do c.lock.Visible = not opened[flagships[i].id] end
 	local nFound = totalGoldFound()
 	totalGoldLabel.Text = if goldenTotal > 0 then ("%d / %d"):format(nFound, goldenTotal) else tostring(nFound)
 	closeBtn.Visible = inGame
@@ -1062,6 +965,14 @@ local function setVisible(open)
 		layout()
 		startOrbit()
 		selectFlagship(selected, true)
+		if not player:GetAttribute("SetReducedMotion") then
+			logoScale.Scale = 0.4
+			ease(logoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+			for i, c in cards do
+				ease(c.button, 0, { Position = xy(c.cx, 420) }) -- a tween, so it cancels the one select just started
+				task.delay(0.07 * i, function() ease(c.button, 0.5, { Position = xy(c.cx, if i == selected then 148 else 154) }, Enum.EasingStyle.Back) end)
+			end
+		end
 	else
 		stopOrbit()
 		for item in hidden do
@@ -1079,7 +990,7 @@ local function dismiss()
 end
 
 local function openMenu()
-	if busy then return end
+	if busy or player:GetAttribute("Intro") then return end
 	setVisible(true)
 end
 
@@ -1187,6 +1098,10 @@ on("GoldenEvent", function(data)
 	if type(data) ~= "table" then return end
 	if type(data.found) == "table" then found = data.found end
 	if tonumber(data.total) then goldenTotal = tonumber(data.total) end
+	if type(data.open) == "table" then
+		opened = {}
+		for _, id in data.open do opened[id] = true end
+	end
 end)
 
 on("SpeedrunEvent", function(e)
@@ -1229,13 +1144,11 @@ Input.InputBegan:Connect(function(key, processed)
 	end
 end)
 
--- Boot straight into the live 3D flagship showcase unless SkipStartMenu is set.
-if player:GetAttribute("SkipStartMenu") == true then
+-- Intro.client decides how this visit starts (BootDone): "menu" = the live 3D showcase, "play" = already dropped into a world.
+local bootAt = os.clock()
+while player:GetAttribute("BootDone") == nil and os.clock() - bootAt < 60 do task.wait(0.05) end
+if player:GetAttribute("BootDone") == "play" or player:GetAttribute("SkipStartMenu") == true then
 	dismiss()
 else
 	setVisible(true)
-	if not player:GetAttribute("SetReducedMotion") then
-		infoCard.Position = xy(infoCard.Position.X.Offset, 540)
-		ease(infoCard, 0.45, { Position = xy(infoCard.Position.X.Offset, 514) }, Enum.EasingStyle.Back)
-	end
 end

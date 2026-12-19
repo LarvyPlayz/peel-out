@@ -78,7 +78,7 @@ local function catch(now: number, boosted: boolean)
 		local t = up:Cross(n)
 		if t:Dot(v) < 0 then t = -t end
 		local body = Body.start(hum, root, "wallrun", t)
-		if body.track then body.track:Stop(0.08) end
+		Juice.wallSide = side
 		active = {
 			body = body,
 			tangent = t,

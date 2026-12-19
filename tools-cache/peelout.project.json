@@ -1,0 +1,10 @@
+{
+  "name": "PEEL OUT",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$path": "../src/ReplicatedStorage" },
+    "ReplicatedFirst": { "$path": "../src/ReplicatedFirst" },
+    "ServerScriptService": { "$path": "../src/ServerScriptService" },
+    "StarterPlayer": { "$path": "../src/StarterPlayer" }
+  }
+}

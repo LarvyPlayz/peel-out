@@ -1,0 +1,166 @@
+-- Builders for the bunch revamp (docs/bunch-revamp.md), mixed into W by W3.luau: bunches, pipe ends, stencils, trials, totems, clams, baddies,
+-- upside-down rooms, the race arch. Local studs like the rest of W.
+return function(W)
+	local CS = game:GetService("CollectionService")
+	local hex, V = Color3.fromHex, Vector3.new
+	local Kit, FK = W.Kit, W.FK
+	local lib = game:GetService("ServerStorage").W3Assets
+	local quiet = { solo = true, ghost = true }
+
+	local function model(name: string, cf: CFrame, parent: Instance?): Model
+		local m = Instance.new("Model")
+		m.Name, m.WorldPivot, m.Parent = name, cf, parent or W.geo
+		return m
+	end
+	W.group = model
+	local function sub(asset: string, name: string, cf: CFrame, parent: Instance, opts: { [string]: any }?): Model
+		local o = table.clone(opts or {})
+		o.solo, o.parent = true, parent
+		local m = W.put(asset, cf, o)
+		m.Name = name
+		return m
+	end
+
+	-- The collectible. key = its name in code and in the save (never rename one); title = what the screen says when you get it; hint = the clue.
+	-- opts: view = Vector3 offset the unlock shot looks from, roam = studs it may travel on the client.
+	function W.bunch(key: string, title: string, hint: string, x: number, y: number, z: number, opts: { [string]: any }?): BasePart
+		local o = opts or {}
+		W.nB += 1
+		local at = W.L(x, y, z)
+		local hit = Kit.part({ Name = "B" .. W.nB, Size = V(5, 5.4, 5), CFrame = CFrame.new(at), Transparency = 1, CanCollide = false, CanTouch = true, CanQuery = false }, W.M.Bananas)
+		local look = lib.K_Bunch:Clone()
+		look.Name = "Look"
+		look:PivotTo(CFrame.new(at) * CFrame.Angles(0, W.nB * 0.7, 0))
+		for _, p in look:GetDescendants() do if p:IsA("BasePart") then p.CanCollide, p.CanQuery, p.CollisionFidelity = false, false, Enum.CollisionFidelity.Box end end
+		look.Parent = hit
+		local hl = Instance.new("Highlight")
+		hl.Name, hl.Enabled, hl.FillTransparency, hl.OutlineTransparency, hl.OutlineColor, hl.DepthMode, hl.Parent = "Outline", false, 1, 0.1, hex("FFF3B0"), Enum.HighlightDepthMode.Occluded, look
+		W.light(hit, "FFD43F", 13, 1.3)
+		for k, v in { GoldenId = W.prefix .. key, Key = key, Title = title, Hint = hint, View = o.view, Roam = o.roam, RevealBy = o.revealBy } do hit:SetAttribute(k, v) end
+		CS:AddTag(hit, "BananaSpin")
+		CS:AddTag(hit, "Bunch")
+		return hit
+	end
+
+	-- the lid on a pipe that only lets you out. mouth = centre of the rim; yaw = which way it falls open (away from where you are thrown)
+	function W.lid(mouth: Vector3, yaw: number, scale: number?, color: string?)
+		local k = scale or 1
+		local at = CFrame.new(mouth) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.new(0, 0.1, 5.2 * k)
+		local m = sub("K_Lid", "Lid", at, W.geo, { scale = k, tint = if color then { Bronze = hex(color) } else nil })
+		CS:AddTag(m, "PipeLid")
+		sub("K_LidHinge", "LidHinge", at, W.geo, { scale = k, ghost = true })
+	end
+	-- an open pipe: light down in it and sparks being drawn in, so nobody asks which end is which
+	function W.inlet(mouth: Vector3, r: number?)
+		local k = r or 4
+		local p = W.part("Inlet", CFrame.new(mouth - V(0, 1.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), V(0.3, k * 2, k * 2), "5BF2DA", Enum.Material.Neon, { Shape = Enum.PartType.Cylinder, Transparency = 0.35, CanCollide = false, CanQuery = false, CastShadow = false })
+		W.light(p, "5BF2DA", 16, 1.6)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.Color, e.LightEmission = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(hex("A8FFF0")), 0.9
+		e.Rate, e.Lifetime, e.Speed, e.Size = 16, NumberRange.new(0.7), NumberRange.new(7), NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 0.1) })
+		e.Shape, e.ShapeStyle, e.ShapeInOut, e.EmissionDirection, e.Parent = Enum.ParticleEmitterShape.Cylinder, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward, Enum.NormalId.Left, p
+	end
+	-- heavy things wear it: "slide into this"
+	function W.stencil(cf: CFrame, parent: Instance, scale: number?) sub("K_Stencil", "Stencil", cf, parent, { ghost = true, scale = scale }) end
+
+	-- stomp the stopwatch, loose bananas pop up at `points` (local studs), get them all in `time`
+	function W.trial(key: string, at: CFrame, points: { Vector3 }, time: number)
+		local m = model("Trial_" .. key, at)
+		m:SetAttribute("Banana", key)
+		m:SetAttribute("Time", time)
+		sub("K_ClockBase", "Base", at, m)
+		sub("K_ClockTop", "Button", at * CFrame.new(0, 1.6, 0), m)
+		for i, p in points do
+			local key_ = Kit.part({ Name = "Key" .. i, Size = V(3, 3, 3), CFrame = CFrame.new(W.L(p.X, p.Y, p.Z)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, m)
+			sub("K_Banana", "Loose", key_.CFrame, key_, { ghost = true })
+			W.light(key_, "FFD43F", 10, 1.2)
+		end
+		CS:AddTag(m, "Trial")
+		return m
+	end
+
+	-- three turning drums and the door they mind. at = middle of the row, looking along -Z; want = face per drum (banana, star, leaf, skull)
+	function W.totems(key: string, at: CFrame, want: { number }, gap: number, door: CFrame)
+		local m = model("Totems_" .. key, at)
+		m:SetAttribute("Banana", key)
+		m:SetAttribute("Want", table.concat(want, ","))
+		for i in want do
+			local base = at * CFrame.new((i - (#want + 1) / 2) * gap, 0, 0)
+			sub("K_TotemDrum", "Drum" .. i, base, m)
+			sub("K_TotemCap", "Cap" .. i, base * CFrame.new(0, 7.3, 0), m)
+			W.part("TotemStep", base * CFrame.new(7, 1.2, 0.6) * CFrame.Angles(0, i, 0), V(5, 6, 5), "A79F9A", Enum.Material.Rock, { MaterialVariant = "L2_Rock" })
+		end
+		sub("K_TotemDoor", "Door", door, m)
+		for i, f in want do -- the answer, carved over the three sockets
+			local p = Kit.part({ Name = "Sign", Size = V(3.6, 3.6, 0.2), CFrame = door * CFrame.new(({ -4, 0, 4 })[i], if i == 2 then 11.2 else 8.6, -1.32), Transparency = 1, CanCollide = false, CanQuery = false }, m.Door)
+			local g, l = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+			g.Face, g.CanvasSize, g.LightInfluence, g.Parent = Enum.NormalId.Front, Vector2.new(100, 100), 0.7, p
+			l.Size, l.BackgroundTransparency, l.TextScaled, l.Text, l.Parent = UDim2.fromScale(1, 1), 1, true, ({ "🍌", "⭐", "🍃", "💀" })[f], g
+		end
+		CS:AddTag(m, "Totems")
+	end
+
+	-- four singing clams round `at`, `r` apart from the middle
+	function W.clams(key: string, at: CFrame, r: number, rounds: string)
+		local m = model("Clams_" .. key, at)
+		m:SetAttribute("Banana", key)
+		m:SetAttribute("Rounds", rounds)
+		for i, c in { "FF8FC2", "7FD8FF", "FFD86B", "9BE38A" } do
+			local a = math.rad(i * 90 - 45)
+			local cf = at * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
+			cf = CFrame.lookAt(cf.Position, V(at.X, cf.Y, at.Z))
+			local clam = model("Clam" .. i, cf, m)
+			clam:SetAttribute("Tint", hex(c))
+			sub("K_ClamBase", "Base", cf, clam, { color = hex(c), ghost = true })
+			sub("K_ClamLid", "Lid", cf * CFrame.new(0, 2.4, 3.6), clam, { color = hex(c), ghost = true })
+			Kit.part({ Name = "Pad", Shape = Enum.PartType.Cylinder, Size = V(2.5, 8.6, 8.6), CFrame = cf * CFrame.new(0, 1.25, -0.2) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 1 }, clam)
+		end
+		CS:AddTag(m, "Clams")
+	end
+
+	-- an enemy standing at local (x, y, z). guard = key of the bunch its gang minds
+	local BODY = {
+		Teeth = { { "E_TeethLow", "Low", CFrame.identity }, { "E_TeethTop", "Top", CFrame.new(0, 2.1, 2) }, { "E_TeethKey", "Key", CFrame.new(2.5, 1.1, 0.9) } },
+		Acorn = { { "E_AcornBody", "Body", CFrame.new(0, 0.8, 0) }, { "E_AcornFoot", "FootL", CFrame.new(-1, 0.8, 0), -1 }, { "E_AcornFoot", "FootR", CFrame.new(1, 0.8, 0), 1 } },
+		Crab = { { "E_CrabBody", "Body", CFrame.identity }, { "E_CrabClaw", "ClawL", CFrame.new(-3, 2.2, -1.4) * CFrame.Angles(0, 0.35, 0), -1 }, { "E_CrabClaw", "ClawR", CFrame.new(3, 2.2, -1.4) * CFrame.Angles(0, -0.35, 0), 1 },
+			{ "E_CrabLeg", "Leg1", CFrame.new(2.6, 1.6, -0.6), 1 }, { "E_CrabLeg", "Leg2", CFrame.new(2.8, 1.6, 0.4), 2 }, { "E_CrabLeg", "Leg3", CFrame.new(2.5, 1.6, 1.4), 3 },
+			{ "E_CrabLeg", "Leg4", CFrame.new(-2.6, 1.6, -0.6) * CFrame.Angles(0, math.pi, 0), 1 }, { "E_CrabLeg", "Leg5", CFrame.new(-2.8, 1.6, 0.4) * CFrame.Angles(0, math.pi, 0), 2 }, { "E_CrabLeg", "Leg6", CFrame.new(-2.5, 1.6, 1.4) * CFrame.Angles(0, math.pi, 0), 3 } },
+		Blob = { { "E_Blob", "Body", CFrame.identity } },
+	}
+	W.BODY = BODY
+	function W.baddie(kind: string, x: number, y: number, z: number, range: number?, guard: string?)
+		local at = W.cf(x, y, z)
+		local m = model("Baddie" .. kind, at)
+		for _, b in BODY[kind] do
+			local p = sub(b[1], b[2], at * b[3], m, { ghost = true })
+			if b[4] then p:SetAttribute("Side", b[4]) end
+		end
+		for k, v in { Kind = kind, Range = range or 18, Guard = guard } do m:SetAttribute(k, v) end
+		CS:AddTag(m, "Baddie")
+		return W.snap(m)
+	end
+
+	-- a block of air where `up` is the other way. cf = its middle (cf.UpVector = the way your head points in there), arrows on the floor you leave
+	function W.flip(cf: CFrame, size: Vector3, arrows: CFrame?)
+		local m = model("FlipRoom", cf)
+		for k, v in { Kind = "Box", Frame = cf, Size = size, Center = cf.Position, Reach = size.Y } do m:SetAttribute(k, v) end
+		Kit.part({ Name = "Air", Size = size, CFrame = cf, Color = hex("B9A5FF"), Material = Enum.Material.SmoothPlastic, Transparency = 0.93, CanCollide = false, CanQuery = false, CastShadow = false }, m)
+		local p = Kit.part({ Name = "Rise", Size = V(size.X, 1, size.Z), CFrame = cf * CFrame.new(0, size.Y / 2 - 0.5, 0), Transparency = 1, CanCollide = false, CanQuery = false }, m)
+		local e = Instance.new("ParticleEmitter") -- dust that falls the wrong way
+		e.Texture, e.Color, e.LightEmission, e.Rate = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(hex("CDBBFF")), 0.7, math.clamp(size.X * size.Z / 40, 6, 40)
+		e.Speed, e.Lifetime, e.EmissionDirection, e.SpreadAngle = NumberRange.new(size.Y / 2.4), NumberRange.new(2.2), Enum.NormalId.Bottom, Vector2.new(0, 0)
+		e.Size, e.Shape, e.ShapeStyle, e.Parent = NumberSequence.new(0.35), Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume, p
+		CS:AddTag(m, "GravityField")
+		if arrows then for i = -1, 1 do W.put("K_FlipArrow", arrows * CFrame.new(0, 0, i * 4.4), { solo = true, ghost = true }) end end
+		return m
+	end
+
+	-- the way into a race: a chequered arch beside the start with a prompt on it (Race.client)
+	function W.raceArch(x: number, y: number, z: number, yaw: number)
+		local m = W.put("K_RaceArch", W.cf(x, y, z, yaw), { solo = true })
+		m.Name = "RaceArch"
+		local p = Kit.part({ Name = "Ask", Size = V(12, 10, 3), CFrame = W.cf(x, y + 6, z, yaw), Transparency = 1, CanCollide = false, CanQuery = false }, m)
+		CS:AddTag(p, "RaceArch")
+	end
+	function W.sign(x: number, y: number, z: number, yaw: number, scale: number?) W.put("K_SignSlide", W.cf(x, y, z, yaw), { solo = true, scale = scale }) end
+end

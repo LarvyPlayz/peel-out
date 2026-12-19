@@ -34,7 +34,8 @@ local PRIMARY, SECONDARY, SUCCESS = "primary", "secondary", "success"
 local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local ICONS: { [string]: string } = { play = "🏁", sets = "🗺️", quests = "📜", shop = "🛍️", settings = "⚙️" }
-local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾" }
+local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾", Drip = "😎", King = "👑", PartySmash = "🎉", Radio = "📻" }
+local RADIO = { "GiantRoom", "VinewildCanopy", "StarlightPipeway" } -- stages with a track of their own
 local MEDALS = { "Bronze", "Silver", "Gold", "Rainbow" }
 local MEDAL_ICON: { [string]: string } = { Bronze = "🥉", Silver = "🥈", Gold = "🥇", Rainbow = "🌈" }
 
@@ -648,6 +649,7 @@ local function open(name: string)
 	local wasOpen = current ~= nil
 	current = name
 	lastPanel = name
+	player:SetAttribute("MenuOpen", true)
 	title.Text = ICONS[name] .. "  " .. TITLES[name]
 	paintTabs()
 	visualToken += 1
@@ -672,6 +674,7 @@ end
 close = function()
 	local wasOpen = current ~= nil
 	current = nil
+	player:SetAttribute("MenuOpen", nil)
 	paintTabs()
 	openContext.Enabled = false
 	setHud(true)
@@ -734,6 +737,24 @@ local function openWorldMap()
 	end
 end
 
+local function popPanel(name: string) -- skins, free stuff: Rewards.client's own panels
+	setDrawer(false)
+	close()
+	local r = script.Parent:FindFirstChild("Rewards")
+	local cmd = r and r:FindFirstChild("PanelCommand")
+	if cmd and cmd:IsA("BindableEvent") then
+		cmd:Fire(name)
+	end
+end
+
+local function openRace()
+	setDrawer(false)
+	close()
+	local r = script.Parent:FindFirstChild("Race")
+	local cmd = r and r:FindFirstChild("RaceCommand")
+	if cmd and cmd:IsA("BindableEvent") then cmd:Fire() end
+end
+
 local function toggle(name: string?)
 	if player:GetAttribute("WorldMenuOpen") then return end
 	setDrawer(false)
@@ -788,6 +809,10 @@ do
 		{ key = "world", label = "WORLD MAP", fn = openWorldMap },
 		{ key = "shop", label = "SHOP", fn = function() toggle("shop") end },
 		{ key = "quests", label = "QUESTS", fn = function() toggle("quests") end },
+		{ key = "race", label = "RACE", fn = openRace },
+		{ key = "skins", label = "SKINS", fn = function() popPanel("Skins") end },
+		{ key = "poses", label = "POSES", fn = function() popPanel("Poses") end },
+		{ key = "free", label = "FREE", fn = function() popPanel("Free") end },
 		{ key = "settings", label = "\u{2699}", fn = function() toggle("settings") end },
 	}
 	for _, item in lobbyItems do
@@ -799,8 +824,8 @@ do
 			btn.TextColor3 = GLASS_AQUA
 		end
 		tabs[item.key] = btn
-		if item.key == "quests" then
-			dot = new("Frame", {
+		if item.key == "quests" or item.key == "skins" or item.key == "free" then
+			local d = new("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(1, -3, 0, 5),
@@ -809,8 +834,24 @@ do
 				Visible = false,
 				ZIndex = 7,
 			}, btn)
-			round(dot, 5)
-			new("UIStroke", { Color = WHITE, Thickness = 1.5 }, dot)
+			round(d, 5)
+			new("UIStroke", { Color = WHITE, Thickness = 1.5 }, d)
+			if item.key == "quests" then
+				dot = d
+			else -- Rewards.client says when there is something to take
+				local attr = if item.key == "skins" then "SkinReady" else "FreeReady"
+				local function show()
+					local on = player:GetAttribute(attr) == true
+					if on and not d.Visible then -- a hop, so you look
+						btn.Position = UDim2.fromOffset(0, 0)
+						btn.Rotation = -8
+						TweenService:Create(btn, TweenInfo.new(0.6, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+					end
+					d.Visible = on
+				end
+				player:GetAttributeChangedSignal(attr):Connect(show)
+				show()
+			end
 		end
 	end
 
@@ -844,6 +885,10 @@ do
 	round(drawerDot, 5)
 	new("UIStroke", { Color = WHITE, Thickness = 1.5 }, drawerDot)
 	addDrawerItem("Shop", "SHOP", nil, function() toggle("shop") end)
+	addDrawerItem("Race", "RACE", nil, openRace)
+	addDrawerItem("Skins", "SKINS", nil, function() popPanel("Skins") end)
+	addDrawerItem("Poses", "POSES", nil, function() popPanel("Poses") end)
+	addDrawerItem("Free", "FREE STUFF", nil, function() popPanel("Free") end)
 	addDrawerItem("Settings", "SETTINGS", nil, function() toggle("settings") end)
 end
 paintTabs()
@@ -1193,13 +1238,15 @@ renderers.shop = function(root)
 			end)
 	end
 	if #(shop.products or {}) > 0 then
-		section(root, "BANANA BUNDLES")
+		section(root, "EXTRAS")
 	end
 	for _, p in shop.products or {} do
-		local f = row(root, p.name, nil, nil, function(c) -- the banana amount is the description
-			emojiTile(c, "🍌")
+		local f = row(root, p.name, if p.finders then p.desc else nil, nil, function(c) -- a bundle's banana amount is its description
+			emojiTile(c, if p.finders then "🔍" else "🍌")
 		end)
-		bananas(f, tonumber(p.bananas) or 0, 18, { Position = UDim2.fromOffset(ICON + 18, 36), Size = UDim2.fromOffset(140, 22) })
+		if not p.finders then
+			bananas(f, tonumber(p.bananas) or 0, 18, { Position = UDim2.fromOffset(ICON + 18, 36), Size = UDim2.fromOffset(140, 22) })
+		end
 		rightButton(f, robux(p.robux), PRIMARY, function()
 			fire("ShopBuy", "product", p.key)
 		end)
@@ -1421,6 +1468,14 @@ renderers.settings = function(root)
 	toggleRow(root, "reducedMotion", "Reduced motion", "ON", "OFF")
 	toggleRow(root, "firstPerson", "Camera", "1ST PERSON", "3RD PERSON")
 	toggleRow(root, "ghost", "Show my best ghost", "ON", "OFF")
+	if player:GetAttribute("RadioPass") then -- Banana Radio: this visit's pick, Music.client reads it
+		local on = player:GetAttribute("SetRadio")
+		local at = table.find(RADIO, on) or 0
+		rightButton(row(root, "Banana Radio", nil, 56), if on then string.upper(Config.Menu.Names[on] or "Emerald Canopy") else "THIS STAGE", if on then PRIMARY else SECONDARY, function()
+			player:SetAttribute("SetRadio", RADIO[at + 1])
+			render()
+		end)
+	end
 	if not loaded then
 		text(root, "Saving starts once your profile loads.", 14, { TextTransparency = 0.3 })
 	end

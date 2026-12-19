@@ -1,0 +1,15 @@
+{
+  "name": "W3_Code",
+  "tree": {
+    "$className": "Folder",
+    "src": {
+      "$className": "Folder",
+      "ReplicatedStorage": { "$path": "../src/ReplicatedStorage" },
+      "ReplicatedFirst": { "$path": "../src/ReplicatedFirst" },
+      "ServerScriptService": { "$path": "../src/ServerScriptService" },
+      "StarterPlayerScripts": { "$path": "../src/StarterPlayer/StarterPlayerScripts" }
+    },
+    "tools": { "$path": "../src/tools" },
+    "packs": { "$path": "../src/art/blender/w3/packs" }
+  }
+}

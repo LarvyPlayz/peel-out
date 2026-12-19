@@ -62,6 +62,15 @@ function RideBody.free(): boolean
 	return player:GetAttribute("Ride") == nil
 end
 
+-- A ride that sets hold (GravityField) can be taken over: open() is true for it too, and release() ends it so the next one can start.
+RideBody.hold = nil :: (() -> ())?
+function RideBody.open(): boolean
+	return RideBody.free() or RideBody.hold ~= nil
+end
+function RideBody.release()
+	if RideBody.hold then RideBody.hold() end
+end
+
 -- live character (grounded or airborne), else nil
 function RideBody.live(): (Humanoid?, BasePart?)
 	local char = player.Character

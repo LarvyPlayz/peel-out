@@ -133,6 +133,10 @@ local Config = {
 		ReelSpeed = 20, -- studs/s the rope shortens
 		PumpAccel = 40, -- input acceleration perpendicular to the rope
 		MaxTime = 5, -- auto release
+		KickSpeed = 50, -- you are thrown into the arc at no less than this, the way you are looking or steering
+		Lift = 0.5, -- share of gravity the swing takes off you: the arc carries through instead of dying at the bottom
+		DriveAccel = 85, DriveSpeed = 62, -- steering along the arc keeps adding speed up to this
+		Regrab = 1.6, -- s before the ring you just left can be caught again without touching the ground first
 		ReleaseBoost = 1.1, -- velocity multiplier on release
 		ReleaseUp = 12, -- extra upward speed on release
 		RopeThickness = 0.15,
@@ -146,10 +150,12 @@ local Config = {
 
 	Camera = {
 		BaseFOV = 100, -- wide FOV sells speed in first person
-		MaxFOVBoost = 3, -- owner: sprint FOV bump should be barely noticeable
+		MaxFOVBoost = 9, -- owner, 2026-12-18: the view has to open up when you run
 		FOVSpeedMin = 20, -- no FOV boost below this horizontal speed
-		FOVSpeedMax = 30, -- full boost at this speed (Oracle A5: speed must read in the 30-46 band)
-		FOVLerp = 8, -- higher = snappier FOV follow
+		FOVSpeedMax = 31, -- full sprint boost at this speed...
+		RushFOV = 9, RushSpeed = 72, -- ...and this much more on top by the time you fly at RushSpeed
+		FOVLerp = 5, -- higher = snappier FOV follow
+		TurnRoll = 2.4, -- degrees the view leans into a running turn
 		MoveKickFOV = 0, -- brief FOV punch on each combo move
 		SpeedLinesMin = 30, -- speed lines start here
 		SpeedLinesFull = 60, -- fully visible here
@@ -170,7 +176,8 @@ local Config = {
 		EyeSnap = 12, -- a vertical jump larger than this snaps (teleport, respawn)
 		ViewmodelScale = 0.4, -- hands are drawn this fraction of their size, this fraction of the distance
 		DefaultFirstPerson = false, -- 3rd-person default; V toggles 1P / 3P
-		ThirdPersonDist = 12, -- 3P zoom is clamped around this
+		ThirdPersonDist = 13, -- 3P zoom is clamped around this
+		ThirdPersonFOV = 0.74, -- share of BaseFOV (and of the FOV setting) used in third person: a longer lens, so you see the character
 	},
 
 	Combo = {
@@ -308,9 +315,15 @@ Config.Shop = {
 	Passes = {
 		{ key = "VIP", id = 0, name = "VIP Supporter", desc = "Aurora trail, VIP tag & +20% bonus bananas", robux = 399, multiplier = 1.2 },
 		{ key = "DoubleBananas", id = 0, name = "2x Cosmetic Bananas", desc = "Double earned cosmetic bananas for trails & companions", robux = 299, multiplier = 2 },
+		{ key = "Drip", id = 2129123047, name = "Drip Peel", desc = "The fit. Yours forever, in every world", robux = 249, multiplier = 1 },
+		{ key = "King", id = 0, name = "King Kevin", desc = "Crown, cape, no responsibilities. Looks only", robux = 199, multiplier = 1 },
+		{ key = "AuraPose", id = 0, name = "Aura Farmer", desc = "The pose. Every time you get a bunch. Looks only", robux = 99, multiplier = 1 },
+		{ key = "PartySmash", id = 0, name = "Party Smash", desc = "Everything you break goes off like a party popper. Looks and noise only", robux = 129, multiplier = 1 },
+		{ key = "Radio", id = 0, name = "Banana Radio", desc = "Play any stage's music in any stage", robux = 79, multiplier = 1 },
 		{ key = "PetSlots", id = 0, name = "+2 Companion Slots", desc = "Bring 2 extra sky-critter companions on free-roam", robux = 149, multiplier = 1, extraSlots = 2 },
 	},
 	Products = { -- banana bundles: source "purchase" (no multiplier) and never counted in bananasEarned
+		{ key = "Finder", id = 3747764008, name = "Banana Finder", desc = "Shows every banana in the world for 90 seconds", robux = 15, bananas = 0, finders = 1 }, -- also what a rewarded video ad pays
 		{ key = "Bananas_S", id = 0, name = "Banana Bunch", desc = "300 cosmetic bananas", robux = 25, bananas = 300 },
 		{ key = "Bananas_M", id = 0, name = "Banana Crate", desc = "700 cosmetic bananas", robux = 49, bananas = 700 },
 		{ key = "Bananas_L", id = 0, name = "Banana Truck", desc = "1,650 cosmetic bananas", robux = 99, bananas = 1650 },
@@ -370,8 +383,13 @@ Config.Badges = {
 Config.Music = {
 	Lobby = 1841083941, -- "Fun Times" (APMOfficial)  TODO owner: audition; swap if the mood is wrong
 	Run = 1842314760, -- "All the Good Times (a)" (APMOfficial, "warm, optimistic activity")  TODO owner: audition
+	Maps = { -- a track of its own for each stage, from the moment you arrive (all APMOfficial, free to use on Roblox)
+		GiantRoom = 9039543444, -- "Playing it Straight (c)": pizzicato strings, mallets and vibes, up to no good
+		VinewildCanopy = 1847430117, -- "African Encounter": three balaphones in conversation, light and bouncy
+		StarlightPipeway = 1839930857, -- "Sparkle Breeze (b)": carefree synth pop, glowing textures
+	},
 	Volume = 0.5,
-	Fade = 1.5, -- s: crossfade between lobby and run tracks
+	Fade = 1.5, -- s: crossfade between tracks
 }
 
 -- Player-list Friends/Global leaderboard: ONE OrderedDataStore, key tostring(UserId), value = lifetime XP
@@ -390,12 +408,15 @@ Config.Hints = {
 	ScanInterval = 0.25, -- s between proximity checks
 	HintSeenGap = 0.5, -- s: server rate limit on HintSeen per player
 	List = {
+		{ id = "intro", name = "Intro", text = "" }, -- never shown as a card: Intro.client marks its film as seen here
 		{ id = "sprint", name = "Sprint", text = "{sprint} to sprint" },
 		{ id = "jump", name = "Jump", text = "Press {jump} to jump" },
 		{ id = "slide", name = "Slide", text = "Hold {slide} while running to slide" },
 		{ id = "wallkick", name = "Wall kick", text = "In the air by a wall? Press {jump} to kick off it" },
 		{ id = "grapple", name = "Grapple", tag = "GrapplePoint", text = "Hold {grapple} near a ringed point to swing, let go to fling" },
 		{ id = "bounce", name = "Bounce pad", tag = "BouncePad", text = "Land on a bounce pad to launch up" },
+		{ id = "smash", name = "Smash", tag = "Smash", text = "Slide ({slide}) or charge into things that look breakable" },
+		{ id = "dive", name = "Dive", tag = "DiveWater", text = "Dive in! Swim where you look, {jump} to rise, {slide} to dash. Bubbles are air" },
 		{ id = "hoop", name = "Launch hoop", tag = "LaunchHoop", text = "Fly through a hoop for a big boost" },
 		{ id = "bar", name = "Monkey bars", tag = "MonkeyBar", text = "Fly into monkey bars to hop across" },
 		{ id = "zip", name = "Kite Line", tag = "ZipLine", text = "Jump onto the line to ride it, {jump} to let go" },
@@ -432,6 +453,7 @@ Config.Menu = {
 	-- Reduced motion = these Config.Camera overrides at runtime (originals restored when it is turned off).
 	ReducedMotion = {
 		MaxFOVBoost = 0,
+		TurnRoll = 0,
 		MoveKickFOV = 0,
 		SpeedLinesMin = 1e6, -- speed lines never reach any real speed
 		SpeedLinesFull = 1e6 + 1,
@@ -462,9 +484,12 @@ Config.Features = {
 
 -- Gameplay Producer (2026-12-11): golden bananas (GoldenService): hidden collectibles in Peelhaven + course skill lines.
 Config.Golden = {
-	Reward = 25, -- bananas per golden banana (through EconomyService: pass multipliers apply)
-	PickupRadius = 6, -- studs from the root (client sweep; the server allows +4 for latency)
-	Milestones = { [10] = 150, [20] = 400, [30] = 1000 } :: { [number]: number }, -- bonus on the n-th find
+	Reward = 25, -- bananas per bunch (through EconomyService: pass multipliers apply)
+	PickupRadius = 6.5, -- studs from the root
+	SwingRadius = 11, -- while you hang on a ring and until you land: one good swing has to be enough
+	Slack = 10, -- server: latency plus the swing reach
+	Milestones = { [10] = 150, [25] = 400, [50] = 1500 } :: { [number]: number }, -- bonus on the n-th find
+	StompPay = 2, StompCap = 150, -- bananas per popped enemy, popped enemies paid per visit
 }
 
 -- Gameplay Producer (2026-12-11): Rooftop Dash (Peelhaven mini-challenge, src/tools/maps/Playground.luau).
@@ -551,75 +576,33 @@ FX.Enemies = { HopperUp = 46, PoweredUp = 58, DroneUp = 42, DroneForward = 12 }
 Config.PeelPops.Kinds.GaleStride = { name = "Gale Stride", duration = 14, color = Color3.fromHex("48E5C2") }
 Config.PeelPops.Kinds.FlareCitrus = { name = "Flare Citrus", duration = 14, color = Color3.fromHex("FF6E40") }
 Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color = Color3.fromHex("5BE7FF") }
+-- The worlds, in the order bunches open them (need = bunches found anywhere). Total = bunches in it; the map builder asserts it.
+Config.Worlds = {
+	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 16 },
+	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
+	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 14 },
+	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 16 },
+} :: { { id: string, name: string, prefix: string, need: number, total: number } }
+Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
-	Images = { giantroom = "", peelhaven = "", vinewild = "", starlight = "", dunewake = "", stormkeep = "", aurora = "", flickerweave = "", apex = "" },
+	Images = { GiantRoom = "rbxassetid://82474611449455", VinewildCanopy = "rbxassetid://83971869242017", TidepeelIsles = "rbxassetid://105905772548000", StarlightPipeway = "rbxassetid://133601059575773" },
 	Flagships = {
-		{
-			id = "GiantRoom",
-			title = "THE GIANT ROOM",
-			subtitle = "Toy-Scale Collectathon Sandbox",
-			difficulty = "FEATURED",
-			camPos = Vector3.new(2400, 272, 6086),
-			camLook = Vector3.new(2400, 250, 5945),
-			lighting = "GIANTROOM",
-			goldPrefix = "GR_",
-			goldTotal = 3,
-		},
-		{
-			id = "VinewildCanopy",
-			title = "EMERALD CANOPY",
-			subtitle = "Sunlit Forest Basin Sandbox",
-			difficulty = "BEGINNER",
-			camPos = Vector3.new(6062, 262, 6695),
-			camLook = Vector3.new(5985, 224, 6755),
-			lighting = "JUNGLE",
-			goldPrefix = "VW_",
-			goldTotal = 4,
-		},
-		{
-			id = "Lobby2",
-			title = "PEELHAVEN PLAZA",
-			subtitle = "Sunlit Sky Village Hub",
-			difficulty = "HUB",
-			visit = true,
-			camPos = Vector3.new(6000, 255, 6168),
-			camLook = Vector3.new(6000, 224, 6000),
-			lighting = "LANTERN",
-			goldPrefix = "HUB_",
-			goldTotal = 3,
-		},
-		{
-			id = "StarlightPipeway",
-			title = "STARLIGHT PIPEWAY",
-			subtitle = "Pull-Stars, 2D Mural & Gravity",
-			difficulty = "ADVANCED",
-			camPos = Vector3.new(2370, 290, 8228),
-			camLook = Vector3.new(2402, 274, 8090),
-			lighting = "STARLIGHT",
-			goldPrefix = "SP_",
-			goldTotal = 3,
-		},
-	} :: {
-		{
-			id: string,
-			title: string,
-			subtitle: string,
-			difficulty: string,
-			visit: boolean?,
-			camPos: Vector3,
-			camLook: Vector3,
-			lighting: string,
-			goldPrefix: string,
-			goldTotal: number,
-		}
-	},
+		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
+		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
+		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 14 },
+		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 16 },
+	} :: { { id: string, title: string, subtitle: string, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
 }
+Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
-Config.Pipe2D = { MoveSpeed = 28, JumpSpeed = 38, RiseGravity = 84, FallGravity = 118, CamFov = 30 }
-Config.GravityFlip = { FlipTime = 0.42, RunSpeed = 30, JumpSpeed = 30, RiseGravity = 68, FallGravity = 96 }
+Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8 } -- FeatureLib/Stage2D, stage units
+Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
+Config.Fish = { Speed = 44, Dash = 82, Leap = 58, LandTime = 3.5, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; LandTime s on dry land and you are a monkey again
+Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
+Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
-	bananas = 14,
+	bananas = 15,
 	anyOrder = true,
 	rainbow = 65000,
 	gold = 90000,
@@ -633,7 +616,7 @@ Config.Medals.GiantRoom = { Rainbow = 65000, Gold = 90000, Silver = 125000, Bron
 table.insert(Config.Menu.Order, 1, "GiantRoom")
 Config.CourseMaps.StarlightPipeway = {
 	name = "Starlight Pipeway",
-	bananas = 15,
+	bananas = 16,
 	rainbow = 55000,
 	gold = 72000,
 	silver = 95000,
@@ -656,5 +639,23 @@ registerCourse("VinewildCanopy", 12, 42, 58, 80, 120)
 registerCourse("Stormkeep", 25, 140, 185, 250, 360)
 registerCourse("Frostpeel", 25, 150, 200, 270, 390)
 registerCourse("Flickerweave", 25, 165, 220, 300, 420)
+
+-- World rework (2026-12-18): new routes, so old times no longer count. shortcut: medal times are route estimates, retune from real laps.
+registerCourse("TidepeelIsles", 20, 160, 220, 310, 480)
+Config.Menu.Names.TidepeelIsles = "Tidepeel Isles"
+for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway", "TidepeelIsles" } do Config.MapVersion[id] = 4 end -- bunches moved
+Config.Medals.GiantRoom = { Rainbow = 150000, Gold = 210000, Silver = 300000, Bronze = 480000 }
+Config.Medals.VinewildCanopy = { Rainbow = 110000, Gold = 150000, Silver = 210000, Bronze = 360000 }
+Config.Medals.StarlightPipeway = { Rainbow = 130000, Gold = 180000, Silver = 250000, Bronze = 420000 }
+(Config.Medals :: any).RooftopDash, (Config.MinRunMs :: any).RooftopDash = nil, nil -- its roofs went with the old plaza
+
+-- Reasons to come back (RewardService, Rewards.client). Times in seconds of this visit; the six gifts start over every GiftRound.
+Config.Rewards = {
+	CollectGoal = 1500, -- bananas earned in total that unlock Peel
+	CrateFinders = 1, -- in every daily crate, next to the calendar's bananas
+	FinderCost = 150, FinderTime = 90,
+	GiftRound = 3600,
+	Gifts = { { at = 120, bananas = 60 }, { at = 420, finders = 1 }, { at = 900, bananas = 150 }, { at = 1500, finders = 1, bananas = 80 }, { at = 2400, bananas = 320 }, { at = 3300, finders = 2, bananas = 600 } },
+} :: { [string]: any }
 
 return Config

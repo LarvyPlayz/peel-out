@@ -331,7 +331,7 @@ local function tryCatch(hum: Humanoid, root: BasePart, now: number): boolean
 				if dist <= RL.CatchRadius and along > 0.5 and along < r.len - 0.5 then
 					local _, t = RideMath.at(pts, along)
 					local va = vel:Dot(t)
-					if math.abs(va) >= RL.MinEntry then
+					if math.abs(va) >= RL.MinEntry and (va > 0 or not r.part:GetAttribute("OneWay")) then -- a chute: you cannot ride back up it
 						startRide(r, hum, root, along, if va >= 0 then 1 else -1, math.max(math.abs(va), RL.MinSpeed), feet)
 						return true
 					end

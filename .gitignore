@@ -10,3 +10,4 @@ docs/progress-clips/*.mp4
 *.fbx
 *.rbxl
 *.rbxlx
+__pycache__/
