@@ -1130,7 +1130,7 @@ end)
 local function refreshLevelVisibility()
 	local inCourse = player:GetAttribute("InCourse") ~= nil
 	local inRound = player:GetAttribute("InRound") == true
-	levelLabel.Visible = level > 0 and not inCourse and not inRound and run == nil
+	levelLabel.Visible = level > 0 and not inCourse and not inRound and run == nil and player:GetAttribute("WorldMenuOpen") ~= true
 end
 player:GetAttributeChangedSignal("InCourse"):Connect(refreshLevelVisibility)
 player:GetAttributeChangedSignal("InRound"):Connect(refreshLevelVisibility)

@@ -43,3 +43,12 @@ Chattering wind-up teeth, angry acorns, crabs, one-eyed moon blobs. Bump = knock
 ## Cut or parked
 - Cut: bananas that were only on the way, the double on the west limb, the always-on timer, beacons on every banana.
 - Old maps (sets, courses, gyms: 50k of 61k instances, all sent to every joining player) go to ServerStorage.ArchivedMaps. Nothing is deleted.
+
+## State (2026-12-18, evening)
+- Built and in the place: Peelhaven with four gates, Giant Room 16, Emerald Canopy 15, Tidepeel Isles 14, Starlight Pipeway 16 = 61 bunches.
+- Art packs W6_Core, W6_Isles, W6_Hands (`src/art/blender/w3/core6.py`, `isles6.py`, `hands6.py`). Hands: forearm plus open / fist / flat.
+- Rebuild a map: `tools/w3/Deploy` "build". A build that fails half way keeps the old map now (Kit.newMap): the first Peelhaven rebuild did not,
+  and the lobby tree had to be made again from tools/maps/Lobby2 + Lobby2Dress.
+- Reach to design with: a jump is 4.9 high, a fish leaps 27, a bounce pad's `rise` lands you about rise + 6 over the pad.
+- Never tried: a duel with two real players, phone, gamepad, the chimney and the sky route of the Isles end to end, the totem tomb.
+- Passes King, PartySmash, Radio and AuraPose have id 0 in Config.Shop: hidden until the owner makes them on Roblox.

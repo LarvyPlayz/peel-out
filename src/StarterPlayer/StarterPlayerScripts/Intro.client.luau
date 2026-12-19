@@ -103,6 +103,12 @@ local flying = false
 local cam: (number) -> (Vector3, Vector3, number, Vector3?) = function() return Vector3.zero, Vector3.zAxis, 60 end
 local shake = 0
 local shotAt = 0
+local floorRay = RaycastParams.new()
+floorRay.FilterDescendantsInstances = { set }
+local function floorY(z: number): number -- the canal bridge on his way has a hump
+	local hit = workspace:Raycast(O + Vector3.new(0, 14, z), Vector3.new(0, -20, 0), floorRay)
+	return if hit then math.max(PATH_Y, hit.Position.Y - O.Y) else PATH_Y
+end
 RunService:BindToRenderStep("PeelIntro", Enum.RenderPriority.Camera.Value + 25, function(dt: number)
 	dt = math.min(dt, 0.05)
 	local step = dt * pace
@@ -112,13 +118,13 @@ RunService:BindToRenderStep("PeelIntro", Enum.RenderPriority.Camera.Value + 25, 
 		phase += speed * step / BodyPose.stride(speed) * math.pi * 2
 	end
 	-- he faces -z, the way he walks
-	local feet = CFrame.new(O + pos + Vector3.new(0, PATH_Y, 0))
+	local feet = CFrame.new(O + pos + Vector3.new(0, floorY(pos.Z), 0))
 	local body = feet * CFrame.new(0, 3 + lift, 0) * CFrame.Angles(pitch, 0, 0)
 	kevin:PivotTo(body)
 	BodyPose.apply(rig, mode, { t = clock, phase = phase, speed = speed, vy = if mode == "air" then -20 else 0, still = 0, slouch = 1 }, math.max(step, 1e-4))
 	haul -= haulV * step
 	roll += haulV * step / 1.9
-	local bed = CFrame.new(O + Vector3.new(0, PATH_Y, haul)) * CFrame.new(0, 1.9, 0) * CFrame.Angles(tip, 0, 0) * CFrame.new(0, -1.9 + 0.08 * math.sin(clock * 21), 0)
+	local bed = CFrame.new(O + Vector3.new(0, floorY(haul), haul)) * CFrame.new(0, 1.9, 0) * CFrame.Angles(tip, 0, 0) * CFrame.new(0, -1.9 + 0.08 * math.sin(clock * 21), 0)
 	cart:PivotTo(bed)
 	pile:PivotTo(bed * CFrame.new(0, 2.8, 0) * CFrame.Angles(0, 0, 0.03 * math.sin(clock * 9)))
 	for i, w in wheels do w:PivotTo(bed * CFrame.new(if i == 1 then -4.75 else 4.75, 1.9, 0) * CFrame.Angles(-roll, 0, 0)) end

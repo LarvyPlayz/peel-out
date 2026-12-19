@@ -157,7 +157,7 @@ return {
 		end
 		if not root then return end
 		local to = root.Position - s.pos
-		local far = flat(to).Magnitude
+		local far = math.max(flat(to).Magnitude, math.abs(to.Y) * 1.6) -- high over their heads is far away too
 		if far > 150 then return end
 		local low = Juice.isCrouching()
 		local ride = me:GetAttribute("Ride")

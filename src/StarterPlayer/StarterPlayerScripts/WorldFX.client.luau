@@ -709,8 +709,10 @@ local function spawnCritter(z: Zone): Critter
 	local wingSize = if fly then Vector3.new(0.26, 0.02, 0.3) else Vector3.new(0.42, 0.02, 0.5)
 	local wingColor = if fly then Color3.fromRGB(225, 230, 255) else PASTELS[math.random(#PASTELS)]
 	local wingL, wingR = bit("WingL", wingSize, wingColor, m), bit("WingR", wingSize, wingColor, m)
-	if fly then
-		wingL.Transparency, wingR.Transparency = 0.55, 0.55
+	for _, w in { wingL, wingR } do -- round wings, not bits of paper
+		local round = Instance.new("SpecialMesh")
+		round.MeshType, round.Scale, round.Parent = Enum.MeshType.Sphere, Vector3.new(1, 2, 1), w
+		if fly then w.Transparency = 0.55 end
 	end
 	local r = z.radius
 	local ang, dist = math.random() * 2 * math.pi, math.random() * r * 0.5

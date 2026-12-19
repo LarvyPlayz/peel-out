@@ -125,7 +125,7 @@ return function(W, _fetch)
 	on("I6_Shack", -30, 262, 130, { solo = false })
 	for _, t in { { -20, 283, "A", 40, 1 }, { 24, 284, "A", 200, 1.1 }, { -42, 238, "A", 100, 0.9 } } do on("I6_Palm_" .. t[3], t[1], t[2], t[4], { scale = t[5] }, -1) end
 	local palm = on("I6_Palm_B", 33, 256, 20, nil, -1)
-	parasol(12, 244, 17, 17)
+	parasol(12, 244, 10.5, 29) -- a jump is 4.9 high: the first of a row stands low
 	parasol(21, 262, 31, 24)
 	on("I6_Lounger", -8, 262, 190)
 	on("I6_Towel", 2, 262, 172, nil, 0.1)
@@ -179,7 +179,7 @@ return function(W, _fetch)
 	W.ride("ZipLine", { L(64, K.Y + 48, 26), L(39, D1 + 8, -26) }, "FF6F61", 0.45)
 	for _, p in { { 64, 26, K.Y + 34, 14 }, { 39, -26, D1, 8 } } do part("FlagPole", cf(p[1], p[3] + p[4] / 2, p[2]), V(0.9, p[4] + 1, 0.9), "A9713F", Enum.Material.Wood) end
 	-- first deck to second: parasols stuck in the wall
-	for i, a in { { 162, D1 + 9, 15 }, { 190, D1 + 18, 16 } } do
+	for i, a in { { 162, D1 + 5, 20 }, { 190, D1 + 18, 16 } } do
 		local t = math.rad(a[1])
 		parasol(K.X + 41 * math.cos(t), K.Z + 41 * math.sin(t), a[2], a[3], D1 - 1, i * 40)
 	end
@@ -269,7 +269,7 @@ return function(W, _fetch)
 	on("I6_Palm_A", 208, 40, 10, nil, -1)
 	on("I6_Palm_B", 162, 20, 80, { scale = 0.8 }, -1)
 	on("I6_Scallop", 186, 100, 160, { scale = 1.3 })
-	parasol(188, 34, 15, 16)
+	parasol(188, 34, 9.5, 16)
 
 	---------------------------------------------------------------- south-east: the race course for things with fins
 	put("I6_RockArch", cf(118, ground(118, 146) - 1, 146, 62), solo)
@@ -385,7 +385,7 @@ return function(W, _fetch)
 	W.bunch("crabs", "Crab Rave", "Three crabs own the east beach", 180, ground(180, 62) + 6, 62)
 	W.bunch("hold", "Captain's Snacks", "Cargo is blocking the hole in the wreck. Dash", SX + 2, sg + 9, SZ - 6, { view = V(-1, 0.2, 0.1) })
 	W.bunch("nest", "Crow's Nest", "Only a fish can jump as high as that mast", SX, sg + 4 + 62, SZ + 14)
-	W.bunch("whale", "Bless You", "The whale has a cold. Stand well back. Or do not", WX + 4.9, 62, WZ - 11)
+	W.bunch("whale", "Bless You", "The whale has a cold. Stand well back. Or do not", WX - 4.9, 58, WZ - 11)
 	W.bunch("column", "The Tall Drink", "Swim up the water that stands by itself, and leap", CX, CT + 14, CZ)
 	W.bunch("sky", "Cloud Nine", "Follow the islets that float", -44, CT + 18, -150)
 	W.bunch("kick", "Planning Permission", "The little castles in the north-west have none", -150, ground(-150, -156) + 7, -156)

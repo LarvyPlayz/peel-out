@@ -886,8 +886,8 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		e.pos, e.rot = e.pos:Lerp(pos, k), e.rot:Lerp(rot, k)
 		local handCF = cf * CFrame.new(e.pos * vmScale) * CFrame.Angles(math.rad(e.rot.X), math.rad(e.rot.Y), math.rad(e.rot.Z))
 		if grip > 0.01 then -- both hands reach up the rope, right hand leading, pointing along it
-			local reach = (ropeDir * (if side > 0 then 1.6 else 1.25) + Vector3.new(if side > 0 then 0.12 else -0.14, -0.5, 0)) * vmScale
-			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir + Vector3.new(0, 1.15, 0)) * CFrame.Angles(0, 0, side * math.rad(-76)) -- the elbow stays under the view
+			local reach = (ropeDir * (if side > 0 then 1.6 else 1.25) + Vector3.new(side * 0.14, -0.66, 0)) * vmScale
+			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir + Vector3.new(side * -0.75, 0.75, 0)) * CFrame.Angles(0, 0, side * math.rad(-76)) -- elbows low and out to the sides, the middle of the view stays free
 			handCF = handCF:Lerp(gripCF, grip)
 		end
 		hand.CFrame = handCF

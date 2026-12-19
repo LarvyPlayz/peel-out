@@ -144,6 +144,9 @@ local function play(id: string)
 		local me = root()
 		if me and me.Anchored then me.AssemblyLinearVelocity = Vector3.zero end -- Movement keeps holding you up against gravity: it must not add up
 		local shot = shots[cut]
+		for _, d in if player.Character then player.Character:GetDescendants() else {} do -- one Kevin at a time: you wait off stage
+			if d:IsA("BasePart") then d.LocalTransparencyModifier = if shot then 1 else 0 end
+		end
 		if shot then
 			local cf, fov, far = frame(shot, t / shot.t)
 			cam.CFrame, cam.FieldOfView, focus.FocusDistance = cf, fov, far
