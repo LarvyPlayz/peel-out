@@ -2,7 +2,8 @@
 -- Things that break (tag "Smash"): paper cups, crates, barrels, toy bricks, rotten boards, pots. One rule: Light things go down when you run
 -- into them, heavy things (they carry a stencil of a sliding monkey) when you SLIDE into them; dropping on either, or dashing under water,
 -- works too. Run into a heavy one and it shudders, you bounce off and it tells you what to do. A piece = one Model / BasePart child.
--- Attributes: Light, Sound ("wood" | "cups" | "brick" | "pot").
+-- Attributes: Light, Sound ("wood" | "cups" | "brick" | "pot"), Boom (wears the burst sign: only a Boomer breaks it), Opens (what the shot says
+-- when it goes: it was in the way of something, and you are shown what), View (Vector3: where that shot looks from).
 -- Broken things stay broken for the run and stand up again on a restart. Puzzle and StageIntro hook in through onBreak / smash / mend.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Scripts = script.Parent.Parent
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
+local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 local C = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Smash
 
 type Piece = { parts: { BasePart }, home: { CFrame }, at: CFrame }
@@ -24,9 +26,33 @@ local chain, chainAt = 0, -math.huge
 local fast = 0 -- your flat speed, remembered for a moment: bumping into the thing must not eat the run-up
 local bonkFree = 0
 local PARTY = { Color3.fromHex("FFD43F"), Color3.fromHex("FF86B2"), Color3.fromHex("5BF2DA"), Color3.fromHex("5EF2A8"), Color3.fromHex("A5B8FF"), Color3.fromHex("FF7A70") }
+local opened: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local Smash = {}
 
 function Smash.onBreak(fn: (Instance) -> ()) table.insert(listeners, fn) end
+-- is there something unbroken with the burst sign within r of p? / break all of it
+local function reachOf(s: Thing, p: Vector3): number
+	local q, h = s.cf:PointToObjectSpace(p), s.size / 2
+	return Vector3.new(math.max(math.abs(q.X) - h.X, 0), math.max(math.abs(q.Y) - h.Y, 0), math.max(math.abs(q.Z) - h.Z, 0)).Magnitude
+end
+function Smash.wantsBoom(p: Vector3, r: number): boolean
+	for m, s in things do if m.Parent and not s.broken and m:GetAttribute("Boom") and reachOf(s, p) < r then return true end end
+	return false
+end
+function Smash.blast(p: Vector3, r: number, from: Vector3)
+	for m, s in things do
+		if not m.Parent or s.broken or reachOf(s, p) >= r then continue end
+		local function go() Smash.smash(m, p, (s.cf.Position - p).Unit * 40) end
+		local text = m:GetAttribute("Opens")
+		if typeof(text) == "string" and not opened[m] then -- the first time, you are shown what you did
+			opened[m] = true
+			local view = m:GetAttribute("View")
+			task.spawn(Cutaway.look, s.cf.Position, { view = if typeof(view) == "Vector3" then view else nil, without = { m }, kind = "boom", color = Color3.fromHex("FF9469"), dist = math.clamp(s.size.Magnitude * 1.6, 26, 60) }, text, go)
+		else
+			go()
+		end
+	end
+end
 function Smash.isBroken(m: Instance): boolean
 	local s = things[m]
 	return s ~= nil and s.broken
@@ -175,7 +201,7 @@ local function bonk(s: Thing, now: number, away: Vector3, F: any)
 	end
 	local tip = s.tip :: BillboardGui
 	local how = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "SLIDE" elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "B" else "C";
-	(tip:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = (if wet then "DASH INTO IT  [%s]" else "SLIDE INTO IT  [%s]"):format(how)
+	(tip:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = if s.m:GetAttribute("Boom") then "NEEDS A BIG BANG" else (if wet then "DASH INTO IT  [%s]" else "SLIDE INTO IT  [%s]"):format(how)
 	tip.Enabled = true
 	task.delay(2.4, function() if workspace:GetServerTimeNow() - s.bonk > 2.2 then tip.Enabled = false end end)
 end
@@ -218,6 +244,10 @@ function Smash.step(s: Thing, now: number, dt: number, F: any)
 			if n.Magnitude > 0.1 and (wet or wish:Dot(n.Unit) < -0.5) then bonk(s, now, n.Unit, F) end
 			return
 		end
+	end
+	if force and s.m:GetAttribute("Boom") then
+		if now > bonkFree then bonk(s, now, if toward.Magnitude > 0.1 then toward.Unit else Vector3.zAxis, F) end
+		return
 	end
 	if not force then return end
 	if s.tip then s.tip.Enabled = false end

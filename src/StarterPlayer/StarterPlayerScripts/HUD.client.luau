@@ -926,7 +926,7 @@ end
 
 local function worldsFromDock()
 	hideFinishDock()
-	local startScript = script.Parent:FindFirstChild("StartMenu")
+	local startScript = script.Parent:FindFirstChild("WorldMap")
 	local cmd = startScript and startScript:FindFirstChild("WorldMapCommand")
 	if cmd and cmd:IsA("BindableEvent") then
 		cmd:Fire("open")

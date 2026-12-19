@@ -92,3 +92,22 @@ The sea goes down in three bands: sunny reef (0 to -40, coral pinks, limes, oran
 | I7_BtAngler | Angler fish with an enormous underbite, sleepy and horrible, lure lamp (Glow) on its rod | 15 long, 11 tall, centre, nose +X |
 | I7_BtShell | Scallop that blows a stream of bubbles up (a lift) | 7 wide, 4 tall, origin bottom centre |
 | I7_BtPlug | Bath plug with a ring and ball chain in a brass drain: the way out | 7 wide, 9 tall, origin centre |
+
+## Builder C, file `two7.py` -> pack `W7_Two` (new 2D stages and new planets)
+| Asset | What | Size / origin |
+|---|---|---|
+| M7_Banana | HERO. A planet in the shape of a banana: you run all the way round it. Plump, curved, freckled, peel ridges soft enough to run over, brown stem stub at one end and a small dark tip at the other; on its back a strip where the peel has opened a little and shows cream. Its middle line is the arc (x, y) = (52 sin a, 52 cos a - 52) for a from -62 to +62 degrees, z = 0, round in section, radius 11 in the middle falling to 5.5 at both ends (then the stem / tip). Write the exact radius you used at a = -62, -40, -20, 0, 20, 40, 62 in your report: gravity is computed from it | origin as given, up to 15k |
+| M7_Apple | A giant red apple planet, radius 21 (as round as an apple may be: keep the surface within 1.2 studs of a sphere except for a dimple of radius 5 at the top with a stalk and a leaf). A WORM HOLE goes right through it: straight tunnel along X, radius 4.6, with nibbled, cream-coloured lips at both ends and a brown inside | origin centre, up to 15k |
+| M7_Worm | The worm, very pleased with himself, tiny top hat, sticks out of a hole | 5 wide, 11 long, pointing +Y, origin where he leaves the hole |
+| B7_Ledge | Bark ledge for a 2D stage that goes round a tree: a lip of bark and root with moss and tiny mushrooms along its front edge, 10 wide; bent to a radius of 24 (its top is flat at y 0; +Z is toward the tree, -Z faces out) | 10 x 4 x 7, origin centre of top |
+| B7_LedgeShort | same, 5.5 wide | |
+| B7_Knot | Knot hole in the bark with a carved frame, warm light in it (small Glow) | 8 wide, 9 tall, 2 deep, origin bottom centre |
+| B7_Carving | Band of old carvings in the bark, bent to radius 23: a running monkey, a banana, a spiral, a moon, in pale green Glow lines 0.35 wide | 26 wide along the bend, 9 tall, origin centre |
+| B7_Beetle | Fat stag beetle that walks along ledges, side view first (walks toward +X), shiny violet-black, cross | 5 wide, 3.6 tall, origin bottom centre |
+| B7_Pecker | Woodpecker clinging on: red head, huge beak toward +X, surprised eye | 7 wide, 7 tall, origin where its feet hold on |
+| B7_Sap | Heavy drop of amber sap with a tiny banana caught in it | 3 wide, 4.4 tall, centre |
+| B7_Snail | Snail whose shell is a spring: spiral shell flattened on top | 6 wide, 4 tall, origin centre of the top of the shell |
+| S7_Chart | HERO. A star chart the size of a house, seen dead straight from the front: brass astrolabe frame (rounded rectangle, engraved ticks, four little feet) round a deep midnight-blue sky, inner opening 96 x 58; on the sky, engraved gold-ish line drawings (use pale cream #FFF1C9, not yellow) of constellations: a monkey, a fish, a crown, a banana, joined by dots, plus faint circles and a dusting of stars. Calm enough that a small character in front stays readable | 108 x 70 x 5, origin = centre of the opening, picture at z +2, front -Z |
+| S7_DiscSun / S7_DiscMoon / S7_DiscRose / S7_DiscEye | Round engraved brass-and-enamel discs, like parts of an old clock, that stand in front of the chart and are run round on their rim: a sun with a sleepy face (coral enamel), a moon with a nightcap (pale blue), a compass rose (teal), a big eye (violet). Rim is a clean circle | radius 5 exactly, 3 deep, origin centre, front -Z |
+| S7_Spike | Little black hole: dark swirl ring with teeth of light (tiny Glow) | 4.4 wide, centre |
+| S7_Comet | Comet with an engraved tail, like a stamp | 8 long, 4 tall, centre, flies +X |

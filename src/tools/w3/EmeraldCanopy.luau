@@ -467,6 +467,70 @@ return function(W, _fetch)
 	W.zone("FlutterZone", L(-20, 12, 60), 16)
 	W.zone("FireflyZone", L(-100, 12, -40), 20)
 
+	---------------------------------------------------------------- the Bark Walk (2D, round the old tree): in by the hole at its foot, up and round, out on the treehouse deck
+	do
+		local R = 12.5 -- the picture plane bends round the trunk this far from its middle
+		local look = V(-E.X, 0, -E.Z).Unit -- the glade's side: the cliff is close behind the tree
+		local axis = CFrame.lookAlong(L(E.X, eg + 25.5, E.Z), look)
+		local function at(x: number, y: number, off: number?): CFrame return axis * CFrame.Angles(0, -x / R, 0) * CFrame.new(0, y, -R - (off or 0)) end
+		local door = CFrame.lookAlong(L(E.X, eg - 0.4, E.Z) + look * 15.4, look)
+		local mouth = W.cut("Bark", door, "9BE38A")
+		W.spot("BarkWalk", door * CFrame.new(0, 2, -15))
+		local ledges = { { 2, -17.5, 8 }, { -9, -12.5, 8 }, { -18, -7, 7 }, { -5, -2.5, 13 }, { 9, 2.5, 8 }, { 18, 8, 7 }, { -6, 12.5, 9 }, { 6, 16, 7 }, { 15, 20, 8 } }
+		local items = { { x = 14, y = -23.5, w = 16, h = 3, kind = "solid" } }
+		for _, q in ledges do table.insert(items, { x = q[1], y = q[2], w = q[3], h = 1.6, kind = "oneway" }) end
+		for _, q in {
+			{ x = -9, y = -0.2, w = 4, h = 2.6, kind = "hazard", move = { dx = 8, dy = 0, period = 4.4, phase = 0 } }, -- 11: the beetle walks his beat
+			{ x = -15.5, y = 2.2, w = 5, h = 2, kind = "bounce" }, -- 12: the snail
+			{ x = 1, y = 22.5, w = 2.2, h = 3.2, kind = "hazard", move = { dx = 0, dy = -18, period = 2.8, phase = 0 } }, -- 13: sap
+			{ x = 12.4, y = 10.6, w = 4, h = 3.4, kind = "hazard", move = { dx = -2.6, dy = 0, period = 1.1, phase = 0 } }, -- 14: the woodpecker, who has opinions
+			{ x = -6, y = 15, w = 3, h = 3, kind = "check" },
+			{ x = -18, y = -2.4, w = 2.6, h = 2.6, kind = "mini" }, { x = 18, y = 14.6, w = 2.6, h = 2.6, kind = "mini" }, { x = -17, y = 17, w = 2.6, h = 2.6, kind = "mini" },
+		} do table.insert(items, q) end
+		local stage = W.FK.stage2d({ name = "BarkWalk", mode = "run", wrap = R, view = Vector2.new(46, 30), fov = 44, cf = axis, size = Vector2.new(44, 50), entry = Vector2.new(17, -19), exit = Vector2.new(18.5, 23.4), banana = "bark", door = "Hole",
+			entryMouth = mouth, exitMouth = L(E.X + 15, DK + 4, E.Z + 4), exitFling = V(10, 22, 8), items = items }, W.geo)
+		local function on2(asset: string, x: number, y: number, off: number, item: number?, o: { [string]: any }?): Model
+			local t = o or {}
+			t.ghost, t.solo, t.parent = true, true, if item then stage else nil
+			local m = put(asset, at(x, y, off), t)
+			if item then m.Name = "Item" .. item end
+			return m
+		end
+		for i = 0, 1 do on2("B7_Ledge", 10 + i * 8, -22, 2.5) end
+		for _, q in ledges do -- as many pieces as it is wide
+			if q[3] > 11 then
+				on2("B7_Ledge", q[1] - 3, q[2] + 0.8, 2.5)
+				on2("B7_LedgeShort", q[1] + 4, q[2] + 0.8, 2.5)
+			else
+				on2("B7_Ledge", q[1], q[2] + 0.8, 2.5, nil, { scale = if q[3] < 8 then 0.94 else 1 })
+			end
+		end
+		on2("B7_Beetle", -9, -1.6, 3, 11, { scale = 0.9 })
+		on2("B7_LedgeShort", -15.5, 0.4, 2.5)
+		on2("B7_Snail", -15.5, 3.2, 3, 12)
+		on2("B7_Sap", 1, 22.5, 3, 13, { scale = 0.8 })
+		on2("B7_Pecker", 12.4, 10.6, 2.4, 14, { scale = 0.62 })
+		on2("B7_Knot", 18.5, 19.4, 0.2, nil, { scale = 0.86 })
+		for i, c in { { -2, -8, 0 }, { 8, 8.5, 1 }, { -10, 20, 2 } } do on2("B7_Carving", c[1], c[2], 1.2, nil, { scale = 0.9, tag = "GlowBreathe" }) end
+		for i, f in { { 22, -20 }, { -14, -14 }, { 14, 4 }, { -12, 14 } } do W.light(part("BarkLight", at(f[1], f[2] + 4, 7), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), if i % 2 == 0 then "9BE38A" else "FFD98A", 22, 1.2) end
+	end
+
+	---------------------------------------------------------------- a cave in the east cliff, stopped up with rocks; a chestnut that could do something about it
+	do
+		local function hollow(x: number, y: number, z: number, r: number) terrain:FillBall(L(x, y, z), r, Enum.Material.Air) end
+		for i = 0, 6 do hollow(150 + i * 5.4, 11 + i * 0.4, -24 - i * 0.8, 8.5) end
+		hollow(190, 15, -30, 13)
+		hollow(198, 14, -24, 10)
+		W.boomWall("CliffPlug", cf(153, ground(146, -24) - 1.4, -24, 90), 3, 3, "THERE IS A CAVE IN THERE!", { view = V(-1, 0.3, 0.2) })
+		W.boomer("Chestnut", cf(112, ground(112, -40), -40, 90), { Fuse = 9 })
+		for i, q in { { 186, -38 }, { 196, -18 }, { 202, -30 } } do
+			local m = put("T_GlowShrooms", cf(q[1], 4.4, q[2], i * 80), { ghost = true, solo = true, scale = 0.8 })
+			local p = m:FindFirstChildWhichIsA("BasePart")
+			if p then W.light(p, "7FF2DC", 26, 1.6) end
+		end
+		W.zone("FireflyZone", L(190, 12, -28), 8)
+	end
+
 	---------------------------------------------------------------- start, checkpoints, bananas
 	-- targets read off the limbs, so they can only be set down here
 	local tl = limb("E", 4, LIMB.E[5] + 1)
@@ -504,10 +568,6 @@ return function(W, _fetch)
 	W.bunch("ring", "Circle of Fungi", "Round the fairy ring on the caps, never touching the grass", ring.X, ground(ring.X, ring.Z) + 20, ring.Z)
 	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 27, ground(27, -80) + 8.5, -80)
 	W.bunch("hollow", "Heartwood", "The great tree is hollow. Climb inside", 0, G + 34, 0)
-	do
-		local x, y, z = limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z
-		W.bunch("limb", "Out on a Limb", "As far out on the west limb as it goes", x, y, z)
-	end
 	W.bunch("hut", "Treehouse Rules", "Somebody lives in the old tree by the waterfall", E.X - 25, DK + 4.6, E.Z - 14)
 	W.bunch("swing", "Swing Voter", "Between the second vine ring and the third: let go and fly", 66, G + 129, -48)
 	do
@@ -518,15 +578,13 @@ return function(W, _fetch)
 	W.bunch("falls", "Behind the Falls", "Waterfalls always have something behind them", wx, WATER + 6.6, wz - 12, { view = V(0.5, 0.3, 1) })
 	tombBunch()
 	W.bunch("grotto", "Sunken Treasure", "Dive in the blue pool: dash into the rocks at the bottom", CAVE.x + 1, CAVE.y - 1, CAVE.z)
-	W.bunch("east", "Leaf Me Alone", "High over the glade on the east limb", on("E", 4))
+	W.bunch("bark", "The Bark Walk", "The old tree has a Kevin-shaped hole in it. Up and round and round", E.X + 11, DK + 5, E.Z + 13)
+	W.bunch("boom", "Nutcracker", "Rocks in the east cliff. There is a chestnut with a temper in the meadow", 192, 10, -28, { view = V(-1, 0.15, 0.1) })
 	W.bunch("nest", "King of the Canopy", "All the way up, in the nest", 0, NY + 5.6, 4)
 	W.raceArch(-16, 4, 172, 180)
 	W.finish(0, NY + 5, 4, V(10, 10, 10))
 	W.board(cf(21, 10, 166, 66), V(11, 14, 0.8), "C99A63", "FFF6E0", Enum.Material.WoodPlanks)
 	for _, s in { -4.6, 4.6 } do part("BoardPost", cf(21, 6.5, 166, 66) * CFrame.new(s, 0, 0.8), V(1, 13, 1), "7A5132", Enum.Material.Wood) end
-	W.portal("Lobby2", cf(-26, 9, 176), V(8, 10, 2))
-	for _, s in { -1, 1 } do part("PortalPost", cf(-26 + s * 5.2, 9, 176), V(2, 12, 2), "8A6248", Enum.Material.Wood) end
-	part("PortalBeam", cf(-26, 15.6, 176), V(14, 2, 2.4), "A87C5A", Enum.Material.Wood)
-	part("PortalGlow", cf(-26, 9, 176), V(8.4, 11, 0.4), "8FE6D2", Enum.Material.Neon, { Transparency = 0.45, CanCollide = false, CanQuery = false })
+	W.peelway(cf(0, ground(0, 177) - 0.2, 177), { home = true, out = V(0, 34, -19) })
 	return W.done()
 end

@@ -3,12 +3,15 @@
 -- dolphin-dash (as a fish, after a Fin Fruit: nearly twice as fast, no breath to hold, leaps far higher); burst through the surface at speed and you leap out of it. Your breath is the row of bubbles beside you: the bubbles
 -- rising from the floor (children "Air*") fill it up, and so does the surface.
 -- Attributes: Kind "Box" (Frame, Size: the top face is the surface) or "Ball" (Center, Radius: a drop of water hanging in the sky).
+-- A Box can have pockets of air in it (children "Dry*": boxes; the bottom face is the surface there), currents (children "Current*": boxes with
+-- attribute Push, studs/s: more than a monkey swims, less than a fish) and animals that tow you (SeaRide sets F.shared.tow).
+-- What it looks like down there depends on how deep you are: BANDS.
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Scripts = script.Parent.Parent
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
@@ -21,12 +24,14 @@ local player = Players.LocalPlayer
 local UP = Vector3.yAxis
 
 type Air = { part: BasePart, back: number }
-type Pool = { m: Instance, ball: boolean, frame: CFrame, half: Vector3, radius: number, air: { Air }, keepAlive: boolean, cooldown: number }
-type Swim = { p: Pool, body: any, v: Vector3, face: Vector3, breath: number, dashAt: number, dash: Vector3, t: number, stroke: number, warned: number }
+type Block = { cf: CFrame, half: Vector3, push: Vector3 }
+type Pool = { m: Instance, ball: boolean, frame: CFrame, half: Vector3, radius: number, air: { Air }, dry: { Block }, currents: { Block }, keepAlive: boolean, cooldown: number }
+type Swim = { p: Pool, body: any, v: Vector3, face: Vector3, breath: number, dashAt: number, dash: Vector3, t: number, stroke: number, warned: number, shoved: number? }
 local pools: { Pool } = {}
 local swim: Swim? = nil
 local jumpAt, dashAt, touchHold = -math.huge, -math.huge, -math.huge
 local safe: Vector3? = nil
+local toolbox: any = nil
 local ray = RaycastParams.new()
 ray.FilterType, ray.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
 
@@ -42,11 +47,18 @@ local function depthAt(p: Pool, at: Vector3): (number, Vector3)
 	end
 	local q = p.frame:PointToObjectSpace(at)
 	if math.abs(q.X) > p.half.X or math.abs(q.Z) > p.half.Z or q.Y < -p.half.Y - 2 then return -math.huge, UP end
-	return p.half.Y - q.Y, UP
+	local depth = p.half.Y - q.Y
+	for _, d in p.dry do
+		local e = d.cf:PointToObjectSpace(at)
+		if math.abs(e.X) < d.half.X and math.abs(e.Z) < d.half.Z and e.Y < d.half.Y then depth = math.min(depth, -d.half.Y - e.Y) end -- in the pocket it is < 0
+	end
+	return depth, UP
 end
 do -- checked once: a box's surface is its top face, a ball's is all round
-	local box = { ball = false, frame = CFrame.new(0, 10, 0), half = Vector3.new(5, 10, 5), radius = 0 } :: any
+	local box = { ball = false, frame = CFrame.new(0, 10, 0), half = Vector3.new(5, 10, 5), radius = 0, dry = {} } :: any
 	assert(math.abs(depthAt(box, Vector3.new(0, 18, 0)) - 2) < 1e-4 and depthAt(box, Vector3.new(9, 18, 0)) < -1e6, "box depth")
+	box.dry = { { cf = CFrame.new(0, 8, 0), half = Vector3.new(3, 2, 3), push = Vector3.zero } }
+	assert(math.abs(depthAt(box, Vector3.new(0, 5, 0)) - 1) < 1e-4 and depthAt(box, Vector3.new(0, 8, 0)) < 0 and math.abs(depthAt(box, Vector3.new(4, 5, 0)) - 15) < 1e-4, "air pocket")
 	local d, out = depthAt({ ball = true, frame = CFrame.new(), half = Vector3.zero, radius = 20 } :: any, Vector3.new(15, 0, 0))
 	assert(math.abs(d - 5) < 1e-4 and out.X > 0.99, "ball depth")
 end
@@ -96,14 +108,46 @@ dust.Texture, dust.Rate, dust.Lifetime, dust.Speed, dust.SpreadAngle = "rbxasset
 dust.Size, dust.Transparency, dust.LightEmission = NumberSequence.new(0.09, 0.14), NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.5), NumberSequenceKeypoint.new(1, 1) }), 0.4
 dust.Shape, dust.ShapeStyle, dust.Parent = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume, motes
 motes.Parent = workspace
+local lamp = Instance.new("PointLight") -- down where the sun gives up, you bring a little of it with you
+lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows, lamp.Parent = Color3.fromHex("BFE9FF"), 46, 0, false, motes
+
+-- what the sea is like at each depth: fog (density, colour), the tint of everything, how much daylight is left, how strong your own light is
+local BANDS = {
+	{ at = 0, fog = 0.34, color = Color3.fromHex("54D3E8"), decay = Color3.fromHex("2E9FC8"), tint = Color3.fromHex("D6F4FF"), bright = 0.01, day = 1, lamp = 0, dust = 26 },
+	{ at = 45, fog = 0.46, color = Color3.fromHex("2C86CC"), decay = Color3.fromHex("1D5FA8"), tint = Color3.fromHex("BCDDFF"), bright = -0.01, day = 0.72, lamp = 0.5, dust = 34 },
+	{ at = 105, fog = 0.56, color = Color3.fromHex("1C4A93"), decay = Color3.fromHex("16306E"), tint = Color3.fromHex("A9C2FF"), bright = -0.03, day = 0.4, lamp = 1.5, dust = 44 },
+	{ at = 185, fog = 0.62, color = Color3.fromHex("151C52"), decay = Color3.fromHex("150F3A"), tint = Color3.fromHex("B3B0FF"), bright = -0.045, day = 0.16, lamp = 2.3, dust = 56 },
+}
+local function band(depth: number): any
+	local i = 1
+	while i < #BANDS - 1 and BANDS[i + 1].at < depth do i += 1 end
+	local a, b = BANDS[i], BANDS[i + 1]
+	local u = math.clamp((depth - a.at) / (b.at - a.at), 0, 1)
+	local out = {}
+	for k, v in a do out[k] = if typeof(v) == "Color3" then v:Lerp((b :: any)[k], u) else v + ((b :: any)[k] - v) * u end
+	return out
+end
+assert(math.abs(band(22.5).fog - 0.4) < 1e-6 and band(900).day == 0.16, "bands")
+
 local under = false
 local eq: EqualizerSoundEffect? = nil
+local dry: { [string]: any } = {} -- how the world was lit before you went in
+local shown = 0 -- the depth the picture is at; it eases after the real one
 local function setUnder(on: boolean)
 	if on == under then return end
 	under = on
 	player:SetAttribute("Underwater", on or nil) -- Music.client bends the stage's own track, beat and all
-	TweenService:Create(tint, TweenInfo.new(0.35), { TintColor = if on then Color3.fromHex("C6E9FF") else Color3.new(1, 1, 1), Saturation = if on then 0.12 else 0, Brightness = if on then 0.015 else 0 }):Play()
-	haze.Enabled, dust.Rate = on, if on then 26 else 0
+	haze.Enabled = on
+	if not on then dust.Rate, lamp.Brightness = 0, 0 end
+	local sky = Lighting:FindFirstChildOfClass("Atmosphere")
+	if on then
+		dry = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, Density = sky and sky.Density, Color = sky and sky.Color, Decay = sky and sky.Decay, Haze = sky and sky.Haze, Offset = sky and sky.Offset }
+	else
+		Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = dry.Ambient, dry.OutdoorAmbient, dry.Brightness
+		if sky and dry.Density then sky.Density, sky.Color, sky.Decay, sky.Haze, sky.Offset = dry.Density, dry.Color, dry.Decay, dry.Haze, dry.Offset end
+		tint.TintColor, tint.Saturation, tint.Brightness = Color3.new(1, 1, 1), 0, 0
+	end
+	for _, p in CollectionService:GetTagged("DepthSheet") do (p :: any).LocalTransparencyModifier = if on then 1 else 0 end -- they darken the deep for whoever looks down from above
 	local group = SoundService:FindFirstChild("PeelSfx")
 	if group and not eq then
 		eq = Instance.new("EqualizerSoundEffect")
@@ -111,15 +155,32 @@ local function setUnder(on: boolean)
 	end
 	if eq then eq.Enabled = on end
 end
-RunService:BindToRenderStep("PeelUnderwater", Enum.RenderPriority.Camera.Value + 30, function()
+player:GetAttributeChangedSignal("InCourse"):Connect(function() setUnder(false) end) -- before the next world sets its own light
+RunService:BindToRenderStep("PeelUnderwater", Enum.RenderPriority.Camera.Value + 30, function(dt: number)
 	local cam = workspace.CurrentCamera
 	local at = cam.CFrame.Position
-	local inside = false
+	local inside, deep = false, 0
 	for _, p in pools do
-		if depthAt(p, at) > 0.2 and (p.ball or (at - p.frame.Position).Magnitude < p.half.Magnitude + 1) then inside = true break end
+		if p.m.Parent and (p.ball or (at - p.frame.Position).Magnitude < p.half.Magnitude + 1) and depthAt(p, at) > 0.2 then
+			inside = true
+			deep = if p.ball then 6 else p.half.Y - p.frame:PointToObjectSpace(at).Y -- below the open sea, also under a pocket
+			break
+		end
 	end
+	if inside and Juice.getExternalCamera() == "Stage2D" then inside = false end
+	if inside and not under then shown = deep end
 	setUnder(inside)
-	if inside then motes.CFrame = CFrame.new(at + cam.CFrame.LookVector * 12) end
+	if not inside then return end
+	shown += (deep - shown) * (1 - math.exp(-2.2 * dt))
+	local b = band(shown)
+	tint.TintColor, tint.Brightness, tint.Saturation = b.tint, b.bright, 0.14
+	local sky = Lighting:FindFirstChildOfClass("Atmosphere")
+	if sky then sky.Density, sky.Color, sky.Decay, sky.Haze, sky.Offset = b.fog, b.color, b.decay, 1.6, 0 end
+	Lighting.Brightness = dry.Brightness * b.day
+	Lighting.Ambient = (dry.Ambient :: Color3):Lerp(Color3.fromHex("2A3F78"), 1 - b.day)
+	Lighting.OutdoorAmbient = (dry.OutdoorAmbient :: Color3):Lerp(Color3.fromHex("22346B"), 1 - b.day)
+	dust.Rate, lamp.Brightness = b.dust, b.lamp
+	motes.CFrame = CFrame.new(at + cam.CFrame.LookVector * 12)
 end)
 
 ---------------------------------------------------------------- getting out
@@ -128,6 +189,8 @@ local function stop(fling: Vector3?)
 	if not s then return end
 	swim = nil
 	RideBody.hold = nil
+	local F = toolbox
+	if F then F.shared.shove, F.shared.tow = nil, nil end
 	s.p.keepAlive = false
 	s.p.cooldown = os.clock() + 0.3
 	gui.Enabled = false
@@ -148,6 +211,7 @@ local function splash(F: any, at: Vector3, k: number)
 end
 
 local function enter(p: Pool, hum: Humanoid, root: BasePart, F: any)
+	toolbox = F
 	RideBody.release()
 	local v = root.AssemblyLinearVelocity
 	local flat = Vector3.new(v.X, 0, v.Z)
@@ -157,6 +221,7 @@ local function enter(p: Pool, hum: Humanoid, root: BasePart, F: any)
 	p.keepAlive = true
 	swim = { p = p, body = body, v = v * 0.8, face = if v.Magnitude > 4 then v.Unit else root.CFrame.LookVector, breath = C.Breath, dashAt = -math.huge, dash = Vector3.zero, t = 0, stroke = 0, warned = 0 }
 	RideBody.hold = function() stop(nil) end
+	F.shared.shove = function(by: Vector3) if swim then swim.v, swim.shoved = by, os.clock() end end -- a clam, a bang
 	gui.Enabled = true
 	splash(F, root.Position, math.clamp(v.Magnitude / 50, 0.5, 1.2))
 	Juice.bump(math.clamp(v.Magnitude / 120, 0.1, 0.6))
@@ -186,8 +251,24 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	if wish.Magnitude > 1 then wish = wish.Unit end
 	local fish = player:GetAttribute("Form") == "Fish"
 	local top, dash = if fish then FISH.Speed else C.Speed, if fish then FISH.Dash else C.DashSpeed
-	s.v += (wish * top - s.v) * math.min(1, (if wish.Magnitude > 0.1 then C.Accel else C.Drag) * dt)
-	if clock - dashAt < 0.15 and clock - s.dashAt > C.DashGap then
+	local drift = Vector3.zero
+	for _, w in p.currents do
+		local q = w.cf:PointToObjectSpace(root.Position)
+		if math.abs(q.X) < w.half.X and math.abs(q.Y) < w.half.Y and math.abs(q.Z) < w.half.Z then drift += w.push end
+	end
+	s.v += (wish * top + drift - s.v) * (if clock - (s.shoved or 0) < 0.5 then 0.2 else 1) * math.min(1, (if wish.Magnitude > 0.1 or drift ~= Vector3.zero then C.Accel else C.Drag) * dt)
+	local tow = F.shared.tow -- holding on to somebody who knows the way
+	if tow then
+		if clock - jumpAt < 0.15 or clock - dashAt < 0.15 then
+			jumpAt = -math.huge
+			tow.drop()
+		else
+			s.v = (tow.at - root.Position) * 9
+			if s.v.Magnitude > 90 then s.v = s.v.Unit * 90 end
+			s.face, s.breath = tow.look, C.Breath
+		end
+	end
+	if not F.shared.tow and clock - dashAt < 0.15 and clock - s.dashAt > C.DashGap then
 		dashAt, s.dashAt = -math.huge, clock
 		s.dash = if wish.Magnitude > 0.1 then wish.Unit else s.face
 		s.v = s.dash * dash
@@ -201,7 +282,9 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	if dashing then s.v = s.dash * dash end
 
 	-- the surface
-	if not p.ball and depth < 2.2 then
+	if F.shared.tow then
+		depth = math.max(depth, 3)
+	elseif not p.ball and depth < 2.2 then
 		if clock - jumpAt < 0.15 or s.v.Y > C.LeapSpeed then
 			jumpAt = -math.huge
 			local flat = Vector3.new(s.v.X, 0, s.v.Z)
@@ -291,9 +374,13 @@ return {
 	attach = function(m: Instance, _tag: string, F: any): any
 		local ball = m:GetAttribute("Kind") == "Ball"
 		local p: Pool = { m = m, ball = ball, frame = if ball then CFrame.new(m:GetAttribute("Center") :: Vector3) else m:GetAttribute("Frame") :: CFrame, half = if ball then Vector3.zero else (m:GetAttribute("Size") :: Vector3) / 2,
-			radius = m:GetAttribute("Radius") :: number? or 0, air = {}, keepAlive = false, cooldown = 0 }
+			radius = m:GetAttribute("Radius") :: number? or 0, air = {}, dry = {}, currents = {}, keepAlive = false, cooldown = 0 }
 		for _, d in m:GetDescendants() do
-			if d:IsA("BasePart") and string.sub(d.Name, 1, 3) == "Air" then table.insert(p.air, { part = d, back = 0 }) end
+			if not d:IsA("BasePart") then continue end
+			local block = { cf = d.CFrame, half = d.Size / 2, push = (d:GetAttribute("Push") or Vector3.zero) :: Vector3 }
+			if string.sub(d.Name, 1, 3) == "Air" then table.insert(p.air, { part = d, back = 0 })
+			elseif string.sub(d.Name, 1, 3) == "Dry" then table.insert(p.dry, block)
+			elseif string.sub(d.Name, 1, 7) == "Current" then table.insert(p.currents, block) end
 		end
 		table.insert(pools, p)
 		F.shared.dive = function(at: Vector3): boolean -- HydroWater leaves these places alone

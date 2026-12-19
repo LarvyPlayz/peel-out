@@ -18,6 +18,7 @@ local Pop = require(Scripts:WaitForChild("Pop")) :: any
 local UI = require(Scripts:WaitForChild("UIStyle"))
 local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
+local KevinCam = require(Scripts:WaitForChild("KevinCam")) :: any
 
 local player = Players.LocalPlayer
 local G = Config.Golden
@@ -145,6 +146,7 @@ local function moment(b: BasePart, n: number, opened: any)
 	local off = if up.Y > 0.9 then Cutaway.vantage(root.Position + up, 11.5, nil, { char, b }, if away.Magnitude > 4 then away else -root.CFrame.LookVector) else (if away.Magnitude > 4 then away.Unit else -root.CFrame.LookVector) * 11
 	local face = off - up * off:Dot(up)
 	local old = root.CFrame
+	local dropped = math.huge
 	Cutaway.play(function(setView, g)
 		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end -- it is in his hands now
 		root.CFrame = CFrame.lookAt(old.Position, old.Position + face, up)
@@ -166,7 +168,9 @@ local function moment(b: BasePart, n: number, opened: any)
 				while prize.Parent do
 					local t = os.clock() - t0
 					local k = Cutaway.ease(t / 0.3)
-					local p = b.Position:Lerp(head.Position + up * (3 + 0.12 * math.sin(t * 5)), k)
+					local down = if dropped == math.huge then 0 else os.clock() - dropped -- the gag: it lands on his head, hops off and is gone
+					local fall = if down <= 0 then 0 elseif down < 0.2 then -1.9 * (down / 0.2) ^ 2 else -1.9 + 5 * (down - 0.2) - 13 * (down - 0.2) ^ 2
+					local p = b.Position:Lerp(head.Position + up * (3 + 0.12 * math.sin(t * 5) + fall) + root.CFrame.RightVector * math.max(0, down - 0.2) * 7, k)
 					prize:ScaleTo(size0 * (if t < 0.3 then 1 elseif t < 0.5 then 1 + 0.5 * math.sin((t - 0.3) / 0.2 * math.pi) else 1))
 					prize:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(0, t * 3.2, 0))
 					task.wait()
@@ -191,7 +195,17 @@ local function moment(b: BasePart, n: number, opened: any)
 			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91), Size = UDim2.fromOffset(1200, 34), TextColor3 = if opened then Pop.AQUA else CREAM }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 1.6 }, line), 0.22, { Scale = 1 })
 		Sfx.cue("tick")
-		Cutaway.wait(1.5)
+		Cutaway.wait(1.15)
+		if n > 1 and n % 3 == 0 and prize and not Cutaway.skipped() then -- every third one gets its own back
+			dropped = os.clock()
+			Cutaway.wait(0.2)
+			player:SetAttribute("Pose", "bonk")
+			Sfx.cue("cups", 0.8)
+			Sfx.cue("rattle", 1.4)
+			Cutaway.wait(0.75)
+		else
+			Cutaway.wait(0.35)
+		end
 		player:SetAttribute("Pose", nil)
 		root.CFrame = old
 		if prize then prize:Destroy() end
@@ -216,7 +230,10 @@ local function unveil(w: any)
 			local l = Pop.text(g, string.upper(w.name), 92, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromOffset(1500, 104), TextColor3 = Pop.GOLD }, true)
 			Pop.tween(Pop.new("UIScale", { Scale = 2 }, l), 0.35, { Scale = 1 })
 			Pop.tween(Pop.new("UIScale", { Scale = 0 }, a), 0.35, { Scale = 1 })
-			Cutaway.wait(2.8)
+			KevinCam.show(g, "look")
+			Cutaway.wait(1)
+			KevinCam.say("world")
+			Cutaway.wait(2.1)
 			player:SetAttribute("PreviewLighting", nil)
 		end)
 	end)

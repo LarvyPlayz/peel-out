@@ -156,7 +156,7 @@ function MenuService.Init(remotes: Folder)
 	local go = make("GoToCourse")
 	local save = make("SaveSettings")
 
-	go.OnServerEvent:Connect(function(player, mapId)
+	go.OnServerEvent:Connect(function(player, mapId, spotName) -- spotName (optional) = a part in the map's Spots folder: the door of its 2D stage
 		if typeof(mapId) ~= "string" or not allow(player, "GoToCourse", Menu.GoPerSec) then
 			return
 		end
@@ -168,7 +168,10 @@ function MenuService.Init(remotes: Folder)
 		SpeedrunService.Cancel(player, "reset")
 		player:SetAttribute("Racing", nil)
 		player:SetAttribute("InCourse", if isCourse(mapId) then mapId else nil)
-		SpeedrunService.Teleport(player, start.Position)
+		local map = workspace.Maps:FindFirstChild(mapId)
+		local spots = map and map:FindFirstChild("Spots")
+		local spot = if spots and typeof(spotName) == "string" and #spotName < 40 then spots:FindFirstChild(spotName) else nil
+		SpeedrunService.Teleport(player, if spot and spot:IsA("BasePart") then spot.Position else start.Position)
 		go:FireClient(player, mapId)
 	end)
 

@@ -177,6 +177,7 @@ hintState.OnClientEvent:Connect(function(state: any)
 	end
 	seen = s
 	player:SetAttribute("IntroSeen", s.intro == true) -- Intro.client waits for this
+	for id, on in s do if on == true and string.sub(id, 1, 5) == "gate_" then player:SetAttribute("Seen_" .. id, true) end end -- WorldMap.client: gates already fed
 end)
 
 speedrunEvent.OnClientEvent:Connect(function(e: any)

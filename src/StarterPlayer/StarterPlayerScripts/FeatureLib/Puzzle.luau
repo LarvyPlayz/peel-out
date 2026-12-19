@@ -6,6 +6,7 @@
 --            "Smash": break every Smash child
 --   Window   s: all of it within this long             AirOnly  standing on anything else starts it over
 --   Letters  spelled out on the card as you go ("PEEL") Take    a key's own props vanish when it is taken
+--   Door     (instead of Banana) name of a model of the map that rolls out of the way: attribute Slide of that model = where to (Vector3)
 --   Card     name on the puzzle card                   Icon     what its slots show           Near  how close the card appears (34)
 -- A key's colour shows while it is lit. Everything starts over on a restart, like the rest of a run.
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
 local Smash = require(script.Parent:WaitForChild("Smash")) :: any
 local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
+local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 
 type Key = { part: BasePart, n: number, lit: boolean, inside: boolean, shown: number }
 type State = { m: Model, kind: string, banana: BasePart?, keys: { Key }, need: number, order: { number }, at: number, count: number, first: number, solved: boolean, off: number, crates: { [Instance]: boolean } }
@@ -31,8 +33,43 @@ local function paint(s: State, k: Key, on: boolean)
 	end
 end
 
+local doors: { [Model]: { home: CFrame, solid: { BasePart } } } = {}
+local function slide(door: Model, u: number)
+	local d = doors[door]
+	if not d then
+		d = { home = door:GetPivot(), solid = {} }
+		for _, p in door:GetDescendants() do if p:IsA("BasePart") and p.CanCollide then table.insert(d.solid, p) end end
+		doors[door] = d
+	end
+	local by = (door:GetAttribute("Slide") or Vector3.new(0, -20, 0)) :: Vector3
+	door:PivotTo((d.home + by * u) * CFrame.Angles(0, 0, u * 2.6))
+	for _, p in d.solid do p.CanCollide = u < 0.3 end
+end
+local function doorOf(s: State): Model?
+	local name, map = s.m:GetAttribute("Door"), Lock.mapOf(s.m)
+	return if typeof(name) == "string" and map then map:FindFirstChild(name, true) :: Model? else nil
+end
+local function openDoor(s: State, door: Model)
+	local view = door:GetAttribute("View")
+	task.spawn(Cutaway.look, door:GetPivot().Position, { without = { door }, dist = 46, view = if typeof(view) == "Vector3" then view else nil, color = Color3.fromHex("7FF0E0") }, tostring(s.m:GetAttribute("Done") or "OPEN!"), function()
+		Sfx.cue("bricks", 0.6)
+		Sfx.cue("unlock")
+		task.spawn(function()
+			local t0 = os.clock()
+			while os.clock() - t0 < 1.3 and s.solved do
+				local u = (os.clock() - t0) / 1.3
+				slide(door, u * u * (3 - 2 * u))
+				task.wait()
+			end
+			if s.solved then slide(door, 1) end
+		end)
+	end)
+end
+
 local function reset(s: State)
 	s.at, s.count, s.solved, s.off = 1, 0, false, 0
+	local door = doorOf(s)
+	if door then slide(door, 0) end
 	for _, k in s.keys do paint(s, k, false) end
 	table.clear(s.crates)
 	Lock.set(s.banana, true)
@@ -50,7 +87,8 @@ local function progress(s: State, F: any, pos: Vector3)
 	F.puff(pos, Color3.fromHex("FFE7A0"), 6)
 	if s.count >= s.need then
 		s.solved = true
-		Lock.free(s.banana, tostring(s.m:GetAttribute("Done") or "UNLOCKED!"))
+		local door = doorOf(s)
+		if door then openDoor(s, door) else Lock.free(s.banana, tostring(s.m:GetAttribute("Done") or "UNLOCKED!"), s.m:GetPivot().Position) end
 	end
 end
 

@@ -256,8 +256,9 @@ local ok, why = pcall(function()
 	player:SetAttribute("PreviewLighting", nil)
 	rain, flying = nil, false
 	for _, b in bananas do b.m.Parent = nil end
-	-- 6: flat on his back
+	-- 6: flat on his back. The cart has rolled on: it used to stand between him and the camera
 	clear()
+	haul, tip = SLIP_Z - 46, 0
 	shot(function(t) return pos + Vector3.new(0, 9.5 - t * 0.8, 1.7), pos + Vector3.new(0, 0.9, 1.71), 46, Vector3.zAxis end) -- straight down at him
 	beat(0.7)
 	big("bro.", 0.5, 0.8, 80, Pop.CREAM)

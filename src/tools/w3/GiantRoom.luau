@@ -329,7 +329,7 @@ return function(W, _fetch)
 		}
 		local os = W.FK.stage2d({ name = "BananaOS", cf = face, size = Vector2.new(42, 27), entry = Vector2.new(17.5, -9), exit = Vector2.new(-17, -8.8), banana = "laptop",
 			entryMouth = (lid * CFrame.new(0, 6, 3.4)).Position, exitMouth = (lid * CFrame.new(-13, 33, 0.5)).Position, exitFling = V(22, 26, 0), items = items }, W.geo)
-		os:SetAttribute("Flip", true)
+		os:SetAttribute("Mode", "flip")
 		os:SetAttribute("Speed", 0.74)
 		local function pixel(x, y, w, h, color, z, glow)
 			local p = part("Pixel", face * CFrame.new(x, y, z or -3), V(w, h, 0.5), color, if glow then Enum.Material.Neon else SM, { CanCollide = false, CanQuery = false, CastShadow = false })
@@ -451,7 +451,7 @@ return function(W, _fetch)
 	put("A_Sign", stageCF * CFrame.new(6, 36, 5), { ghost = true, solo = true, glow = 0.5 })
 	local stage = W.FK.stage2d({
 		name = "ToyTheatre", cf = stageCF, size = Vector2.new(84, 50), entry = Vector2.new(38, -13), exit = Vector2.new(-33, 16.5), banana = "theatre",
-		entryMouth = L(-92, 12, 134), exitMouth = L(T0.X - 33, 81, 178), exitFling = V(15, 34, -2),
+		door = "Hole", entryMouth = L(-92, 3.4, 138.8), exitMouth = L(T0.X - 33, 77, 178), exitFling = V(15, 34, -2),
 		items = {
 			{ x = 33.5, y = -21.5, w = 17, h = 6, kind = "solid" }, -- dock
 			{ x = 8, y = -18.4, w = 14, h = 2.4, kind = "solid", move = { dx = 10, dy = 0, period = 5, phase = 0 } }, -- steamer
@@ -499,13 +499,11 @@ return function(W, _fetch)
 		local l = Instance.new("SpotLight")
 		l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("FFF6E0"), 45, 110, 1.6, Enum.NormalId.Front, part("StageLight", stageCF * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 	end
-	put("A_Tube", cf(-92, 0, 134), { ghost = true, solo = true })
-	W.solid(cf(-92, 0, 134), 1, { { -5.4, 0, -5.4, -4.6, 12, 5.4 }, { 4.6, 0, -5.4, 5.4, 12, 5.4 }, { -5.4, 0, -5.4, 5.4, 12, -4.6 }, { -5.4, 0, 4.6, 5.4, 12, 5.4 }, { -5, 0, -5, 5, 6, 5 } })
-	part("CardPipe", cf(-92, 5, 153) * CFrame.Angles(0, PI / 2, 0), V(30, 8.4, 8.4), "D9A869", Enum.Material.Cardboard, { Shape = Enum.PartType.Cylinder }) -- the tube really does run into the theatre
-	put("A_RoofPipe", cf(T0.X - 33, 72, 178), { ghost = true, solo = true })
-	W.inlet(L(-92, 11.6, 134), 4.2)
-	W.lid(L(T0.X - 33, 81.1, 178), -90, 1.1, "2FC4B2")
-	part("RoofPipeSolid", cf(T0.X - 33, 75, 178), V(11, 6, 11), "2FC4B2", nil, { Transparency = 1, CastShadow = false })
+	-- the way in: somebody cut Kevin out of a sheet of wrapping paper. Walk into the hole and you are paper too
+	_ = W.cut("Paper", cf(-92, 0, 140), "FF86B2")
+	put("G_Crayon", cf(-84, 1.6, 132, 60, 90), { solo = true, ghost = true }) -- and the crayon he did it with
+	W.spot("ToyTheatre", cf(-88, 2, 118))
+	put("K7_CutPaper", cf(T0.X - 33, 72.4, 184, 0, 90), { solo = true, ghost = true, scale = 0.9 }) -- out through the roof the same way
 
 	---------------------------------------------------------------- behind the skirting board: the mouse is out
 	put("A_MouseArch", cf(14, 0, -189.4), { ghost = true, solo = true })
@@ -515,13 +513,15 @@ return function(W, _fetch)
 		{ -20, 0, -22, -6, 5, -14 }, { 4.6, 0, -16.4, 11.4, 6.2, -9.6 } })
 	do -- toy bricks walled up the mouse hole. They did not cement them
 		local at = cf(14, 0, -183.6)
-		local m = W.FK.smash("BrickWall", at, W.geo, { Sound = "brick" })
+		local m = W.FK.smash("BrickWall", at, W.geo, { Sound = "brick", Boom = true, Opens = "THE MOUSE IS OUT!", View = V(0.3, 0.35, 1) })
 		for r = 0, 2 do
 			for i = 0, 1 do
 				put("S5_Brick" .. ({ "Red", "Yellow", "Blue", "Yellow", "Blue", "Red" })[r * 2 + i + 1], at * CFrame.new((i - 0.5) * 9.2, r * 4, 0), { solo = true, parent = m })
 			end
 		end
 		put("S5_BrickGreen", at * CFrame.new(-2.4, 12, 0), { solo = true, parent = m })
+		put("K7_StencilBoom", at * CFrame.new(0, 6, 2.4) * CFrame.Angles(0, PI, 0), { solo = true, ghost = true, parent = m, scale = 1.5 })
+		W.boomer("Alarm", cf(62, 0, -128, 200), { Fuse = 9 }) -- set for school. It is the holidays and it has had enough
 	end
 	W.light(part("MouseLamp", home * CFrame.new(0, 15, -12), V(1, 1, 1), "FFE0A0", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "FFC877", 40, 2)
 
@@ -532,7 +532,7 @@ return function(W, _fetch)
 	---------------------------------------------------------------- wind-up teeth loose by the door, guarding one
 	for _, t in { { 112, 108 }, { 72, 152 }, { 118, 154 } } do W.baddie("Teeth", t[1], 0, t[2], 26, "teeth") end
 	-- a trial on the bed: everything on it bounces
-	W.snap(W.trial("pillow", cf(88, 51.6, -108, 90), { V(120, 60, -84), V(150, 72, -112), V(197, 78, -142), V(197, 78, -74), V(140, 66, -140) }, 22))
+	W.snap(W.trial("pillow", cf(88, 51.6, -108, 90), { V(120, 60, -84), V(150, 72, -112), V(197, 78, -142), V(197, 78, -74), V(140, 66, -140) }, 22, "Marble"))
 	W.sign(34, 0, -176, 160)
 	W.raceArch(-38, 0, 44, 180)
 
@@ -542,16 +542,16 @@ return function(W, _fetch)
 	W.bunch("train", "Kevin Express", "Catch the toy train", 38, 10.5, -36, { roam = 140 }) -- TrainLoop carries it; the server allows for that
 	W.bunch("teeth", "Dentist Appointment", "Three sets of teeth by the bedroom door have it coming", 98, 5, 132)
 	W.bunch("xylo", "One Hit Wonder", "The xylophone wants to hear all eight notes", -104, 26, 116)
-	W.bunch("theatre", "Standing Ovation", "There is a way into the toy theatre's show", T0.X + 2, 76, 172)
+	W.bunch("theatre", "Standing Ovation", "Somebody cut a Kevin out of the wrapping paper. Walk in", T0.X + 2, 76, 172)
 	W.bunch("tank", "Something Fishy", "Bounce off the laundry, over the rim, down you go", -210, 73.5, 124)
 	W.bunch("flip", "Wrong Way Up", "In the doll's house bathroom, down is up", 137, 47.6, 6)
-	W.bunch("pillow", "Pillow Fight", "Stomp the stopwatch on the bed", 166, 60, -108)
+	W.bunch("pillow", "Lost Marbles", "Stomp the stopwatch on the bed. They are bouncing", 166, 60, -108)
 	W.bunch("drawer", "Top Drawer", "Every open drawer is full of jumpers", -34, 89.4, 160)
 	W.bunch("laptop", "Totally Hacked", "Kevin wrote his password on a sticky note", -171, 82, -62)
 	W.bunch("shelf", "Well Read", "A whale, some books, a plant that needs watering", -140, 193.4, -160)
 	W.bunch("planets", "Space Monkey", "Pull yourself from planet to planet", 8, 214, -26)
 	W.bunch("glider", "Frequent Flyer", "Something is parked on the paper plane", 76, 186.4, -58)
-	W.bunch("mouse", "Mouse Savings Bank", "Who bricks up a hole in a skirting board?", 27, 4.4, -216, { view = V(-0.6, 0.35, 1) })
+	W.bunch("mouse", "Mouse Savings Bank", "Somebody bricked up the mouse. The alarm clock could help", 27, 4.4, -216, { view = V(-0.6, 0.35, 1) })
 	W.bunch("night", "Sleep Tight", "Teddy only shows it with the lights out", 143, 66.4, 138, { revealBy = "Dark" })
 	W.finish(-30, 4, 14, V(8, 8, 8))
 	W.portal("Lobby2", cf(82, 20, 214), V(84, 40, 6)) -- out through the bedroom door

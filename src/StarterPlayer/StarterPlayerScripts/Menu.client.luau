@@ -730,7 +730,7 @@ player:GetAttributeChangedSignal("WorldMenuOpen"):Connect(refreshChrome)
 local function openWorldMap()
 	setDrawer(false)
 	close()
-	local startScript = script.Parent:FindFirstChild("StartMenu")
+	local startScript = script.Parent:FindFirstChild("WorldMap")
 	local cmd = startScript and startScript:FindFirstChild("WorldMapCommand")
 	if cmd and cmd:IsA("BindableEvent") then
 		cmd:Fire("open")

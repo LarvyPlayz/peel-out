@@ -36,19 +36,28 @@ Skins.List = {
 	{ id = "kevin_mint", name = "Minty Kevin", line = "Brushed his teeth once.", rarity = "Common", set = "P", look = { Fur = "5FD9B4", Skin = "E9FFF4", Hair = "1E7F6B", Top = "FF5FA2", Pants = "FFFFFF", Shoe = "FF5FA2" }, cost = 600, earn = "B:5", earnText = "Find 5 bunches" },
 	{ id = "peel", name = "Peel", line = "You have been collecting his family.", rarity = "Rare", set = "N", look = {}, cost = 1200, earn = "Collect", earnText = "Earn 1,500 bananas in total" },
 	{ id = "cooked", name = "Cooked", line = "He is so cooked.", rarity = "Rare", set = "N", look = { Peel = "B8842A", Limb = "9C6B1E", Flesh = "E8CFA0", Trim = "5B3A1E", Shoe = "D8CDBB", Sock = "D8CDBB" }, wear = { "X_SpotsU", "X_SpotsL" }, fx = "Smoke", cost = 1500 },
-	{ id = "frozen", name = "Freezer Aisle", line = "In there since 2019.", rarity = "Epic", set = "N", look = { Peel = "8FE3FF", Limb = "6BCBF5", Flesh = "F2FDFF", Trim = "2F7DF0" }, shine = "Ice", fx = "Frost", cost = 2600 },
+	{ id = "frozen", name = "Freezer Aisle", line = "In there since 2019.", rarity = "Epic", set = "N", look = { Glove = "E4FAFF", Peel = "8FE3FF", Limb = "6BCBF5", Flesh = "F2FDFF", Trim = "2F7DF0" }, shine = "Ice", fx = "Frost", cost = 2600 },
 	{ id = "scuba", name = "Glub Kevin", line = "Cannot swim. Never could.", rarity = "Epic", set = "P", look = { Top = "1F5FA8", Pants = "123A66", Trim = "FF7A3D", Jacket = "FFD43F" }, wear = { "X_Scuba", "X_Duck", "X_FlipperLeft", "X_FlipperRight" }, cost = 3200, earn = "B:20", earnText = "Find 20 bunches" },
 	{ id = "king", name = "King Kevin", line = "Rules over one (1) bedroom.", rarity = "Legendary", set = "P", look = { Top = "6A35A8", Pants = "33205C", Trim = "FFC93C", Shoe = "33205C" }, wear = { "X_Crown", "X_Cape" }, cost = 9000, pass = "King" },
-	{ id = "kevin_gold", name = "24K Kevin", line = "Do not bite.", rarity = "Legendary", set = "P", look = { Fur = "FFC62B", Skin = "FFE9A8", Hair = "FFB300", Top = "FFFFFF", Pants = "FFC62B", Trim = "FFB300", Shoe = "FFFFFF" }, shine = "Foil", fx = "Sparkle",
+	{ id = "kevin_gold", name = "24K Kevin", line = "Do not bite.", rarity = "Legendary", set = "P", look = { Glove = "FFE08A", Fur = "FFC62B", Skin = "FFE9A8", Hair = "FFB300", Top = "FFFFFF", Pants = "FFC62B", Trim = "FFB300", Shoe = "FFFFFF" }, shine = "Foil", fx = "Sparkle",
 		cost = 6000, earn = "Streak7", earnText = "Play 7 days in a row" },
 	{ id = "drip", name = "Drip Peel", line = "The fit costs more than the game.", rarity = "Legendary", set = "N", whole = true, look = { Shoe = "15151B", Sock = "15151B", Trim = "FFC93C" },
 		wear = { "X_Shades", "X_Chain", "X_Grill", "X_Cap", "X_Puffer", "X_SleeveLeft", "X_SleeveRight" }, cost = 12000, pass = "Drip" },
-	{ id = "aura", name = "+1000 Aura", line = "Stood up once. Everyone saw.", rarity = "Mythic", set = "P", look = { Fur = "2A1560", Skin = "C58BFF", Hair = "B46BFF", Top = "120A2E", Pants = "120A2E", Shoe = "120A2E", Trim = "D9A8FF", Sock = "B46BFF" }, fx = "Aura",
+	{ id = "aura", name = "+1000 Aura", line = "Stood up once. Everyone saw.", rarity = "Mythic", set = "P", look = { Glove = "C58BFF", Fur = "2A1560", Skin = "C58BFF", Hair = "B46BFF", Top = "120A2E", Pants = "120A2E", Shoe = "120A2E", Trim = "D9A8FF", Sock = "B46BFF" }, fx = "Aura",
 		cost = 15000, earn = "AllWorlds", earnText = "Find every bunch in every world" },
 } :: { Skin }
 Skins.DEFAULT = "kevin"
 Skins.ById = {} :: { [string]: Skin }
 for _, s in Skins.List do Skins.ById[s.id] = s end
+
+-- first person: gloves, cuff and sleeve in the colours of the outfit. look.Glove overrides the cream
+function Skins.gloves(id: string): { glove: Color3, cuff: Color3, sleeve: Color3 }
+	local s = Skins.ById[id] or Skins.ById[Skins.DEFAULT]
+	local l = s.look
+	local jacket = s.wear ~= nil and table.find(s.wear, "X_Puffer") ~= nil
+	return { glove = hex(l.Glove or "FFF6E6"), cuff = hex(l.Trim or (if s.set == "P" then KEVIN.Trim else BASE.Trim)),
+		sleeve = hex(if s.set == "P" then l.Top or KEVIN.Top elseif jacket then l.Jacket or BASE.Jacket else l.Limb or BASE.Limb) }
+end
 
 local WEAR = { X_Shades = "Head", X_Cap = "Head", X_Grill = "Head", X_Chain = "UpperTorso", X_Puffer = "UpperTorso", X_SpotsU = "UpperTorso", X_SpotsL = "LowerTorso", X_SleeveLeft = "LeftUpperArm", X_SleeveRight = "RightUpperArm",
 	X_Scuba = "Head", X_Duck = "LowerTorso", X_FlipperLeft = "LeftFoot", X_FlipperRight = "RightFoot", X_Crown = "Head", X_Cape = "UpperTorso" }

@@ -12,6 +12,7 @@ return function(W, _fetch)
 	W.map("StarlightPipeway", V(2400, 260, 11000), { DisplayName = "Starlight Pipeway", LightingPreset = "STARLIGHT", Goal = "Climb the sleeping moon and light the great star" })
 	local SMOOTH = Enum.Material.SmoothPlastic
 	local solo, ghost = { solo = true }, { solo = true, ghost = true }
+	local O = W.O
 
 	-- smooth line through local control points, as world points about `step` apart
 	local function curve(ctrl: { Vector3 }, step: number): { Vector3 }
@@ -49,11 +50,10 @@ return function(W, _fetch)
 	---------------------------------------------------------------- the dock
 	put("M_DockIsle", cf(0, 0, 8), solo)
 	put("M_Jetty", cf(0, -0.8, -26), solo)
-	put("M_HomeGate", cf(0, 0, 33), solo)
 	W.board(cf(19, 7.6, 12, 62), V(9, 11.6, 0.6), "3A2A55", "FFF1C9", SMOOTH)
 	for _, s in { -3.8, 3.8 } do part("BoardPost", cf(19, 4.6, 12, 62) * CFrame.new(s, 0, 0.7), V(0.8, 9.6, 0.8), "CF983F", Enum.Material.Metal) end
 	W.raceArch(-13, 0, 24, 150)
-	W.portal("Lobby2", cf(0, 7.6, 34), V(11, 11, 1.5))
+	W.peelway(cf(0, 0, 33), { home = true, out = V(0, 34, -19) })
 	put("M_Telescope", cf(0, 0.2, -44, 25), ghost) -- points at the first star: walk up it and jump
 	W.solid(cf(0, 0.2, -44, 25, 20), 1, { { -3, -8, -41.6, 3, 0, 0 } })
 	local CAB = cf(-28, 0, 13, 90)
@@ -96,14 +96,17 @@ return function(W, _fetch)
 		end
 		put("S_Star", CFrame.lookAt(at, L(from.X, p.Y, from.Z)), { ghost = true, solo = true, parent = s, tag = "Spin", attrs = { Axis = "Y", SpeedDeg = 40 } })
 	end
-	star(V(-28, 24, -88), V(-16, 0, -79), "SP_Dock", 1, 0.5)
-	star(V(-42, 29, -96), V(-28, 0, -88), "SP_Dock", 2, 0.45)
-	star(V(-79.8, 14.3, -122.6), V(-50, 0, -98), "SP_Garden", 1, 0.6)
-	star(V(-103, 20, -182), V(-108, 0, -146), "SP_Sweet", 1, 0.8)
-	star(V(-36, 27, -222), V(-72, 0, -222), "SP_Ring", 1, 0.5)
-	star(V(-10, 24, -210), V(-36, 0, -222), "SP_Ring", 2, 0.35)
-	star(V(-128, 50, -178), V(-108, 0, -150), "SP_Drop", 1, 0.5) -- from the sweet planet, over the Drop: let go and fall in
-	star(V(-112, 34, -226), V(-140, 0, -220), "SP_Back", 1, 0.5) -- and from the Drop back to the ring
+	star(V(-28, 26, -88), V(-16, 0, -79), "SP_Dock", 1, 0.5)
+	star(V(-43, 37, -97), V(-28, 0, -88), "SP_Dock", 2, 0.45)
+	star(V(-86, 18, -126), V(-50, 0, -98), "SP_Garden", 1, 0.6)
+	star(V(-98, 22, -194), V(-116, 0, -150), "SP_Sweet", 1, 0.8)
+	star(V(-30, 29, -230), V(-72, 0, -234), "SP_Ring", 1, 0.5)
+	star(V(-8, 24, -212), V(-36, 0, -230), "SP_Ring", 2, 0.35)
+	star(V(-146, 56, -190), V(-116, 0, -150), "SP_Drop", 1, 0.5) -- from the sweet planet, over the Drop: let go and fall in
+	star(V(-126, 38, -234), V(-160, 0, -226), "SP_Back", 1, 0.5) -- and from the Drop back to the ring
+	star(V(-146, 58, -126), V(-116, 0, -150), "SP_Fruit", 1, 0.55) -- up to the fruit: the apple...
+	star(V(-196, 112, -78), V(-186, 0, -112), "SP_Fruit2", 1, 0.5) -- ...and the banana
+	star(V(-108, 116, -18), V(-150, 0, -30), "SP_Home", 1, 0.4) -- and back down to the garden
 
 	---------------------------------------------------------------- three planets you can run right round
 	local function stand(c: Vector3, r: number, dir: Vector3, yaw: number): CFrame -- feet on a planet, head away from its centre
@@ -112,31 +115,110 @@ return function(W, _fetch)
 		local p = c + up * r
 		return CFrame.fromMatrix(L(p.X, p.Y, p.Z), right, up) * CFrame.Angles(0, math.rad(yaw), 0)
 	end
-	local GA, SW, RI = V(-50, 4, -98), V(-108, 24, -146), V(-72, 8, -222)
-	local DROP = V(-150, 16, -214) -- the ball of water
-	for _, p in { { "M_PlanetGarden", GA, 15, 16, 20 }, { "M_PlanetCandy", SW, 13, 16, 0 }, { "M_PlanetRing", RI, 12, 14, 130 } } do
+	local GA, SW, RI = V(-50, 4, -98), V(-116, 28, -150), V(-80, 8, -234)
+	local R_GA, R_SW, R_RI = 23, 20, 18 -- half as big again as they were: room for something to do on each
+	local DROP = V(-172, 20, -228) -- the ball of water
+	for _, p in { { "M_PlanetGarden", GA, R_GA, 16, 20, 15 }, { "M_PlanetCandy", SW, R_SW, 16, 0, 13 }, { "M_PlanetRing", RI, R_RI, 14, 130, 12 } } do
 		W.FK.planet(L(p[2].X, p[2].Y, p[2].Z), p[3], p[4], W.geo)
-		put(p[1], cf(p[2].X, p[2].Y, p[2].Z, p[5], if p[1] == "M_PlanetRing" then 0 else 8), ghost)
+		put(p[1], cf(p[2].X, p[2].Y, p[2].Z, p[5], if p[1] == "M_PlanetRing" then 0 else 8), { solo = true, ghost = true, scale = p[3] / p[6] })
 	end
-	put("M_TinyHouse", stand(GA, 14.9, V(0.62, 0.62, 0.5), 160), solo)
+	put("M_TinyHouse", stand(GA, R_GA - 0.1, V(0.62, 0.62, 0.5), 160), { solo = true, scale = 1.25 })
 	for i, d in { V(0.95, 0.1, 0.5), V(0.2, 0.75, 0.75), V(-0.5, -0.2, 0.9), V(0.7, -0.6, -0.2), V(-0.8, -0.6, 0.2), V(0.1, 0.5, -1) } do
-		put("M_TinyTree", stand(GA, 14.8, d, i * 60), { solo = true, scale = 0.8 + (i % 3) * 0.2 })
+		put("M_TinyTree", stand(GA, R_GA - 0.2, d, i * 60), { solo = true, scale = 1 + (i % 3) * 0.25 })
 	end
 	for i, d in { V(0.9, 0.3, 0.5), V(0.6, 0.2, 0.9), V(-0.9, 0.4, 0.3), V(0.5, -0.8, 0.5), V(-0.2, -0.5, -1), V(0.9, -0.3, -0.5), V(-0.7, -0.7, -0.4) } do
-		put("M_CandyCane", stand(SW, 12.9, d, i * 70), { solo = true, scale = 0.8 + (i % 2) * 0.35 })
+		put("M_CandyCane", stand(SW, R_SW - 0.1, d, i * 70), { solo = true, scale = 1 + (i % 2) * 0.45 })
 	end
 	do -- five star chips fell on the garden planet. Run round and pick them all up
 		local keys = {}
 		local where = { V(0.9, 0.55, -0.1), V(-0.4, 0.95, -0.35), V(-0.95, 0.1, -0.45), V(-0.35, -0.75, 0.65), V(0.75, -0.45, 0.6) }
 		for _, d in where do
-			local p = GA + d.Unit * 18.2
+			local p = GA + d.Unit * (R_GA + 3.2)
 			table.insert(keys, { cf = CFrame.new(L(p.X, p.Y, p.Z)), size = V(6.5, 6.5, 6.5) })
 		end
-		local _, parts = W.FK.puzzle("StarChips", cf(GA.X, GA.Y, GA.Z), { Kind = "All", Take = true, Banana = "chips", Done = "ALL FIVE CHIPS!", Card = "STAR CHIPS", Near = 46 }, keys, W.geo)
+		local _, parts = W.FK.puzzle("StarChips", cf(GA.X, GA.Y, GA.Z), { Kind = "All", Take = true, Banana = "chips", Done = "ALL FIVE CHIPS!", Card = "STAR CHIPS", Near = 54 }, keys, W.geo)
 		for i, k in parts do
-			local c = put("S_Star", stand(GA, 18.2, where[i], i * 50), { ghost = true, solo = true, parent = k, scale = 0.42, tag = "Spin", attrs = { Axis = "Y", SpeedDeg = 90 } })
+			local c = put("S_Star", stand(GA, R_GA + 3.2, where[i], i * 50), { ghost = true, solo = true, parent = k, scale = 0.42, tag = "Spin", attrs = { Axis = "Y", SpeedDeg = 90 } })
 			c.Name = "Chip"
 		end
+	end
+
+	do -- the sweet planet is a bouncy castle: gumdrops fling you clear over it
+		for i, d in { V(0.2, 1, 0.1), V(-0.9, 0.1, 0.5), V(0.3, -0.9, 0.4), V(0.2, 0.2, -1), V(0.9, 0.1, 0.1) } do
+			local at = stand(SW, R_SW, d, i * 50)
+			put("F_ToadCap", at * CFrame.new(0, 2.4, 0), { solo = true, ghost = true, scale = 0.5, color = hex(({ "FF8FC2", "7FD8FF", "9BE38A", "FFB27F", "C9A6FF" })[i]) })
+			local pad = part("Gumdrop", at * CFrame.new(0, 1.6, 0), V(7, 3, 7), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+			CS:AddTag(pad, "FieldBounce")
+		end
+	end
+
+	---------------------------------------------------------------- the fruit: an apple with a worm in it, and the biggest banana there is
+	do
+		local AP = V(-190, 78, -118)
+		W.FK.planet(L(AP.X, AP.Y, AP.Z), 21, 15, W.geo)
+		local apple = cf(AP.X, AP.Y, AP.Z, 35, 0, 0)
+		put("M7_Apple", apple, ghost)
+		-- the worm hole. He is very proud of it
+		local a, b = apple * CFrame.new(23.5, 0, 0), apple * CFrame.new(-23.5, 0, 0)
+		local pts = {}
+		for i = 0, 8 do pts[i + 1] = a.Position:Lerp(b.Position, i / 8) end
+		W.FK.tube(pts, W.geo, { speed = 46, exit = apple:VectorToWorldSpace(V(-34, 12, 0)) })
+		local worm = put("M7_Worm", apple * CFrame.new(-20, 7, 5) * CFrame.Angles(0, 0, math.rad(62)), { solo = true, ghost = true, tag = "Sway", attrs = { AngleDeg = 10, Period = 2.6, Rooted = true } })
+		_ = worm
+	end
+	local BN = V(-158, 108, -30) -- the banana's own origin (its back, half way along)
+	local bananaCF = cf(BN.X, BN.Y, BN.Z, -24, 0, 12)
+	do
+		put("M7_Banana", bananaCF, ghost)
+		local m = W.group("BananaPlanet", bananaCF)
+		local line = part("Spine", bananaCF, V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+		line.Parent = m
+		for i, q in W.BANANA do
+			local t = math.rad(q[1])
+			local at = Instance.new("Attachment")
+			at.Name, at.Parent = "S" .. i, line
+			at.WorldPosition = (bananaCF * CFrame.new(52 * math.sin(t), 52 * math.cos(t) - 52, 0)).Position
+			at:SetAttribute("R", q[2])
+		end
+		for k, v in { Kind = "Spine", Reach = 15, Center = bananaCF.Position } do m:SetAttribute(k, v) end
+		CS:AddTag(m, "GravityField")
+		-- solid to stand on: balls along the spine, as thick as it is
+		for i = 1, #W.BANANA - 1 do
+			local p, q = W.BANANA[i], W.BANANA[i + 1]
+			for k = 0, 2 do
+				local t, r = math.rad(p[1] + (q[1] - p[1]) * k / 3), p[2] + (q[2] - p[2]) * k / 3
+				part("BananaCore", bananaCF * CFrame.new(52 * math.sin(t), 52 * math.cos(t) - 52, 0), V(2, 2, 2) * (r - 0.1), "FFD21F", nil, { Shape = Enum.PartType.Ball, Transparency = 1, CastShadow = false })
+			end
+		end
+	end
+
+	---------------------------------------------------------------- the star chart: what you see if you look into the telescope from the wrong end
+	do
+		local at = L(168, 84, -66)
+		local face = CFrame.lookAt(at, V(O.X, at.Y, O.Z + 12))
+		put("S7_Chart", face, { solo = true, ghost = true })
+		local out = cf(16, 0, -2, 205) -- its way in stands on the dock
+		local mouth = W.cut("Brass", out, "A5B8FF")
+		W.spot("StarChart", out * CFrame.new(0, 1, -14))
+		local discs = { { 36, -14, 8, "Sun" }, { 17, -6, 6, "Moon" }, { 24, 14, 5, "Eye" }, { -3, 4, 8, "Rose" }, { -8, -17, 5.5, "Eye" }, { -25, -6, 6.5, "Sun" }, { -34, 14, 5, "Moon" } }
+		local items = {}
+		for _, d in discs do table.insert(items, { x = d[1], y = d[2], r = d[3], w = d[3] * 2, h = d[3] * 2, kind = "disc" }) end
+		for _, h in { { -3, 13.2 }, { -25, 1.6 }, { 10.6, -3.4 } } do table.insert(items, { x = h[1], y = h[2], w = 2.8, h = 2.8, kind = "hazard" }) end
+		table.insert(items, { x = 8, y = 15, w = 4, h = 3, kind = "hazard", move = { dx = 0, dy = -30, period = 4.2, phase = 0 } }) -- 11: a comet that cannot make up its mind
+		table.insert(items, { x = -16, y = 17, w = 4, h = 3, kind = "hazard", move = { dx = 0, dy = -34, period = 3.6, phase = 1.5 } }) -- 12
+		for _, q in { { 24, 22 }, { -8, -25 }, { -25, -15.6 } } do table.insert(items, { x = q[1], y = q[2], w = 2.6, h = 2.6, kind = "mini" }) end
+		local stage = W.FK.stage2d({ name = "StarChart", mode = "orbit", cf = face, size = Vector2.new(94, 58), entry = Vector2.new(36, -3.6), exit = Vector2.new(-41.6, 16), banana = "chart", mini = "StarBit", door = "Hole",
+			entryMouth = mouth, exitMouth = (out * CFrame.new(0, 14, -3)).Position, exitFling = out.LookVector * 15 + V(0, 26, 0), items = items }, W.geo)
+		for i, d in discs do
+			put("S7_Disc" .. d[4], face * CFrame.new(d[1], d[2], -3), { solo = true, ghost = true, scale = d[3] / 5 })
+			if i == #discs then -- the way out is a door in the last one
+				local g = part("ChartExit", face * CFrame.new(-41.6, 16, -2.6), V(4.4, 6.6, 0.3), "FFF1C9", Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false })
+				W.light(g, "FFF1C9", 16, 1.6)
+				CS:AddTag(g, "GlowBreathe")
+			end
+		end
+		for _, h in { { -3, 13.2 }, { -25, 1.6 }, { 10.6, -3.4 } } do put("S7_Spike", face * CFrame.new(h[1], h[2], -3), { solo = true, ghost = true, scale = 0.72 }) end
+		for i, h in { { 8, 15 }, { -16, 17 } } do put("S7_Comet", face * CFrame.new(h[1], h[2], -3) * CFrame.Angles(0, 0, -math.pi / 2), { solo = true, ghost = true, scale = 0.6, parent = stage }).Name = "Item" .. (10 + i) end
 	end
 
 	---------------------------------------------------------------- the Drop: swim in one side, leap out of the other
@@ -170,7 +252,7 @@ return function(W, _fetch)
 	for k = 0, 23 do
 		local yaw = k * 15
 		if yaw == 45 or yaw == 345 or yaw == 150 or yaw == 225 then continue end
-		local m = put("M_RingSeg", ringCF * CFrame.Angles(0, math.rad(yaw), 0), solo)
+		local m = put("M_RingSeg", ringCF * CFrame.Angles(0, math.rad(yaw), 0), { solo = true, scale = 1.45 })
 		if yaw == 15 or yaw == 0 then
 			for _, p in m:GetDescendants() do if p:IsA("BasePart") then p.Name = "Body" .. p.Name end end
 			m:SetAttribute("Offset", V(0, if yaw == 0 then 4 else -4, 0))
@@ -326,6 +408,9 @@ return function(W, _fetch)
 	W.lid(L(129, N.Y + 3.8, -256), 90, 1, "B5713F")
 	local glow = put("S_Lamp", cf(N.X - 12, 0, N.Z - 1, 180), { solo = true, scale = 0.8 })
 	W.light(glow:FindFirstChild("Glow") :: BasePart, "FFE59A", 24, 1.4)
+	-- the pipe down there was shut for a reason. A baby comet was not told
+	W.boomWall("RustyPlug", cf(4, Y, -243, 180), 2, 2, "THE DARK SIDE IS OPEN!", { color = "8E7BB0", view = V(0.5, 0.5, -1) })
+	W.boomer("Comet", cf(10, Y, -203, 120), { Fuse = 8 })
 	W.ride("GrindRail", curve({ V(108.6, 0.4, -257), V(80, -4, -259), V(50, -5, -254), V(32, -4.4, -248), V(22, -3.6, -240) }, 9), "8A5238", 1.5):SetAttribute("OneWay", true)
 
 	---------------------------------------------------------------- distant clouds, well below and well away
@@ -381,7 +466,7 @@ return function(W, _fetch)
 		W.lid(L(26, 3.8, 27), -60)
 	end
 	for _, b in { { 6, -200 }, { 14, -240 }, { -8, -212 } } do W.baddie("Blob", b[1], Y, b[2], 20, "blobs") end
-	W.trial("shift", cf(22, Y, -212), { V(24, Y + 4, -232), V(15.6, Y + 13, -229.6), V(4, Y + 30.5, -229), V(-10, Y + 5, -216), V(4, Y + 16.4, -187) }, 24)
+	W.trial("shift", cf(22, Y, -212), { V(24, Y + 4, -232), V(15.6, Y + 13, -229.6), V(4, Y + 30.5, -229), V(-10, Y + 5, -216), V(4, Y + 16.4, -187) }, 24, "StarBit")
 
 	---------------------------------------------------------------- the sixteen bunches
 	W.bunch("crates", "Special Delivery", "Slide through the crates on the jetty", 0, 4.4, -27)
@@ -392,8 +477,13 @@ return function(W, _fetch)
 			local p = c + dir.Unit * (r + 4)
 			W.bunch(key, title, hint, p.X, p.Y, p.Z)
 		end
-		round_("chips", "Chip Off the Old Star", "Five star chips round the garden planet", GA, 15, V(0.15, 1, -0.25))
-		round_("sweet", "Sweet Spot", "The sweet planet has a far side", SW, 13, V(-0.65, -0.5, 0.6))
+		round_("chips", "Chip Off the Old Star", "Five star chips round the garden planet", GA, R_GA, V(0.15, 1, -0.25))
+		round_("sweet", "Sugar Rush", "Bounce off the sweet planet, higher than anybody should", SW, R_SW + 13, V(-0.65, -0.5, 0.6))
+		local in_ = (cf(-190, 78, -118, 35)).Position - W.O
+		W.bunch("apple", "The Worm Hole", "Something has eaten a hole right through the apple", in_.X, in_.Y, in_.Z, { view = V(0.2, 0.5, 1) })
+		local under = (bananaCF * CFrame.new(0, -26, 0)).Position - W.O
+		W.bunch("banana", "The Big One", "Run round the underside of the biggest banana there is", under.X, under.Y, under.Z, { view = V(0.3, -0.5, 1) })
+		W.bunch("chart", "Star Chart", "Look into the telescope from the wrong end. Every star pulls its own way", 20, 8.4, -13)
 	end
 	W.bunch("blobs", "Blob Mob", "Three blobs run the yard. Not for long", 10, Y + 5.4, -214)
 	W.bunch("shift", "Overtime", "Clock in: stomp the stopwatch in the yard", -6, Y + 5.4, -240)
@@ -411,7 +501,7 @@ return function(W, _fetch)
 		local g = (CAB * CFrame.new(-5.4, 6, -3.6)).Position - W.O
 		W.bunch("cabin", "Plumber's Secret", "The plumber's cabin has a hatch in its roof", g.X, g.Y, g.Z, { view = V(0.5, 0.8, 0.4) })
 	end
-	W.bunch("dark", "Dark Side", "Something drips behind the furnace", N.X - 8.5, N.Y + 4.4, N.Z - 5)
+	W.bunch("dark", "Dark Side", "The pipe behind the furnace is blocked. Bring the comet", N.X - 8.5, N.Y + 4.4, N.Z - 5)
 	W.finish(C.X, C.Y + 6, C.Z, V(16, 12, 16))
 	return W.done()
 end

@@ -1,6 +1,6 @@
 --!strict
 -- Fin Fruit (tag "FinFruit"): eat it and you are a fish, with Kevin's face. Player attribute Form = "Fish": Dive swims you faster and never
--- asks for a breath. On dry land you flop about, which is funny for FISH.LandTime seconds, and then you are a monkey again.
+-- asks for a breath. On dry land you flop three times (FISH.Flops), which is as long as it is funny, and then you are a monkey again.
 -- The fruit (child Model "Fruit") grows back for you after a while.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +12,7 @@ local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local me = Players.LocalPlayer
 
 local body: { m: Model, tail: Model }? = nil
-local dry, flopAt, roll = 0, 0, 0
+local flops, flopAt, roll = 0, 0, 0
 
 local function setForm(on: boolean)
 	if on == (body ~= nil) then return end
@@ -30,7 +30,7 @@ local function setForm(on: boolean)
 		local a = ReplicatedStorage.Assets
 		local b = { m = a.FishKevin:Clone() :: Model, tail = a.FishKevinTail:Clone() :: Model }
 		b.m.Parent, b.tail.Parent = workspace, workspace
-		body, dry = b, 0
+		body, flops = b, 0
 	end
 	Sfx.cue(if on then "powerup" else "bubble")
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -70,17 +70,18 @@ RunService:BindToRenderStep("PeelFish", Enum.RenderPriority.Camera.Value + 4, fu
 end)
 
 local stepped = 0
-local function land(now: number, dt: number, F: any) -- once a frame, whichever fruit gets there first
+local function land(now: number, F: any) -- once a frame, whichever fruit gets there first
 	if not body or stepped == now then return end
 	stepped = now
-	if me:GetAttribute("Ride") == "Dive" then dry = 0 return end
-	if not F.floor then return end
-	dry += dt
-	if dry > FISH.LandTime then
+	if me:GetAttribute("Ride") == "Dive" then flops = 0 return end
+	if not F.floor or now < flopAt then return end
+	flops += 1
+	if flops > FISH.Flops then
 		setForm(false)
+		F.launch(Vector3.new(0, 20, 0))
 		F.callout("...AND BACK TO MONKEY", Color3.fromHex("FFD43F"))
-	elseif now > flopAt then
-		flopAt = now + 0.42
+	else
+		flopAt = now + 0.3
 		local w = F.getWish() :: Vector3
 		F.launch(w * FISH.Flop + Vector3.new((math.random() - 0.5) * 6, 17, (math.random() - 0.5) * 6))
 		Sfx.cue("slip", 1.3 + math.random() * 0.4, 0.5)
@@ -94,7 +95,7 @@ return {
 		return { m = m, fruit = fruit, base = fruit:GetPivot(), back = 0, shown = true, keepAlive = true }
 	end,
 	step = function(s: any, now: number, dt: number, F: any)
-		land(now, dt, F)
+		land(now, F)
 		local root = F.root
 		local here = now > s.back
 		if here ~= s.shown then

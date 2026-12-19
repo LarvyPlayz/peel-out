@@ -47,8 +47,8 @@ function Lock.set(b: BasePart?, on: boolean)
 	end
 end
 
--- it wakes up: you are shown where (in a race it just happens: you hear it and keep running)
-function Lock.free(b: BasePart?, text: string)
+-- it wakes up: you are shown where (in a race it just happens: you hear it and keep running). cause = where you did it, shown first if far away
+function Lock.free(b: BasePart?, text: string, cause: Vector3?)
 	if not b or not b:GetAttribute("Locked") then return end
 	b:SetAttribute("Locked", nil) -- at once: two guards must not free it twice
 	local function pop()
@@ -61,7 +61,7 @@ function Lock.free(b: BasePart?, text: string)
 		pop()
 		Juice.CalloutFired:Fire(text, Color3.fromHex("FFD43F"))
 	else
-		task.spawn(Cutaway.show, b, text, pop)
+		task.spawn(Cutaway.show, b, text, pop, cause)
 	end
 end
 

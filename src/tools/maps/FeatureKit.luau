@@ -1471,6 +1471,7 @@ return function(Kit)
 			if e.move then e.move = { e.move.dx or 0, e.move.dy or 0, e.move.period, e.move.phase or 0 } end
 		end
 		for k, v in { Frame = spec.cf, Size = spec.size, Entry = spec.entry, Exit = spec.exit, EntryMouth = spec.entryMouth, ExitMouth = spec.exitMouth, ExitFling = spec.exitFling, Banana = spec.banana,
+			Mode = spec.mode, Wrap = spec.wrap, View = spec.view, Fov = spec.fov, Mini = spec.mini, Door = spec.door,
 			Items = game:GetService("HttpService"):JSONEncode(spec.items) } do m:SetAttribute(k, v) end
 		return m
 	end
