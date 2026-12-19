@@ -18,6 +18,7 @@ local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
 local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 local Health = require(Scripts:WaitForChild("Health")) :: any
 local COMBAT = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Combat
+local Charms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Charms"))
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenEvent") :: RemoteEvent
 local me = Players.LocalPlayer
 local UP = Vector3.yAxis
@@ -74,7 +75,7 @@ local function pop(s: any, F: any, spun: boolean?)
 	remote:FireServer(if spun then "spinpop" else "stomp")
 	Health.drop(s.pos + UP * 2)
 	local src = ReplicatedStorage.Assets:FindFirstChild("LooseBanana")
-	for i = 1, if src then 3 else 0 do
+	for i = 1, if src then 3 * (if Charms.has("LuckyStomp") then Charms.num("LuckyStomp") else 1) else 0 do
 		local b = src:Clone()
 		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
 		b.Parent = workspace
@@ -353,7 +354,7 @@ return {
 		-- the meeting. Measured along the floor: `far` counts height 1.6 times over, and a standing body's middle is 3 up, so teeth, acorns and
 		-- blobs (reach 4.1 and less) could never touch anybody who was not sliding. No bump, no stomp: "he doesn't even damage you".
 		local near = flat(to).Magnitude
-		if not busy and os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) and near < s.K.r + COMBAT.SpinReach and to.Y > -3 and to.Y < s.K.h + 5 then
+		if not busy and os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) and near < s.K.r + COMBAT.SpinReach * (if Charms.has("LongTail") then Charms.num("LongTail") else 1) and to.Y > -3 and to.Y < s.K.h + 5 then
 			if front then
 				clang(flat(to).Unit * 24 + UP * 8, "CLANG! GET BEHIND HIM")
 				return

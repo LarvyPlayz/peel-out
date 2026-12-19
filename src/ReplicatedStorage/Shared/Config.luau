@@ -726,7 +726,7 @@ Config.Crates = {
 	Shout = { Legendary = true, Mythic = true } :: { [string]: boolean }, -- the whole server hears about these...
 	ReelTime = 5.6, -- ...once the reel (this long) has stopped on your own screen
 	-- earned: the first enemy popped, each of these boss bunches, day 7 of the calendar, every LevelStep levels, DuelWins in a row (once a day)
-	Bosses = { "BP_king" }, LevelStep = 5, DuelWins = 3,
+	Bosses = { "GR_bed", "BP_king" }, LevelStep = 5, DuelWins = 3,
 }
 -- over your head: the first one you have. bunch = a bunch you found, stat = a counter in profile.stats
 Config.Titles = {

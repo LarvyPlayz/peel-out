@@ -14,6 +14,7 @@ local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
 local Health = require(Scripts:WaitForChild("Health")) :: any
 local COMBAT = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Combat
+local Charms = require(ReplicatedStorage.Shared:WaitForChild("Charms"))
 local C = COMBAT.Chatter
 local me = Players.LocalPlayer
 local UP = Vector3.yAxis
@@ -196,7 +197,7 @@ return {
 		for i = 1, C.Hits do slots[i] = { text = "🦷", on = i <= s.hits } end
 		Card.show(s, if s.mode == "stuck" then "SPIN ITS KEY!" else "BIG CHATTER", slots, if s.mode == "stuck" then 1 - s.t / C.Stuck else nil)
 		-- your turn
-		if s.mode == "stuck" and os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) and far < BODY + COMBAT.SpinReach and to.Y < HIGH + 4 then
+		if s.mode == "stuck" and os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) and far < BODY + COMBAT.SpinReach * (if Charms.has("LongTail") then Charms.num("LongTail") else 1) and to.Y < HIGH + 4 then
 			s.hits += 1
 			Juice.addMove("spin")
 			Juice.bump(1)
