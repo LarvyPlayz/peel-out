@@ -79,6 +79,14 @@ return function(W)
 		f.Name, f.Parent = "Spots", W.model
 		Kit.part({ Name = name, Size = V(2, 1, 2), CFrame = at, Transparency = 1, CanCollide = false, CanQuery = false }, f)
 	end
+	-- a sheet that leans on nothing needs something to stand in: a brass foot and two struts behind it
+	function W.cutFoot(at: CFrame)
+		W.part("CutFoot", at * CFrame.new(0, 0.5, 0.3), V(11.6, 1.5, 3.4), "8A5A3C", Enum.Material.Metal, { MaterialVariant = "L2_Bronze" })
+		for _, s in { -1, 1 } do
+			W.part("CutStrut", at * CFrame.new(s * 4.2, 4.2, 2.6) * CFrame.Angles(math.rad(24), 0, 0), V(0.8, 9, 0.8), "B9744A", Enum.Material.Metal, { MaterialVariant = "L2_Bronze" })
+			W.part("CutShoe", at * CFrame.new(s * 4.2, 0.35, 4.5), V(1.8, 0.7, 2), "8A5A3C", Enum.Material.Metal, { MaterialVariant = "L2_Bronze" })
+		end
+	end
 	-- the way into a flat place: a sheet of what this place is made of with Kevin's outline cut out of it. kind = "Paper" | "Bark" | "Brass". Returns
 	-- the entry mouth; you come at it from -Z of at
 	function W.cut(kind: string, at: CFrame, glow: string, scale: number?): Vector3
@@ -241,6 +249,16 @@ return function(W)
 		return W.snap(m)
 	end
 
+	-- one raised panel between two battens of the Giant Room's white boards. w = the board { x, z, size x, size z }, o = how far along it. Not where
+	-- a child has drawn on the wall.
+	function W.wallPanel(w: { number }, o: number)
+		local alongX = w[3] > 2
+		local x, z = w[1] + (if alongX then o else 0), w[2] + (if alongX then 0 else o)
+		if alongX and (z > 0 and (math.abs(x + 62) < 41 or math.abs(x - 146) < 28) or z < 0 and math.abs(x - 60) < 40) then return end
+		local yaw = if alongX then (if z > 0 then 0 else 180) else (if x > 0 then 90 else -90)
+		local face = if alongX then V(x, 32, z - math.sign(z) * 0.8) else V(x - math.sign(x) * 0.8, 32, z)
+		W.put("N8_Panel", W.cf(face.X, face.Y, face.Z, yaw), { solo = true, ghost = true, noShadow = true })
+	end
 	-- a jack-in-the-box (FeatureLib/JackBox); he looks along -Z of yaw
 	function W.jack(x: number, y: number, z: number, yaw: number): Model
 		local at = W.cf(x, y, z, yaw)
@@ -274,7 +292,7 @@ return function(W)
 		local k = 3
 		local at = W.cf(x, y, z, yaw)
 		local m = model("BigChatter", at)
-		for _, b in { { "E_TeethLow", "Low", V(0, 0, 0) }, { "E_TeethTop", "Top", V(0, 2.1, 2) }, { "E8_ChatterEyes", "Eyes", V(0, 2.1, 2) }, { "E_TeethKey", "Key", V(2.5, 1.1, 0.9) } } do sub(b[1], b[2], at * CFrame.new(b[3] * k), m, { ghost = true, scale = k }) end
+		for _, b in { { "E_TeethLow", "Low", V(0, 0, 0) }, { "E8_ChatterTop", "Top", V(0, 2.1, 2) }, { "E8_ChatterEyes", "Eyes", V(0, 2.1, 2) }, { "E_TeethKey", "Key", V(2.5, 1.1, 0.9) } } do sub(b[1], b[2], at * CFrame.new(b[3] * k), m, { ghost = true, scale = k }) end
 		m:SetAttribute("Banana", key)
 		m:SetAttribute("Radius", radius)
 		CS:AddTag(m, "BigChatter")

@@ -1,1 +1,6 @@
-{"showRibbon": false, "enabledCssSnippets": ["peel-dashboard"]}
+{
+  "showRibbon": false,
+  "enabledCssSnippets": [
+    "peel-dashboard"
+  ]
+}

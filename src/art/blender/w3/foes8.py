@@ -290,9 +290,61 @@ def chattereyes(a):
     a.add(box((.8, 1.1, .7), .2), "Bronze", GOLDL, T(V((.42, 2.62, -2.3)) - H), sharp=50, grad=0)
 
 
+def chattertop(a):
+    """E_TeethTop without its own small eyes: the big ones on springs do the looking."""
+    air(a, 2.0)
+    jaw(a, False)
+    for s in (-1, 1):
+        a.add(ell((s * .85, 3.6, -.3), (.8, .42, .9), sub=2), "Plain", PINK, sharp=80)
+    xform(a, Matrix.Translation(-HINGE))
+
+
+# ------------------------------------------------------------------ the bedroom
+def sock(a):
+    """22 long, dropped where it came off. Bands are separate rings, so the stripes are as sharp as knitting gets."""
+    a.ao, a.ao_amt = 2.2, .45
+    P = spline([(0, 2.7, 10.4), (.1, 2.9, 6), (0, 2.8, 1), (.2, 2.8, -3.6), (2.6, 2.5, -7.4), (7.2, 2.2, -9.4), (11.0, 2.0, -9.9)], 81)
+    W = [3.3, 3.2, 3.1, 3.15, 3.5, 3.4, 3.1, 2.9, 2.2]
+    n = len(P)
+    W = lerpr(W, n)
+    rng = random.Random(8)
+    fold = [.22 * noise.noise(V((i * .35, 2.2, 0))) + .16 * sin(i * .9) * (1 if i > 34 else .4) for i in range(n)]
+    def ring(i, k=1.0):
+        t = (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]).normalized()
+        side = V((0, 1, 0)).cross(t).normalized()
+        up = t.cross(side)
+        out = []
+        for j in range(26):
+            q = 2 * pi * j / 26
+            w = W[i] * k * (1 + .05 * noise.noise(V((i * .2, j * .5, 1))))
+            p = P[i] + side * (w * cos(q)) + up * ((w * .78 + fold[i]) * sin(q))
+            out.append(V((p.x, max(.04, p.y), p.z)))
+        return out
+    edges = [0, 5, 11, 17, 23, 29, 35, 41, 47, 53, 59, 65, 70, 80]
+    for b, (i0, i1) in enumerate(zip(edges, edges[1:])):
+        heel, toe = 41 <= i0 < 53, i0 >= 70
+        c = "#2E9C97" if heel or toe or b == 0 else ("#F26B5B" if b % 2 else "#FFF4E2")
+        rows = [ring(i, 1.0 + (.012 if 0 < i - i0 < i1 - i0 else 0)) for i in range(i0, i1 + 1)]
+        if toe:
+            rows += [[r.lerp(sum(rows[-1], V((0, 0, 0))) / 26 + V((.9, 0, -.05)), k) for r in rows[-1]] for k in (.45, .8)]
+        a.add(loft(rows), "Weave", lambda co, nn, c=c: rgb(c) * (.94 + .06 * sin(co.y * 9) + .03 * noise.noise(co * 2)), sharp=80, grad=.04)
+    cuff = [V((p.x * 1.07, max(.58, 2.7 + (p.y - 2.7) * 1.1), p.z)) for p in ring(0)]
+    a.add(tube(cuff, .52, 10, closed=True, wob=lambda u, q: 1 + .12 * sin(u * 2 * pi * 34)), "Weave", "#2E9C97", sharp=80, grad=.05)
+    a.add(loft([[V((p.x * .9, 2.7 + (p.y - 2.7) * .9, p.z - .04)) for p in ring(0)], [V((p.x * .9, 2.7 + (p.y - 2.7) * .9, p.z + .03)) for p in ring(0)]]), "Weave", "#16464A", sharp=60, grad=0)
+
+
+def wallpanel(a):
+    """A raised panel for the white boards round the room: 19 wide, 38 tall, stands 1.1 off the wall. Origin = its middle on the wall, front -z."""
+    air(a, 1.2, .3)
+    for w, h, z0, z1, e in ((19, 38, 0, .55, .3), (15.4, 34.4, .3, 1.1, .7)):
+        ring = lambda k, z: [V((p.x, p.z, -z)) for p in rrect(w - 2 * k, h - 2 * k, .5, 0, arc=3, side=2)]
+        a.add(loft([ring(0, z0), ring(0, z1 - e * .6), ring(e * .35, z1 - e * .15), ring(e, z1)]), "Plain", lambda co, nn: mixc("#E9E0D0", "#FFFBF2", .62 + .25 * nn.y - .25 * nn.z), sharp=35, grad=.03)
+
+
 B = {"N8_Gate": gate, "N8_Swirl": swirl, "N8_Padlock": padlock, "N8_Rang": rang, "N8_Heart": heart, "N8_SwitchBase": switchbase, "N8_SwitchGem": switchgem,
      "E8_JackBox": jackbox, "E8_JackLid": jacklid, "E8_JackCrank": jackcrank, "E8_JackSpring": jackspring, "E8_JackHead": jackhead,
-     "E8_RobotBody": robotbody, "E8_RobotLeg": robotleg, "E8_RobotShield": robotshield, "E8_ChatterEyes": chattereyes}
+     "E8_RobotBody": robotbody, "E8_RobotLeg": robotleg, "E8_RobotShield": robotshield, "E8_ChatterEyes": chattereyes, "E8_ChatterTop": chattertop,
+     "R_Sock": sock, "N8_Panel": wallpanel}
 
 if __name__ == "__main__":
     kit.sheet, kit.Asset = sheet, Toy

@@ -89,6 +89,7 @@ return function(W, _fetch)
 		local along = math.max(w[3], w[4])
 		for i = 1, math.floor(along / 24) do
 			local o = -along / 2 + (i - 0.5) * along / math.floor(along / 24)
+			if i > 1 then W.wallPanel(w, o - along / math.floor(along / 24) / 2) end
 			part("PanelBatten", cf(w[1] + (if w[3] > 2 then o else 0), 32, w[2] + (if w[3] > 2 then 0 else o)), V(if w[3] > 2 then 3 else 2.8, 40, if w[3] > 2 then 2.8 else 3), "FBF6EC", Enum.Material.SmoothPlastic)
 		end
 	end

@@ -80,6 +80,49 @@ return function(W, _fetch)
 		end
 	end
 
+	---------------------------------------------------------------- the Giant Room: raised panels on the white boards, knitted socks. Canopy: grass that moves
+	do
+		local map = workspace.Maps.GiantRoom
+		W.open("GiantRoom", V(2400, 220, 6000), map.Geometry)
+		W.deco = map.Decor
+		if not map.Decor:FindFirstChild("N8_Panel") then
+			for _, w in { { -112, -189.2, 236, 1.6 }, { 126, -189.2, 208, 1.6 }, { -98, 189.2, 264, 1.6 }, { 182, 189.2, 96, 1.6 }, { 229.2, 0, 1.6, 380 }, { -229.2, 0, 1.6, 380 } } do
+				local along = math.max(w[3], w[4])
+				local k = math.floor(along / 24)
+				for i = 1, k - 1 do W.wallPanel(w, -along / 2 + i * along / k) end
+			end
+			table.insert(out, "wall panels")
+		end
+		for _, d in map:GetDescendants() do
+			if d:IsA("Model") and d.Name == "R_Sock" and not d:GetAttribute("Knit") then
+				local new = W.put("R_Sock", d:GetPivot(), { solo = true, ghost = d.Parent == map.Decor, scale = (d :: Model):GetScale(), parent = d.Parent, attrs = { Knit = true } })
+				for _, p in new:GetDescendants() do if p:IsA("MeshPart") then p.DoubleSided, p.CollisionFidelity = true, Enum.CollisionFidelity.Hull end end
+				away(d)
+				table.insert(out, "sock")
+			end
+		end
+		local grass = 0
+		for _, d in workspace.Maps.VinewildCanopy:GetDescendants() do
+			if d:IsA("Model") and (d.Name == "T_Grass" or d.Name == "T_Fern" or d.Name == "T_Flowers") and not d:HasTag("Brush") then
+				d:AddTag("Brush")
+				grass += 1
+			end
+		end
+		table.insert(out, grass .. " tufts")
+	end
+
+	---------------------------------------------------------------- Starlight: the brass sheet stood on nothing
+	do
+		local map = workspace.Maps.StarlightPipeway
+		local sheet = near(map.Decor:GetChildren(), "K7_CutBrass", V(2416, 260, 10998), 4) :: Model
+		if sheet and not map.Geometry:FindFirstChild("CutFoot") then
+			W.open("StarlightPipeway", V(2400, 260, 11000), map.Geometry)
+			W.deco = map.Decor
+			W.cutFoot(sheet:GetPivot())
+			table.insert(out, "brass foot")
+		end
+	end
+
 	---------------------------------------------------------------- the Big Peel: real clouds
 	do
 		local map = workspace.Maps.BigPeel

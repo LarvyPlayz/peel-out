@@ -128,6 +128,8 @@ local function throw()
 	a0.Position, a1.Position = Vector3.new(0, 0, 2.4), Vector3.new(0, 0, 0.6)
 	local skin = m:FindFirstChildWhichIsA("BasePart", true) :: BasePart
 	a0.Parent, a1.Parent = skin, skin
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows, lamp.Parent = Color3.fromHex("FFD86B"), 12, 1.6, false, skin
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1, trail.Lifetime, trail.LightEmission = a0, a1, 0.22, 0.6
 	trail.Color, trail.Transparency, trail.Parent = ColorSequence.new(Color3.fromHex("FFE27A")), NumberSequence.new(0.35, 1), skin

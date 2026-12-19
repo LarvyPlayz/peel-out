@@ -463,7 +463,7 @@ return function(W, _fetch)
 		local x, z = r * math.cos(t), r * math.sin(t)
 		if clear(x, z, 17) and (r > 46) then
 			local kind = if i % 7 == 0 then "T_Flowers" elseif i % 3 == 0 then "T_Fern" elseif i % 11 == 0 then "T_Shrooms" else "T_Grass"
-			put(kind, cf(x, ground(x, z) - 0.2, z, i * 51), { ghost = true, solo = true, scale = rng:NextNumber(0.75, 1.25) * (if kind == "T_Grass" then 0.6 else 1), noShadow = kind == "T_Grass" })
+			put(kind, cf(x, ground(x, z) - 0.2, z, i * 51), { ghost = true, solo = true, scale = rng:NextNumber(0.75, 1.25) * (if kind == "T_Grass" then 0.6 else 1), noShadow = kind == "T_Grass", tag = if kind == "T_Shrooms" then nil else "Brush" }) -- it leans out of your way (WorldFX)
 		end
 	end
 	for _, p in { { -46, 112 }, { -50, 92 }, { 28, 124 }, { 34, 92 }, { -30, 126 }, { 84, 112 }, { 134, 82 }, { -104, 44 }, { -118, -18 }, { -78, 70 } } do

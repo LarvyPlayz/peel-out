@@ -199,6 +199,7 @@ return function(W, _fetch)
 		put("S7_Chart", face, { solo = true, ghost = true, noShadow = true })
 		local out = cf(16, 0, -2, 141) -- its way in stands on the dock
 		local mouth = W.cut("Brass", out, "A5B8FF")
+		W.cutFoot(out)
 		W.spot("StarChart", out * CFrame.new(0, 1, -14) * CFrame.Angles(0, math.pi, 0))
 		local discs = { { 36, -14, 8, "Sun" }, { 17, -6, 6, "Moon" }, { 24, 14, 5, "Eye" }, { -3, 4, 8, "Rose" }, { -8, -17, 5.5, "Eye" }, { -25, -6, 6.5, "Sun" }, { -34, 14, 5, "Moon" } }
 		local items = {}

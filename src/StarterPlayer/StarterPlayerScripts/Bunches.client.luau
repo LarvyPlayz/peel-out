@@ -208,7 +208,7 @@ local function moment(b: BasePart, n: number, opened: any)
 			local k = Cutaway.ease(t / (LAND + 0.1))
 			local round = CFrame.fromAxisAngle(up, math.rad(9) * (2 * Cutaway.ease(t / 2.6) - 1))
 			local jolt = if t > LAND then 9 * math.exp(-(t - LAND) * 8) else 0
-			local goal = CFrame.lookAt(base + round * off * (1 - 0.05 * math.min(t, 3)) + up * (1.2 - 1.1 * (1 - k)), base + up * (1.9 - 0.2 * k), up)
+			local goal = CFrame.lookAt(base + round * off * (1 - 0.05 * math.min(t, 3)) + up * (1.2 - 1.1 * (1 - k)), base + up * (2.2 - 0.1 * k), up)
 			return from:Lerp(goal, k), fov0 + (52 - fov0) * k - jolt
 		end)
 		if prize then
@@ -243,7 +243,7 @@ local function moment(b: BasePart, n: number, opened: any)
 		Juice.bump(0.5)
 		Juice.burst("banana", head.Position + up * 3)
 		Pop.confetti(0.5, 0.3, 36)
-		local top = Pop.text(g, "BANANA BUNCH!", 78, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.13), Size = UDim2.fromOffset(1400, 90), TextColor3 = Pop.GOLD }, true)
+		local top = Pop.text(g, "BANANA BUNCH!", 78, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromOffset(1400, 90), TextColor3 = Pop.GOLD }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 2.2 }, top), 0.3, { Scale = 1 })
 		local tag = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = CREAM }, g)
 		Pop.round(tag, 16)
@@ -283,7 +283,7 @@ local function moment(b: BasePart, n: number, opened: any)
 				task.spawn(function()
 					while held.Parent do
 						local t = os.clock() - t1
-						local p = head.Position + up * (3.2 + 0.12 * math.sin(t * 4) - 2 * math.exp(-t * 12))
+						local p = head.Position + up * (2.7 + 0.12 * math.sin(t * 4) - 2 * math.exp(-t * 12))
 						tool:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, t * 3, 0))
 						ray(CFrame.lookAlong(p - face.Unit * 1.4, face.Unit, up), t)
 						task.wait()
@@ -293,7 +293,7 @@ local function moment(b: BasePart, n: number, opened: any)
 			end
 			Sfx.cue("unlock")
 			Juice.bump(0.6)
-			local big = Pop.text(g, "YOU GOT THE BANANARANG!", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.13), Size = UDim2.fromOffset(1500, 80), TextColor3 = Pop.GOLD }, true)
+			local big = Pop.text(g, "YOU GOT THE BANANARANG!", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.08), Size = UDim2.fromOffset(1500, 80), TextColor3 = Pop.GOLD }, true)
 			Pop.tween(Pop.new("UIScale", { Scale = 2.2 }, big), 0.3, { Scale = 1 })
 			local keys = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Tap THROW" elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Press L1" else "Press X"
 			Pop.text(g, keys .. ". It makes enemies dizzy and lights crystals. It comes back. Most bananas do not", 26, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromOffset(1300, 40), TextColor3 = CREAM }, true)

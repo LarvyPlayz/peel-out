@@ -568,6 +568,43 @@ watch("Sway", function(inst)
 	})
 end)
 
+-- Brush: grass, ferns and flowers lean out of your way, more the faster you go, and flat before a tail spin; then they spring back.
+type Brush = { inst: Model, base: CFrame, b: number, v: number, axis: Vector3 }
+local brushes: { Brush } = {}
+watch("Brush", function(inst)
+	if inst:IsA("Model") then table.insert(brushes, { inst = inst, base = inst:GetPivot(), b = 0, v = 0, axis = Vector3.xAxis }) end
+end)
+local brushT = 0
+local function stepBrushes(t: number)
+	local dt = math.clamp(t - brushT, 0, 0.04)
+	brushT = t
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = if root then root.Position else Vector3.one * 1e6
+	local v = if root then root.AssemblyLinearVelocity else Vector3.zero
+	local pace = math.min(Vector3.new(v.X, 0, v.Z).Magnitude / 34, 1)
+	local spun = os.clock() < ((player:GetAttribute("SpinUntil") :: number?) or 0)
+	local reach = if spun then 10 else 6
+	for i = #brushes, 1, -1 do
+		local s = brushes[i]
+		if not alive(brushes, i, s.inst) then continue end
+		local d = s.base.Position - at
+		local want = 0
+		if math.abs(d.X) < reach and math.abs(d.Z) < reach and math.abs(d.Y) < 7 then
+			local flat = Vector3.new(d.X, 0, d.Z)
+			local near = 1 - flat.Magnitude / reach
+			if near > 0 then
+				want = if spun then 0.5 + near else near * (0.35 + 0.9 * pace)
+				if flat.Magnitude > 0.05 then s.axis = Vector3.yAxis:Cross(flat.Unit) end
+			end
+		elseif s.b < 0.004 and s.b > -0.004 and math.abs(s.v) < 0.02 then
+			continue
+		end
+		s.v += ((want - s.b) * 130 - s.v * 9) * dt
+		s.b += s.v * dt
+		s.inst:PivotTo(CFrame.new(s.base.Position) * CFrame.fromAxisAngle(s.axis, math.clamp(s.b, -0.5, 1.2)) * s.base.Rotation)
+	end
+end
+
 -- GlowBreathe (Period = 4): emissive (Neon) parts and PointLights breathe; phase follows position, so a cluster breathes together.
 type Glow = {
 	inst: PVInstance,
@@ -820,6 +857,7 @@ local function stepLiving(t: number, camPos: Vector3)
 			s.inst:PivotTo(s.base * CFrame.fromAxisAngle(s.axis, t * s.speed))
 		end
 	end
+	stepBrushes(t)
 	for i = #sways, 1, -1 do
 		local s = sways[i]
 		if alive(sways, i, s.inst) and (s.hinge.Position - camPos).Magnitude < LIVE_RANGE then

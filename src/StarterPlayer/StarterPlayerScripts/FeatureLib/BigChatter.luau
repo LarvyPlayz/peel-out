@@ -86,7 +86,7 @@ return {
 					s.met = true
 					s.film = true
 					task.spawn(function()
-						Cutaway.look(s.home + UP * 9, { dist = 40, view = flat(to).Unit + UP * 0.12, without = { s.m }, color = Color3.fromHex("FF5A6E") }, "BIG CHATTER", function()
+						Cutaway.look(s.home + UP * 11, { dist = 66, view = flat(to).Unit + UP * 0.1, without = { s.m }, kind = "bed", color = Color3.fromHex("FF5A6E") }, "BIG CHATTER", function()
 							s.mode, s.t = "roar", 0
 							Sfx.cue("chomp", 0.6)
 							Sfx.cue("rattle", 0.7)
@@ -102,7 +102,7 @@ return {
 		elseif s.mode == "wake" then
 			jaw = 6
 		elseif s.mode == "roar" then
-			jaw, keyRate = 40 + 8 * math.sin(now * 30), 14
+			jaw, keyRate = 26 + 8 * math.sin(now * 30), 14
 			s.hop = math.abs(math.sin(s.t * 9)) * 1.6
 			goal = root.Position
 			if s.t > 0.9 and not s.film then s.mode, s.t = "walk", 0 end
