@@ -112,7 +112,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("InRound", false)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
-	for _, n in { "Level", "Bananas" } do
+	for _, n in { "Bunches", "Level", "Bananas" } do -- BunchService counts the bunches
 		local v = Instance.new("IntValue")
 		v.Name = n
 		v.Parent = ls

@@ -59,6 +59,12 @@ return function(W, _fetch)
 		local d = math.min(segDist(x, z) - 3 + 2.5 * math.noise(x * 0.05, z * 0.05, 1), pond - 30)
 		local bed = smooth(13, 1, d)
 		h = h * (1 - bed) + -11 * bed
+		-- the old tree stands on an islet in the stream, with a clearing toward the glade: you see the whole Bark Walk from there
+		local ex, ez = x + 112, z + 98
+		local far = math.sqrt(ex * ex + ez * ez)
+		local open = 20 + 24 * math.max(0, (ex * 0.753 + ez * 0.658) / math.max(far, 1) - 0.35)
+		local islet = smooth(open + 9, open - 3, far)
+		h = h * (1 - islet) + 2.6 * islet
 		local q = math.sqrt((x - POOL.x) ^ 2 + (z - POOL.z) ^ 2) + 3 * math.noise(x * 0.07, z * 0.07, 7)
 		local bowl = smooth(POOL.r + 5, POOL.r - 9, q)
 		return math.min(h, h * (1 - bowl) + (POOL.deep + 3 * math.noise(x * 0.09, z * 0.09, 2)) * bowl)
@@ -345,15 +351,15 @@ return function(W, _fetch)
 		CS:AddTag(m, "Cannon")
 	end
 	for _, r in { { "C", -38, -162, 1, 130 }, { "A", 30, 128, 1, 40 }, { "B", -40, 128, 1.1, 10 }, { "A", -52, 46, 1.1, 200 }, { "B", 40, 66, 1, 80 }, { "A", 118, 112, 1.2, 10 },
-		{ "B", 96, 104, 0.9, 60 }, { "A", -140, 40, 1.2, 300 }, { "C", 140, -30, 1, 240 }, { "B", 124, -50, 1.2, 33 }, { "A", -70, -92, 1, 70 }, { "B", 64, -78, 1.3, 170 } } do
+		{ "B", 96, 104, 0.9, 60 }, { "A", -140, 40, 1.2, 300 }, { "C", 149, 16, 1, 240 }, { "B", 124, -50, 1.2, 33 }, { "A", -70, -92, 1, 70 }, { "B", 64, -78, 1.3, 170 } } do
 		put("T_Rock_" .. r[1], cf(r[2], ground(r[2], r[3]) - 2.5 * r[4], r[3], r[5]), { scale = r[4] })
 	end
 
 	---------------------------------------------------------------- the old tree by the waterfall and its treehouse
 	local E = V(-112, 0, -98)
-	local eg = ground(E.X, E.Z)
+	local eg = ground(E.X, E.Z) + 2 -- the turf stands that much over the sums
 	local DK = G + 60 -- deck height
-	put("T_Elder", cf(E.X, eg, E.Z, 40), { solo = true })
+	put("T_Elder", cf(E.X, eg - 1.6, E.Z, 40), { solo = true })
 	put("T_Deck", cf(E.X, DK, E.Z), { solo = true })
 	for i = 0, 7 do -- rail all round except where the swing arrives (south-east) and the bridge leaves (east)
 		local a = i * 45
@@ -470,12 +476,13 @@ return function(W, _fetch)
 	---------------------------------------------------------------- the Bark Walk (2D, round the old tree): in by the hole at its foot, up and round, out on the treehouse deck
 	do
 		local R = 12.5 -- the picture plane bends round the trunk this far from its middle
-		local look = V(-E.X, 0, -E.Z).Unit -- the glade's side: the cliff is close behind the tree
+		local look = CFrame.Angles(0, 0.3, 0):VectorToWorldSpace(V(-E.X, 0, -E.Z).Unit) -- the open side: the cliff is close behind the tree
 		local axis = CFrame.lookAlong(L(E.X, eg + 25.5, E.Z), look)
 		local function at(x: number, y: number, off: number?): CFrame return axis * CFrame.Angles(0, -x / R, 0) * CFrame.new(0, y, -R - (off or 0)) end
-		local door = CFrame.lookAlong(L(E.X, eg - 0.4, E.Z) + look * 15.4, look)
-		local mouth = W.cut("Bark", door, "9BE38A")
-		W.spot("BarkWalk", door * CFrame.new(0, 2, -15))
+		local side = CFrame.Angles(0, 0.72, 0):VectorToWorldSpace(look) -- beside the first ledges, not under them
+		local door = CFrame.lookAlong(L(E.X, eg - 0.4, E.Z) + side * 15.2, side)
+		local mouth = W.cut("Bark", door, "9BE38A", 0.94)
+		W.spot("BarkWalk", door * CFrame.new(0, 4.5, -15) * CFrame.Angles(0, math.pi, 0))
 		local ledges = { { 2, -17.5, 8 }, { -9, -12.5, 8 }, { -18, -7, 7 }, { -5, -2.5, 13 }, { 9, 2.5, 8 }, { 18, 8, 7 }, { -6, 12.5, 9 }, { 6, 16, 7 }, { 15, 20, 8 } }
 		local items = { { x = 14, y = -23.5, w = 16, h = 3, kind = "solid" } }
 		for _, q in ledges do table.insert(items, { x = q[1], y = q[2], w = q[3], h = 1.6, kind = "oneway" }) end

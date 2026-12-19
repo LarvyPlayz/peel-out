@@ -113,10 +113,10 @@ lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows, lamp.Parent = Color3.from
 
 -- what the sea is like at each depth: fog (density, colour), the tint of everything, how much daylight is left, how strong your own light is
 local BANDS = {
-	{ at = 0, fog = 0.34, color = Color3.fromHex("54D3E8"), decay = Color3.fromHex("2E9FC8"), tint = Color3.fromHex("D6F4FF"), bright = 0.01, day = 1, lamp = 0, dust = 26 },
-	{ at = 45, fog = 0.46, color = Color3.fromHex("2C86CC"), decay = Color3.fromHex("1D5FA8"), tint = Color3.fromHex("BCDDFF"), bright = -0.01, day = 0.72, lamp = 0.5, dust = 34 },
-	{ at = 105, fog = 0.56, color = Color3.fromHex("1C4A93"), decay = Color3.fromHex("16306E"), tint = Color3.fromHex("A9C2FF"), bright = -0.03, day = 0.4, lamp = 1.5, dust = 44 },
-	{ at = 185, fog = 0.62, color = Color3.fromHex("151C52"), decay = Color3.fromHex("150F3A"), tint = Color3.fromHex("B3B0FF"), bright = -0.045, day = 0.16, lamp = 2.3, dust = 56 },
+	{ at = 0, fog = 0.34, color = Color3.fromHex("9AEAF2"), decay = Color3.fromHex("5CC4DC"), tint = Color3.fromHex("D6F4FF"), bright = 0.01, day = 1, lamp = 0, dust = 26 },
+	{ at = 45, fog = 0.46, color = Color3.fromHex("6FC6E8"), decay = Color3.fromHex("3C8CC8"), tint = Color3.fromHex("BCDDFF"), bright = -0.01, day = 0.72, lamp = 0.5, dust = 34 },
+	{ at = 105, fog = 0.56, color = Color3.fromHex("4D8CC4"), decay = Color3.fromHex("2C5596"), tint = Color3.fromHex("A9C2FF"), bright = -0.03, day = 0.4, lamp = 1.5, dust = 44 },
+	{ at = 185, fog = 0.62, color = Color3.fromHex("38447F"), decay = Color3.fromHex("251F58"), tint = Color3.fromHex("B3B0FF"), bright = -0.045, day = 0.16, lamp = 2.3, dust = 56 },
 }
 local function band(depth: number): any
 	local i = 1
@@ -130,6 +130,7 @@ end
 assert(math.abs(band(22.5).fog - 0.4) < 1e-6 and band(900).day == 0.16, "bands")
 
 local under = false
+local towed = false
 local eq: EqualizerSoundEffect? = nil
 local dry: { [string]: any } = {} -- how the world was lit before you went in
 local shown = 0 -- the depth the picture is at; it eases after the real one
@@ -173,7 +174,7 @@ RunService:BindToRenderStep("PeelUnderwater", Enum.RenderPriority.Camera.Value +
 	if not inside then return end
 	shown += (deep - shown) * (1 - math.exp(-2.2 * dt))
 	local b = band(shown)
-	tint.TintColor, tint.Brightness, tint.Saturation = b.tint, b.bright, 0.14
+	tint.TintColor, tint.Brightness, tint.Saturation = b.tint, b.bright, 0.08
 	local sky = Lighting:FindFirstChildOfClass("Atmosphere")
 	if sky then sky.Density, sky.Color, sky.Decay, sky.Haze, sky.Offset = b.fog, b.color, b.decay, 1.6, 0 end
 	Lighting.Brightness = dry.Brightness * b.day
@@ -191,6 +192,10 @@ local function stop(fling: Vector3?)
 	RideBody.hold = nil
 	local F = toolbox
 	if F then F.shared.shove, F.shared.tow = nil, nil end
+	if towed then
+		towed = false
+		Juice.standBack()
+	end
 	s.p.keepAlive = false
 	s.p.cooldown = os.clock() + 0.3
 	gui.Enabled = false
@@ -258,6 +263,10 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	end
 	s.v += (wish * top + drift - s.v) * (if clock - (s.shoved or 0) < 0.5 then 0.2 else 1) * math.min(1, (if wish.Magnitude > 0.1 or drift ~= Vector3.zero then C.Accel else C.Drag) * dt)
 	local tow = F.shared.tow -- holding on to somebody who knows the way
+	if (tow ~= nil) ~= towed then -- he is big: the camera stands back while you are on him
+		towed = tow ~= nil
+		Juice.standBack(if towed then 26 else nil)
+	end
 	if tow then
 		if clock - jumpAt < 0.15 or clock - dashAt < 0.15 then
 			jumpAt = -math.huge

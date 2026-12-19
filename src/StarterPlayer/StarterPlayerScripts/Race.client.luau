@@ -45,6 +45,7 @@ Pop.text(right, "AGAINST", 20, { Position = UDim2.fromOffset(18, 10), Size = UDi
 local rows = {}
 local paint: () -> ()
 for i, w in Config.Worlds do
+	if w.id == "BigPeel" then continue end -- you do not race a king
 	local b = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12, 44 + (i - 1) * 66), Size = UDim2.new(1, -24, 0, 58), BackgroundColor3 = Pop.GLASS }, left)
 	Pop.round(b, 14)
 	local e = Pop.edge(b, Pop.EDGE, 2)

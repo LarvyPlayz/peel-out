@@ -172,6 +172,16 @@ local function applyCameraMode()
 	player:SetAttribute("FirstPerson", firstPerson)
 end
 
+-- the third person camera this far back for a while (nil = the usual)
+function Juice.standBack(dist: number?)
+	if dist and not firstPerson then
+		player.CameraMaxZoomDistance = dist + 2
+		player.CameraMinZoomDistance = dist - 2
+	else
+		applyCameraMode()
+	end
+end
+
 function Juice.toggleCameraMode()
 	firstPerson = not firstPerson
 	applyCameraMode()

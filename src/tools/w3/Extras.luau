@@ -13,7 +13,7 @@ return function(W)
 		return m
 	end
 	W.group = model
-	W.BANANA = { { -62, 5.5 }, { -40, 8.4 }, { -20, 10.4 }, { 0, 11 }, { 20, 10.4 }, { 40, 8.4 }, { 62, 5.5 } } -- M7_Banana (two7.py): degrees along its arc of radius 52, thickness there
+	W.BANANA = { { -62, 5.5 }, { -51, 7.6 }, { -40, 9.4 }, { -20, 10.8 }, { 0, 11 }, { 20, 10.8 }, { 40, 9.4 }, { 51, 7.6 }, { 62, 5.5 } } -- M7_Banana (two7.py): degrees along its arc of radius 52, thickness there
 	local function sub(asset: string, name: string, cf: CFrame, parent: Instance, opts: { [string]: any }?): Model
 		local o = table.clone(opts or {})
 		o.solo, o.parent = true, parent

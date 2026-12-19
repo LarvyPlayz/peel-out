@@ -17,6 +17,8 @@ local LINES: { [string]: { string } } = {
 	world = { "i am going to slip in there.", "looks wet.", "who keeps building these?", "i packed nothing.", "smells like bananas." },
 	boom = { "that was on purpose.", "he had a family.", "i'm not paying for that.", "indoor voice." },
 	gate = { "he ate them. all of them.", "rude.", "i was saving those.", "open wide." },
+	king = { "that is a banana.", "i can take him. he's lying down.", "your majesty. no." },
+	boss = { "ok.", "he was tired.", "so who's paying for the castle?" },
 	lost = { "we saw that.", "again. but good this time.", "gravity is a choice." },
 }
 local last: { [string]: number } = {}

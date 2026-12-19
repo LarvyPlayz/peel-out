@@ -817,8 +817,14 @@ local function openMap()
 	end
 end
 
+local tidy = 0
 RunService:BindToRenderStep("PeelWorldMap", Enum.RenderPriority.Camera.Value + 15, function(dt: number)
 	if not open then return end
+	tidy -= dt
+	if tidy < 0 then -- things that switch themselves back on
+		tidy = 0.3
+		for _, g in pg:GetChildren() do cover(g) end
+	end
 	if Juice.getExternalCamera() ~= "WorldMap" then Juice.setExternalCamera("WorldMap") end
 	local ok, why = pcall(frame, dt)
 	if not ok then

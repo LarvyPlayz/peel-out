@@ -239,6 +239,15 @@ local function unveil(w: any)
 	end)
 end
 
+-- "Tell me when there is something new": Roblox's own prompt, once, after a few bunches, never before you know what the game is. Roblox decides who
+-- may see it (13+, not asked in the last 30 days).
+local ASK_AT = 4
+local function askOptIn()
+	local service = game:GetService("ExperienceNotificationService")
+	local ok, can = pcall(function() return service:CanPromptOptInAsync() end)
+	if ok and can then pcall(function() service:PromptOptIn() end) end
+end
+
 local taking = false
 local acked: { [string]: boolean } = {}
 local function get(b: BasePart)
@@ -273,6 +282,7 @@ local function get(b: BasePart)
 			open[opened.id] = true
 			unveil(opened)
 		end
+		if count == ASK_AT then askOptIn() end
 		taking = false
 	end)
 end
@@ -342,6 +352,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	if Juice.getGrapplePoint() then Juice.wideReach = true elseif grounded then Juice.wideReach = false end
 	local w = here()
+	if lastPos and (pos - lastPos).Magnitude > 60 then safe, standing = nil, 0 end -- you were taken somewhere else: the old spot is no good
 	if w and not Cutaway.busy() and not taking then
 		local from = if lastPos and (pos - lastPos).Magnitude < 60 then lastPos else pos
 		if not Cutaway.racing() and ready then

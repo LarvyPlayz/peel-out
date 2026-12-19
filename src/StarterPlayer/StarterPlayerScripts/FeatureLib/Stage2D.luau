@@ -45,7 +45,7 @@ type Run = {
 	s: Stage, phase: string, t: number, body: any, x: number, y: number, vx: number, vy: number, face: number, grounded: boolean, bounced: boolean, coyote: number, buffer: number,
 	on: Item?, rig: BodyPose.Rig, runner: Model, stride: number, land: number, jump: number, hurt: number, beat: number,
 	from: Vector3, zoom: number, look: Vector2, hop: number, up: Vector2, away: boolean, hidden: { [BasePart]: number }, solid: { [BasePart]: boolean }, shown: boolean, inside: boolean,
-	home: Vector2, dash: number, dashDir: Vector2, spin: number, held: boolean, cull: number,
+	home: Vector2, dash: number, dashDir: Vector2, spin: number, held: boolean, cull: number, room: number?, fov: number?,
 }
 local run: Run? = nil
 local leaving = false
@@ -113,6 +113,8 @@ local function viewDistance(s: Stage): number
 	local t = math.tan(math.rad(s.fov) / 2)
 	return math.max(s.view.Y * 0.56 / t, s.view.X * 0.53 / (t * v.X / math.max(v.Y, 1)))
 end
+local hillRay = RaycastParams.new()
+hillRay.FilterType, hillRay.IgnoreWater = Enum.RaycastFilterType.Include, true
 -- dead straight on, always: the frame may slide and close in, it never tilts, so it stays a picture and not a place
 local function stageView(r: Run, dt: number): CFrame
 	local s = r.s
@@ -129,7 +131,16 @@ local function stageView(r: Run, dt: number): CFrame
 	local rise = if r.phase == "out" and not s.hole then smooth(r.t / C.OutTime) * 8 else 0 -- follows you up the exit pipe
 	local f = frameAt(s, r.look.X)
 	local at = (f * CFrame.new(0, r.look.Y + rise, DEPTH)).Position
-	return CFrame.lookAt(at + f.LookVector * (far / r.zoom), at, f.UpVector)
+	local back = far / r.zoom
+	if s.wrap then -- round a tree there may be a cliff where the camera would stand: it comes closer and opens wider, the picture stays as big
+		hillRay.FilterDescendantsInstances = { workspace.Terrain }
+		local hill = workspace:Raycast(at + f.LookVector * 5, f.LookVector * back, hillRay)
+		local room = if hill then math.clamp(hill.Distance + 2, 13, back) else back
+		r.room = if r.room then r.room + (room - r.room) * (1 - math.exp(-(if room < r.room then 9 else 2) * dt)) else room
+		r.fov = math.deg(2 * math.atan(math.tan(math.rad(s.fov) / 2) * back / r.room))
+		back = r.room
+	end
+	return CFrame.lookAt(at + f.LookVector * back, at, f.UpVector)
 end
 
 -- whatever stands between that far-away camera and the picture is hidden while you are in it
@@ -232,7 +243,8 @@ RunService:BindToRenderStep("PeelStageCam", Enum.RenderPriority.Camera.Value + 2
 	if not r or not r.inside then return end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
-	cam.CFrame, cam.FieldOfView = stageView(r, dt), r.s.fov
+	cam.CFrame = stageView(r, dt)
+	cam.FieldOfView = r.fov or r.s.fov
 	cam.Focus = CFrame.new(runnerAt(r))
 	if r.s.wrap then
 		r.cull += dt
@@ -277,6 +289,7 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	run = r
 	showMinis(s)
 	player:SetAttribute("StageMode", s.mode)
+	player:SetAttribute("StageMini", s.m:GetAttribute("Mini"))
 	F.sound(if s.hole then "getUp" else "swim", s.entryMouth, if s.hole then 1.8 else 1.25, 0.8)
 	F.puff(s.entryMouth, Color3.fromHex("FFF1C9"), 12)
 	task.delay(0.2, function()
@@ -654,7 +667,7 @@ return {
 		local hum, root = RideBody.live()
 		if hum and root then
 			local d = root.Position - s.entryMouth
-			if Vector3.new(d.X, 0, d.Z).Magnitude < (if s.hole then 3.6 else 4.6) and d.Y > -4 and d.Y < 6 then enter(s, hum, root, F) end
+			if Vector3.new(d.X, 0, d.Z).Magnitude < (if s.mode == "swim" then 7 elseif s.hole then 3.6 else 4.6) and d.Y > (if s.mode == "swim" then -7 else -4) and d.Y < 6 then enter(s, hum, root, F) end
 		end
 	end,
 }

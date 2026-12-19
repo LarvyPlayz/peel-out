@@ -3,6 +3,7 @@
 -- something solid with the burst sign on it (a Smash thing with attribute Boom) and that is how the way gets open. Run into it again and you
 -- kick it ahead of you. It comes back at home a few seconds later, so nothing can get stuck.
 -- One per world: an alarm clock, a chestnut, a pufferfish, a baby comet. Attributes: Kind ("walk" | "swim"), Fuse (s), Range.
+-- Attribute Held = somebody else has it until F.shared.throw[model] = { from, to } (King): it flies there and is lit when it lands; Resting = it is back.
 -- Children: Model "Calm", Model "Lit" (shown while the fuse burns; may be missing), PointLight anywhere.
 local Players = game:GetService("Players")
 local Scripts = script.Parent.Parent
@@ -22,6 +23,11 @@ local function home(s: any)
 	s.mode, s.t, s.p, s.v, s.yaw = "idle", 0, s.at.Position, Vector3.zero, s.yaw0
 	show(s.lit, false)
 	show(s.calm, true)
+	if s.m:GetAttribute("Held") then
+		s.mode = "held"
+		show(s.calm, false)
+		s.m:SetAttribute("Resting", true)
+	end
 end
 
 local function boom(s: any, F: any)
@@ -51,6 +57,7 @@ local function boom(s: any, F: any)
 		end
 	end
 	Smash.blast(p, REACH, root and root.Position or p)
+	if F.shared.king then F.shared.king.blast(p) end
 end
 
 return {
@@ -68,9 +75,28 @@ return {
 	step = function(s: any, now: number, dt: number, F: any)
 		local root: BasePart? = F.root
 		s.t += dt
+		if s.mode == "held" then
+			local to = F.shared.throw and F.shared.throw[s.m]
+			if not to then return end
+			F.shared.throw[s.m] = nil
+			s.m:SetAttribute("Resting", nil)
+			s.mode, s.t, s.from, s.p = "fly", 0, to[1], to[2]
+			show(s.calm, true)
+		end
+		if s.mode == "fly" then
+			local u = math.min(s.t / 0.85, 1)
+			s.calm:PivotTo(CFrame.new(s.from:Lerp(s.p, u) + UP * 26 * 4 * u * (1 - u)) * CFrame.Angles(u * 9, 0, 0))
+			if u >= 1 then
+				s.mode, s.t, s.kickable, s.trail, s.v = "lit", 0, now + 0.4, {}, Vector3.zero
+				Sfx.cueAt("boing", s.p, 1)
+				Sfx.cueAt("rattle", s.p, 1.2)
+			end
+			return
+		end
 		if s.mode == "gone" then
-			if s.t > 3 then
+			if s.t > (if s.m:GetAttribute("Held") then 1 else 3) then
 				home(s)
+				if s.mode == "held" then return end
 				F.puff(s.p + UP * 2, nil, 12)
 				Sfx.cueAt("mini", s.p, 0.8)
 			end
@@ -78,13 +104,12 @@ return {
 		end
 		if not root then return end
 		local to = root.Position - s.p - (if s.swim then Vector3.zero else UP * 3)
-		local flat = if s.swim then to else Vector3.new(to.X, 0, to.Z)
 		local hop, size, spin = 0, 1, 0
 		if s.mode == "idle" then
 			hop = if s.swim then 0.5 * math.sin(now * 1.6 + s.seed) else 0
 			s.yaw = s.yaw0 + 0.5 * math.sin(now * 0.6 + s.seed)
 			if to.Magnitude < TOUCH + (if s.swim then 1.5 else 0.6) then
-				s.mode, s.t, s.kickable = "lit", 0, now + 0.5
+				s.mode, s.t, s.kickable, s.trail = "lit", 0, now + 0.5, {}
 				if s.lit then show(s.calm, false) show(s.lit, true) end
 				Sfx.cueAt("rattle", s.p, 1.2)
 				Sfx.cueAt("boing", s.p, 1)
@@ -92,8 +117,16 @@ return {
 			end
 		else
 			local left = s.fuse - s.t
-			-- it wants to be near you; a kick sends it ahead for a moment
-			local want = if flat.Magnitude > 5 then flat.Unit * SPEED else Vector3.zero
+			-- it wants to be near you; round a corner it runs where you ran. A kick sends it ahead for a moment
+			ray.FilterDescendantsInstances = { s.m, me.Character :: any }
+			local eye = s.p + UP * 2
+			local feet = root.Position - (if s.swim then Vector3.zero else UP * 3)
+			local trail: { Vector3 } = s.trail
+			if #trail == 0 or (trail[#trail] - feet).Magnitude > 4 then table.insert(trail, feet) end
+			if not workspace:Raycast(eye, root.Position - eye, ray) then s.trail = { feet } end
+			while #s.trail > 1 and (s.trail[1] - s.p).Magnitude < 4 do table.remove(s.trail, 1) end
+			local go = (if to.Magnitude > 5 then s.trail[1] - s.p else Vector3.zero) * (if s.swim then Vector3.one else Vector3.new(1, 0, 1))
+			local want = if go.Magnitude > 0.5 then go.Unit * SPEED else Vector3.zero
 			s.v += (want - s.v) * (1 - math.exp(-(if now < (s.flying or 0) then 0.6 else 5) * dt))
 			if to.Magnitude < TOUCH and now > s.kickable then
 				local v = root.AssemblyLinearVelocity
@@ -107,7 +140,6 @@ return {
 			end
 			local step = s.v * dt
 			if step.Magnitude > 1e-3 then
-				ray.FilterDescendantsInstances = { s.m, me.Character :: any }
 				local ahead = workspace:Raycast(s.p + UP * 2, step.Unit * (step.Magnitude + 2.6), ray)
 				if ahead then
 					s.v -= ahead.Normal * s.v:Dot(ahead.Normal) * (if now < (s.flying or 0) then 1.6 else 1)
@@ -133,7 +165,7 @@ return {
 			size = 1 + 0.16 * b + (if left < 1 then 0.3 * (1 - left) else 0)
 			spin = 0.12 * math.sin(now * 40) * math.clamp(1 - left / 3, 0, 1)
 			if s.light then s.light.Brightness = 1 + 4 * b end
-			if left <= 0 or Smash.wantsBoom(s.p + UP * 2, REACH - 3) then boom(s, F) return end
+			if left <= 0 or Smash.wantsBoom(s.p + UP * 2, REACH - 3) or F.shared.king and F.shared.king.near(s.p) then boom(s, F) return end
 			if (s.p - s.at.Position).Magnitude > s.range then s.t = math.max(s.t, s.fuse - 1) end
 		end
 		local body: Model = if s.mode == "lit" and s.lit then s.lit else s.calm

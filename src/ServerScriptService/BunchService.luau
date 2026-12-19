@@ -4,6 +4,7 @@
 -- Remote GoldenEvent: C->S ("hello") | ("touch", id) | ("stomp"); S->C { found = { id }, total = n, open = { worldId }, got = id?, reward = n?,
 -- opened = worldId? }. Trust boundary: the id must exist and the server must see the player next to it. What guards a bunch (puzzles, 2D
 -- stages) is checked on the player's own machine: it only gates his own collection, never a ranked time.
+local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,6 +55,15 @@ function BunchService.Missing(player: Player, worldId: string): number
 	return math.max(0, needOf(worldId) - (if profile then #foundList(profile) else 0))
 end
 
+-- How far people get, in the Creator Dashboard (Funnels > FirstBunches): where a step is steep, that stretch of the game loses them
+local STEPS = { [1] = 1, [2] = 2, [3] = 3, [5] = 4, [8] = 5, [12] = 6, [20] = 7, [40] = 8 }
+local function track(player: Player, n: number)
+	local step = STEPS[n]
+	if not step then return end
+	local ok, err = pcall(function() AnalyticsService:LogFunnelStepEvent(player, "FirstBunches", tostring(player.UserId), step, `{n} bunches`) end)
+	if not ok then warn("[BunchService] funnel:", err) end
+end
+
 local function push(player: Player, extra: { [string]: any }?)
 	local profile = DataService.Get(player)
 	if not (remote and profile) then return end
@@ -63,6 +73,8 @@ local function push(player: Player, extra: { [string]: any }?)
 	for _, w in Config.Worlds do
 		if BunchService.CanEnter(player, w.id) then table.insert(open, w.id) end
 	end
+	local ls = player:FindFirstChild("leaderstats") :: any
+	if ls and ls:FindFirstChild("Bunches") then ls.Bunches.Value = #foundList(profile) end
 	local msg: { [string]: any } = { found = foundList(profile), total = total, open = open }
 	for k, v in extra or {} do msg[k] = v end
 	remote:FireClient(player, msg)
@@ -90,6 +102,7 @@ local function onTouch(player: Player, id: string)
 	if profile.golden[id] then return end
 	profile.golden[id] = true
 	local n = #foundList(profile)
+	track(player, n)
 	local bonus = G.Milestones[n] or 0
 	local paid = EconomyService.Grant(player, G.Reward + bonus, "golden")
 	EconomyService.Track(player, "golden_found", 1)

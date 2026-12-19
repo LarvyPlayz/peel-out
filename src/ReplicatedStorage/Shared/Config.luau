@@ -387,6 +387,8 @@ Config.Music = {
 		GiantRoom = 9039543444, -- "Playing it Straight (c)": pizzicato strings, mallets and vibes, up to no good
 		VinewildCanopy = 1847430117, -- "African Encounter": three balaphones in conversation, light and bouncy
 		StarlightPipeway = 1839930857, -- "Sparkle Breeze (b)": carefree synth pop, glowing textures
+		TidepeelIsles = 9038114208, -- "Flirty Flutter": dainty flutes and bubbly clarinets
+		BigPeel = 9045540328, -- "Primetime Cartoon - 60": zany, bouncy orchestra that takes him exactly as seriously as he deserves
 	},
 	Volume = 0.5,
 	Fade = 1.5, -- s: crossfade between tracks
@@ -583,6 +585,7 @@ Config.Worlds = {
 	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
 	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 18 },
 	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 19 },
+	{ id = "BigPeel", name = "The Big Peel", prefix = "BP_", need = 40, total = 4 }, -- the boss: more than half of everything there is
 } :: { { id: string, name: string, prefix: string, need: number, total: number } }
 Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
@@ -605,6 +608,7 @@ Config.WorldMap = {
 		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
 		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 18 },
 		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 19 },
+		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING", goldPrefix = "BP_", goldTotal = 4 },
 	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
@@ -657,6 +661,8 @@ registerCourse("Flickerweave", 25, 165, 220, 300, 420)
 -- World rework (2026-12-18): new routes, so old times no longer count. shortcut: medal times are route estimates, retune from real laps.
 registerCourse("TidepeelIsles", 20, 160, 220, 310, 480)
 Config.Menu.Names.TidepeelIsles = "Tidepeel Isles"
+registerCourse("BigPeel", 40, 110, 150, 210, 400)
+Config.Menu.Names.BigPeel = "The Big Peel"
 for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway", "TidepeelIsles" } do Config.MapVersion[id] = 4 end -- bunches moved
 Config.Medals.GiantRoom = { Rainbow = 150000, Gold = 210000, Silver = 300000, Bronze = 480000 }
 Config.Medals.VinewildCanopy = { Rainbow = 110000, Gold = 150000, Silver = 210000, Bronze = 360000 }

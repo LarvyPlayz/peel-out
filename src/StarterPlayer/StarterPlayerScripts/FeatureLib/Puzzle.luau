@@ -143,7 +143,7 @@ return {
 	step = function(s: State, now: number, dt: number, F: any)
 		local root: BasePart?, hum: Humanoid? = F.root, F.hum
 		if not root or not hum then return end
-		if s.m:GetAttribute("Card") then card(s, now, (root.Position - s.m:GetPivot().Position).Magnitude < (s.m:GetAttribute("Near") or 34)) end
+		if s.m:GetAttribute("Card") then card(s, now, Players.LocalPlayer:GetAttribute("Ride") ~= "Stage2D" and (s.m:GetAttribute("Near") and s.count > 0 or (root.Position - s.m:GetPivot().Position).Magnitude < (s.m:GetAttribute("Near") or 34))) end
 		if s.solved or s.kind == "Smash" then return end
 		local window = tonumber(s.m:GetAttribute("Window"))
 		if window and s.count > 0 and now - s.first > window then fail(s) end

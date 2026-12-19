@@ -203,6 +203,7 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- rug: start, the first things you see
 	put("G_Rug", cf(-30, 0, 6), { scale = 0.46, solo = true })
+	W.peelway(cf(-52, 0.6, 31), { home = true, scale = 0.8, out = V(5.5, 34, -19) })
 	W.start(-46, 1.2, 10, V(0, 0, -1)) -- the first thing that can happen is straight ahead: cups, and a bunch behind them
 	put("R_GameBoxes", cf(-2, 0, 22, 14), { scale = 0.86 })
 	-- letter blocks in the order a child laid them down. Hop P, E, E again, L
@@ -502,7 +503,7 @@ return function(W, _fetch)
 	-- the way in: somebody cut Kevin out of a sheet of wrapping paper. Walk into the hole and you are paper too
 	_ = W.cut("Paper", cf(-92, 0, 140), "FF86B2")
 	put("G_Crayon", cf(-84, 1.6, 132, 60, 90), { solo = true, ghost = true }) -- and the crayon he did it with
-	W.spot("ToyTheatre", cf(-88, 2, 118))
+	W.spot("ToyTheatre", cf(-92, 2, 118, 180))
 	put("K7_CutPaper", cf(T0.X - 33, 72.4, 184, 0, 90), { solo = true, ghost = true, scale = 0.9 }) -- out through the roof the same way
 
 	---------------------------------------------------------------- behind the skirting board: the mouse is out

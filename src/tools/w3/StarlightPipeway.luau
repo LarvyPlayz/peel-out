@@ -196,10 +196,10 @@ return function(W, _fetch)
 	do
 		local at = L(168, 84, -66)
 		local face = CFrame.lookAt(at, V(O.X, at.Y, O.Z + 12))
-		put("S7_Chart", face, { solo = true, ghost = true })
-		local out = cf(16, 0, -2, 205) -- its way in stands on the dock
+		put("S7_Chart", face, { solo = true, ghost = true, noShadow = true })
+		local out = cf(16, 0, -2, 141) -- its way in stands on the dock
 		local mouth = W.cut("Brass", out, "A5B8FF")
-		W.spot("StarChart", out * CFrame.new(0, 1, -14))
+		W.spot("StarChart", out * CFrame.new(0, 1, -14) * CFrame.Angles(0, math.pi, 0))
 		local discs = { { 36, -14, 8, "Sun" }, { 17, -6, 6, "Moon" }, { 24, 14, 5, "Eye" }, { -3, 4, 8, "Rose" }, { -8, -17, 5.5, "Eye" }, { -25, -6, 6.5, "Sun" }, { -34, 14, 5, "Moon" } }
 		local items = {}
 		for _, d in discs do table.insert(items, { x = d[1], y = d[2], r = d[3], w = d[3] * 2, h = d[3] * 2, kind = "disc" }) end
@@ -212,7 +212,8 @@ return function(W, _fetch)
 		for i, d in discs do
 			put("S7_Disc" .. d[4], face * CFrame.new(d[1], d[2], -3), { solo = true, ghost = true, scale = d[3] / 5 })
 			if i == #discs then -- the way out is a door in the last one
-				local g = part("ChartExit", face * CFrame.new(-41.6, 16, -2.6), V(4.4, 6.6, 0.3), "FFF1C9", Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false })
+				local g = part("ChartExit", face * CFrame.new(-41.6, 16, -2.6), V(4.2, 5.6, 0.1), "FFF1C9", Enum.Material.Neon, { Transparency = 0.1, CanCollide = false, CanQuery = false, CastShadow = false })
+				put("K7_CutBrass", face * CFrame.new(-41.6, 12.8, -2.9), { solo = true, ghost = true, scale = 0.56 })
 				W.light(g, "FFF1C9", 16, 1.6)
 				CS:AddTag(g, "GlowBreathe")
 			end

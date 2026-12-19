@@ -35,7 +35,7 @@ local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirecti
 local CLOSE_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local ICONS: { [string]: string } = { play = "🏁", sets = "🗺️", quests = "📜", shop = "🛍️", settings = "⚙️" }
 local PASS_ICON: { [string]: string } = { VIP = "💎", DoubleBananas = "🍌", PetSlots = "🐾", Drip = "😎", King = "👑", PartySmash = "🎉", Radio = "📻" }
-local RADIO = { "GiantRoom", "VinewildCanopy", "StarlightPipeway" } -- stages with a track of their own
+local RADIO = { "GiantRoom", "VinewildCanopy", "TidepeelIsles", "StarlightPipeway", "BigPeel" } -- stages with a track of their own
 local MEDALS = { "Bronze", "Silver", "Gold", "Rainbow" }
 local MEDAL_ICON: { [string]: string } = { Bronze = "🥉", Silver = "🥈", Gold = "🥇", Rainbow = "🌈" }
 

@@ -342,7 +342,7 @@ return function(W, _fetch)
 			local l = Instance.new("SpotLight")
 			l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("D9F8FF"), 48, 110, 1.5, Enum.NormalId.Front, part("StageLight", face * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 		end
-		W.spot("Bottle", cf(lip.X + 24, ground(lip.X + 24, lip.Z + 14) + 1, lip.Z + 14))
+		W.spot("Bottle", CFrame.lookAt(L(-136, ground(-136, 40) + 1, 40), L(lip.X, ground(-136, 40) + 1, lip.Z)))
 	end
 	on("I6_Palm_A", -222, 46, 60, nil, -1) -- behind the bottle: nothing stands between the stage and its camera
 	on("I6_Conch", -150, 96, 200, { scale = 1.4 })
@@ -523,7 +523,7 @@ return function(W, _fetch)
 		local spots = { clam(-150, 176, 200, 0), clam(34, -252, 20, 2.4), L(-294, -176, 30) }
 		local keys = {}
 		for _, p in spots do table.insert(keys, { cf = CFrame.new(p), size = V(8, 8, 8) }) end
-		local m, parts = W.FK.puzzle("Pearls", cf(-190, -160, -221), { Kind = "All", Take = true, Door = "TrenchSeal", Done = "THE SEAL IS OPEN!", Card = "THREE PEARLS", Icon = "⚪", Near = 900 }, keys, W.geo)
+		local m, parts = W.FK.puzzle("Pearls", cf(-190, -160, -221), { Kind = "All", Take = true, Door = "TrenchSeal", Done = "THE SEAL IS OPEN!", Card = "THREE PEARLS", Icon = "⚪", Near = 120 }, keys, W.geo)
 		_ = m
 		for i, k in parts do
 			local q = put("R7_Pearl", CFrame.new(spots[i]), { solo = true, ghost = true, parent = k })
@@ -559,7 +559,7 @@ return function(W, _fetch)
 		CS:AddTag(m, "SeaRide")
 	end
 	-- the old turtle: from the beach along the reef's edge, through the giant's mask, down past the arch and round by the trench
-	swimmer("F7_Turtle", "F7_TurtleFlip", { V(-34, -12, 206), V(-70, -20, 220), V(-118, -44, 222), V(-158, -74, 214), V(-192, -80, 196), V(-228, -76, 160), V(-232, -70, 90), V(-196, -62, 60), V(-150, -58, 92), V(-122, -54, 138), V(-84, -34, 160), V(-44, -16, 176) }, { x = 3.4, y = -0.4, z = -2.4, speed = 13, ride = true, beat = 0.35, flap = 30, scale = 1.15 })
+	swimmer("F7_Turtle", "F7_TurtleFlip", { V(-34, -8, 206), V(-70, -14, 220), V(-118, -38, 222), V(-158, -70, 214), V(-192, -78, 196), V(-228, -72, 160), V(-232, -62, 90), V(-196, -52, 60), V(-150, -46, 92), V(-122, -40, 138), V(-84, -20, 160), V(-44, -9, 176) }, { x = 3.4, y = -0.4, z = -2.4, speed = 13, ride = true, beat = 0.35, flap = 30, scale = 1.15 })
 	for i = 0, 2 do swimmer("F7_Manta", "F7_MantaWing", { V(-120, -58, -60), V(-210, -70, -110), V(-240, -84, 0), V(-230, -66, 130), V(-160, -56, 160), V(-126, -62, 60) }, { x = 2.8, speed = 17, beat = 0.28, flap = 24, offset = i * 34, scale = 1.1 + i * 0.2 }) end
 	for _, f in { { "Tang", 12, 60, -20, 178, 60 }, { "Angel", 8, -20, -20, 160, 50 }, { "Clown", 10, 110, -22, 170, 46 }, { "Tang", 10, 190, -20, -40, 60 }, { "Banana", 2, 40, -18, 190, 60 }, { "Puffer", 3, 30, -22, 230, 40 }, { "Angel", 8, -160, -66, 180, 70 }, { "Tang", 14, -200, -70, 90, 70 },
 		{ "Jelly", 8, -226, -120, 60, 60 }, { "Jelly", 8, -150, -130, -230, 70 }, { "Jelly", 5, 10, -78, -20, 50 }, { "Clown", 6, 170, -20, -170, 50 } } do
