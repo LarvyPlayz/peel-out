@@ -275,12 +275,14 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	local glow = Instance.new("Highlight") -- cut-out edge, so the runner never gets lost in the scenery
 	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency, glow.DepthMode = 1, Color3.fromHex("FFF8E6"), 0, Enum.HighlightDepthMode.Occluded
 	glow.Parent = runner
-	if s.m:GetAttribute("Flat") then -- a stage ON a screen (Kevin's laptop, FeatureLib/Laptop): runner and minis are one flat colour each, like sprites
-		glow.FillColor, glow.FillTransparency, glow.OutlineColor = Color3.fromHex("FFF7E6"), C.FlatFill, Color3.fromHex("12131C")
+	if s.m:GetAttribute("Flat") then
+		-- A stage ON a screen (Kevin's laptop, FeatureLib/Laptop). The camera never closes in: you watch the monitor, with the game on it
+		-- (owner, 2026-12-19). Kevin stays Kevin; the minis are one flat gold, like the blocks drawn on the glass.
+		s.view = s.size * C.FlatView
 		for _, it in s.items do
 			if it.mini and not it.mini:FindFirstChildOfClass("Highlight") then
 				local h = Instance.new("Highlight")
-				h.FillColor, h.FillTransparency, h.OutlineColor, h.DepthMode, h.Parent = Color3.fromHex("FFD43F"), C.FlatFill, Color3.fromHex("12131C"), Enum.HighlightDepthMode.Occluded, it.mini
+				h.FillColor, h.FillTransparency, h.OutlineColor, h.DepthMode, h.Parent = Color3.fromHex("FFD43F"), 0, Color3.fromHex("FFF7E6"), Enum.HighlightDepthMode.Occluded, it.mini
 			end
 		end
 	end
@@ -295,7 +297,7 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	local ahead = if s.entry.X > 0 then 1 else -1
 	local r: Run = { s = s, phase = "in", t = 0, body = body, x = s.entry.X, y = s.entry.Y - (if s.hole then 0 else 4), vx = 0, vy = 0, face = ahead, grounded = false, bounced = true, coyote = 0, buffer = 0,
 		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, hurt = 0, beat = 0, from = root.Position, zoom = 1,
-		look = if s.view == s.size then Vector2.zero else Vector2.new(s.entry.X, s.entry.Y + 3), hop = HOP, up = Vector2.new(0, 1), away = false,
+		look = if s.view == s.size or s.m:GetAttribute("Flat") then Vector2.zero else Vector2.new(s.entry.X, s.entry.Y + 3), hop = HOP, up = Vector2.new(0, 1), away = false,
 		hidden = hidden, solid = solid, shown = true, inside = false, home = s.entry, dash = -1, dashDir = Vector2.new(-ahead, 0), spin = 1, held = false, cull = 0 }
 	run = r
 	showMinis(s)
