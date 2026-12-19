@@ -203,7 +203,7 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- rug: start, the first things you see
 	put("G_Rug", cf(-30, 0, 6), { scale = 0.46, solo = true })
-	W.start(-46, 1.2, 10, V(-0.45, 0, -1))
+	W.start(-46, 1.2, 10, V(0, 0, -1)) -- the first thing that can happen is straight ahead: cups, and a bunch behind them
 	put("R_GameBoxes", cf(-2, 0, 22, 14), { scale = 0.86 })
 	-- letter blocks in the order a child laid them down. Hop P, E, E again, L
 	local LETTERS = { { "P", 26, 23, 8 }, { "E", 44, 18, -7 }, { "L", 62, 23, 12 } }
@@ -227,7 +227,7 @@ return function(W, _fetch)
 		end
 		return m
 	end
-	cups(-53, -7, 24, 4, "CupPyramid")
+	cups(-46, -9, 0, 4, "CupPyramid")
 	cups(-84, 74, -20, 3, "CupsByBeanbag")
 	cups(150, 70, 60, 4, "CupsByBed")
 	-- somebody's brick tower, in the corner between the bedside table and the wardrobe
@@ -537,7 +537,7 @@ return function(W, _fetch)
 	W.raceArch(-38, 0, 44, 180)
 
 	---------------------------------------------------------------- the sixteen bunches. The first three are the tutorial, in order
-	W.bunch("cups", "Cup Check", "Run through the party cups", -60, 4.6, -22)
+	W.bunch("cups", "Cup Check", "Run through the party cups", -46, 4.6, -27)
 	W.bunch("peel", "Spelling Bee", "Hop on the letter blocks: P, E, E, L", 44, 23, 18)
 	W.bunch("train", "Kevin Express", "Catch the toy train", 38, 10.5, -36, { roam = 140 }) -- TrainLoop carries it; the server allows for that
 	W.bunch("teeth", "Dentist Appointment", "Three sets of teeth by the bedroom door have it coming", 98, 5, 132)

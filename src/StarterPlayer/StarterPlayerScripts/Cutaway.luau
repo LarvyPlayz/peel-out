@@ -74,19 +74,20 @@ end
 -- a clear place to look at p from: the side you are on if possible, never through a wall. `view` = offset chosen by the map builder.
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
-function Cutaway.vantage(p: Vector3, dist: number, view: Vector3?, skipParts: { Instance }): Vector3
+-- prefer = the side to try first (default: the side you are on); low = eye height shots first
+function Cutaway.vantage(p: Vector3, dist: number, view: Vector3?, skipParts: { Instance }, prefer: Vector3?): Vector3
 	if view then return view.Unit * dist end
 	ray.FilterDescendantsInstances = skipParts
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local mine = if root then root.Position - p else Vector3.zAxis
+	local mine = prefer or (if root then root.Position - p else Vector3.zAxis)
 	local yaw0 = math.atan2(mine.X, mine.Z)
 	local best, bestD = Vector3.new(0, 0.5, 1), 0
-	for _, pitch in { 20, 38, 8, 60 } do
+	for _, pitch in if prefer then { 5, 24, 45 } else { 20, 38, 8, 60 } do
 		for k = 0, 11 do
 			local yaw = yaw0 + (if k % 2 == 0 then 1 else -1) * math.ceil(k / 2) * math.rad(30)
 			local e = math.rad(pitch)
 			local d = Vector3.new(math.sin(yaw) * math.cos(e), math.sin(e), math.cos(yaw) * math.cos(e))
-			local hit = workspace:Raycast(p + d * 1.5, d * (dist + 3), ray)
+			local hit = workspace:Spherecast(p + d * 1.5, 0.9, d * (dist + 3), ray)
 			local free = if hit then hit.Distance else dist + 3
 			if free >= dist + 2 then return d * dist end
 			if free > bestD then best, bestD = d, free end

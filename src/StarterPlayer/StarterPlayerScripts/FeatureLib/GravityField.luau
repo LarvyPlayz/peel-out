@@ -21,7 +21,7 @@ local LOOP_IN, LOOP_OUT = math.rad(14), math.rad(7) -- below this the loop is ju
 type Field = { m: Model, planet: boolean, box: Vector3?, center: Vector3, frame: CFrame, radius: number, reach: number, half: number, from: number, to: number, keepAlive: boolean, cooldown: number }
 type Active = {
 	f: Field, body: any, up: Vector3, camUp: Vector3, look: Vector3, pitch: number, vt: Vector3, vn: number, face: Vector3,
-	coyote: number, jumpAt: number, grounded: boolean, camFrom: CFrame, camT: number,
+	coyote: number, jumpAt: number, grounded: boolean, camFrom: CFrame, camT: number, eyes: boolean?,
 }
 local active: Active? = nil
 local leaving: { from: CFrame, t: number }? = nil
@@ -123,8 +123,8 @@ RunService:BindToRenderStep("PeelGravityCam", Enum.RenderPriority.Camera.Value +
 		cam.CameraType = Enum.CameraType.Scriptable
 		-- the camera's up eases after the body's, and its heading slides along with it: straight ahead stays straight ahead
 		local k = 1 - math.exp(-C.CamFollow * dt)
-		local up = a.camUp:Lerp(a.up, k)
-		a.camUp = if up.Magnitude > 0.05 then up.Unit else (a.camUp + a.look * 0.1).Unit -- exactly opposite: tip over forward
+		local up = (if a.camUp:Dot(a.up) < -0.98 then (a.camUp + a.look:Cross(a.camUp) * 0.35).Unit else a.camUp):Lerp(a.up, k)
+		a.camUp = if up.Magnitude > 0.05 then up.Unit else (a.camUp + a.look:Cross(a.camUp) * 0.1).Unit -- exactly opposite: roll over sideways, so ahead stays ahead
 		a.look = flatten(a.look, a.camUp) or a.look
 		local turn = Vector2.zero
 		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
@@ -143,8 +143,9 @@ RunService:BindToRenderStep("PeelGravityCam", Enum.RenderPriority.Camera.Value +
 		local rot = CFrame.lookAlong(Vector3.zero, a.look, a.camUp) * CFrame.Angles(a.pitch, 0, 0)
 		local eyes = Juice.isFirstPerson()
 		local goal = if eyes then CFrame.new(a.body.root.Position + a.camUp * 1.7) * rot else CFrame.new(a.body.root.Position + a.camUp * 2.2) * rot * CFrame.new(0, 0, Config.Camera.ThirdPersonDist + 2)
-		if eyes then -- the stock camera would hide your own body; it is asleep
-			for _, d in (a.body.root.Parent :: Instance):GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end
+		if eyes or eyes ~= a.eyes then -- the stock camera would hide (and bring back) your own body; it is asleep
+			a.eyes = eyes
+			for _, d in (a.body.root.Parent :: Instance):GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = if eyes then 1 else 0 end end
 		end
 		a.camT = math.min(1, a.camT + dt / 0.45)
 		cam.CFrame = a.camFrom:Lerp(goal, a.camT * a.camT * (3 - 2 * a.camT))

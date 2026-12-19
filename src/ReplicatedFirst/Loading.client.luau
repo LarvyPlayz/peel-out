@@ -11,7 +11,7 @@ local RunService = game:GetService("RunService")
 local PLUM, CREAM, TEAL = Color3.fromHex("43291F"), Color3.fromHex("FFF7E6"), Color3.fromHex("3FA59C")
 local HEAD, BANANA = "rbxassetid://121415772032096", "rbxassetid://81064624195893"
 local LINES = {
-	"Teaching Kevin to run...", "Charging his earbuds...", "Counting bananas. There are fewer than before.", "Hiding the golden ones...",
+	"Teaching Kevin to run...", "Charging his earbuds...", "Counting bananas. There are fewer than before.", "Hiding the big bunches...",
 	"Asking the moon to wake up...", "Kevin says he is ready. He is not.", "Putting the teddy back where you left it...",
 }
 

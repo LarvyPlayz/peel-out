@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Juice = require(script.Parent:WaitForChild("Juice"))
+local Card = require(script.Parent:WaitForChild("PuzzleCard")) :: any
 local player = Players.LocalPlayer
 local GOLD, INK, CREAM = Color3.fromHex("FFD45C"), Color3.fromHex("2B2138"), Color3.fromHex("FFF8EA")
 
@@ -59,10 +60,11 @@ local function refresh()
 	end
 	if Juice.getExternalCamera() == "Stage2D" then
 		target = nil
-		mark.Visible, gui.Enabled = false, not player:GetAttribute("WorldMenuOpen")
+		mark.Visible, gui.Enabled, pill.Visible = false, not player:GetAttribute("WorldMenuOpen"), true
 		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Get all 3, then reach the other pipe"
 			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump"
 			else "A / D to run, Space to jump"
+		if player:GetAttribute("StageFlip") then pill.Text = "Jump turns gravity over" end
 		local minis = player:GetAttribute("StageMinis")
 		if minis then pill.Text = ("🍌 %d / 3   ·   "):format(minis) .. pill.Text end
 		return
@@ -90,6 +92,7 @@ local function refresh()
 		end
 	end
 	gui.Enabled = target ~= nil
+	pill.Visible = Card.owner() == nil -- the puzzle in front of you comes first
 end
 task.spawn(function()
 	while true do

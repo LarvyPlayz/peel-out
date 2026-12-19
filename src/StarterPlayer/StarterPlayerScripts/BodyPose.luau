@@ -264,7 +264,7 @@ function BodyPose.solve(mode: string, P: Params): (Pose, Vector3)
 		a.Waist, a.Neck = V(0.12, 0, 0.03 * b), V(0.34, 0, 0.05 * b)
 		for _, q in { -1, 1 } do
 			local side = if q < 0 then "Left" else "Right"
-			a[side .. "Shoulder"], a[side .. "Elbow"], a[side .. "Wrist"] = V(2.75, 0, -q * 0.12), V(0.5, 0, 0), V(-0.5, 0, 0)
+			a[side .. "Shoulder"], a[side .. "Elbow"], a[side .. "Wrist"] = V(2.95, 0, q * 0.62), V(0.12, 0, 0), V(-0.4, 0, 0) -- clear of his own big head
 			a[side .. "Hip"], a[side .. "Knee"] = V(0.08, 0, q * 0.2), V(-0.12, 0, 0)
 		end
 		if mode == "hold_flex" then -- one arm for the bunch, one for himself

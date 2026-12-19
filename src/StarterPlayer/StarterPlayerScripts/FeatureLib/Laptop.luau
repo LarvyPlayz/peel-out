@@ -7,7 +7,6 @@ local Scripts = script.Parent.Parent
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Lock = require(Scripts:WaitForChild("BananaLock")) :: any
-local Card = require(Scripts:WaitForChild("PuzzleCard")) :: any
 local PASSWORD = "MONKE"
 local FONT = Enum.Font.FredokaOne
 local hex = Color3.fromHex
@@ -51,8 +50,8 @@ return {
 			if letter and part:IsA("Model") then
 				local cap = part:FindFirstChild("Body") :: BasePart
 				local top = new("SurfaceGui", { Name = "Cap", Face = Enum.NormalId.Top, CanvasSize = Vector2.new(120, 120), LightInfluence = 1 }, cap)
-				local l = text(if #letter == 1 then letter else "", 84, "3A4050", UDim2.fromScale(0.5, 0.5), top)
-				table.insert(keys, { m = part, cap = cap, letter = letter, base = part:GetPivot(), down = 0, on = false, label = l, glow = 0, bad = 0 })
+				text(if #letter == 1 then letter else "", 84, "3A4050", UDim2.fromScale(0.5, 0.5), top).Rotation = -90
+				table.insert(keys, { m = part, cap = cap, letter = letter, base = part:GetPivot(), down = 0, on = false, glow = 0, bad = 0 })
 			end
 		end
 		local map = Lock.mapOf(m)
@@ -100,7 +99,6 @@ return {
 								s.stage:SetAttribute("Closed", nil)
 								for _, d in s.stage:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 							end
-							Card.hide(s, 1)
 						end
 					else
 						k.bad = 1
@@ -115,13 +113,6 @@ return {
 			k.bad *= math.exp(-4 * dt)
 			local help = if not s.open and s.idle > 7 and k.letter == want then 0.5 + 0.5 * math.sin(now * 5) else 0 -- stuck for a while: the key you need breathes
 			k.cap.Color = hex("F4F1EA"):Lerp(hex("FFD43F"), math.max(k.glow, help)):Lerp(hex("FF7A70"), k.bad)
-		end
-		if near and not s.open and not (s.stage and Lock.find(s.m, s.stage:GetAttribute("Banana")) and Lock.find(s.m, s.stage:GetAttribute("Banana")):GetAttribute("Ghost")) then
-			local slots = {}
-			for i = 1, #PASSWORD do slots[i] = { text = if i < s.at then string.sub(PASSWORD, i, i) else "•", on = i < s.at } end
-			Card.show(s, "KEVIN'S PASSWORD", slots)
-		elseif Card.owner() == s and not s.open then
-			Card.hide(s)
 		end
 		s.shake *= math.exp(-5 * dt)
 		s.wall.Position = UDim2.fromOffset(math.sin(now * 60) * 18 * s.shake, 0)

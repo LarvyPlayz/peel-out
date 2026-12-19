@@ -481,7 +481,8 @@ return function(W, _fetch)
 	end
 	---------------------------------------------------------------- a trial over the pond, acorns with a grudge, and a tomb that wants its faces straight
 	W.trial("pond", cf(-4, ground(-4, 133) + 0.1, 133), { V(-2, 5, 120), V(-16, 5, 108), V(5, 5, 101), V(-10, 5, 89), V(11, 5, 83) }, 14)
-	for _, n in { { 52, -42 }, { 74, -58 }, { 50, -78 } } do W.baddie("Acorn", n[1], ground(n[1], n[2]), n[2], 24, "nuts") end
+	for _, n in { { 16, -72 }, { 40, -70 }, { 24, -96 } } do W.baddie("Acorn", n[1], ground(n[1], n[2]), n[2], 24, "nuts") end
+	local tombBunch: () -> ()
 	do
 		local T = V(96, 0, -92)
 		local tg = ground(T.X, T.Z) - 0.5
@@ -494,13 +495,13 @@ return function(W, _fetch)
 		W.light(s1:FindFirstChild("Glow") :: BasePart, "7FF2DC", 22, 1)
 		local b = (face * CFrame.new(0, 5.4, 8.6)).Position - W.O
 		local out = face.LookVector
-		W.bunch("tomb", "Face Value", "Three totems and a door with three pictures on it", b.X, b.Y, b.Z, { view = out * 1 + V(0, 0.28, 0) })
+		tombBunch = function() W.bunch("tomb", "Face Value", "Three totems and a door with three pictures on it", b.X, b.Y, b.Z, { view = out * 1 + V(0, 0.28, 0) }) end
 	end
 
 	W.bunch("log", "Log Off", "Something is boarded up inside the fallen log", 62, 9.8, 100)
 	W.bunch("pond", "Lily Hopper", "Stomp the stopwatch by the pond", 26, ground(26, 72) + 6, 72)
 	W.bunch("ring", "Circle of Fungi", "Round the fairy ring on the caps, never touching the grass", ring.X, ground(ring.X, ring.Z) + 20, ring.Z)
-	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 60, ground(60, -60) + 6, -60)
+	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 27, ground(27, -80) + 6, -80)
 	W.bunch("hollow", "Heartwood", "The great tree is hollow. Climb inside", 0, G + 34, 0)
 	do
 		local x, y, z = limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z
@@ -514,6 +515,7 @@ return function(W, _fetch)
 	end
 	W.bunch("spit", "Spit Take", "Let a bulb plant in the meadow swallow you", (110 + tl.X) / 2, G + tl.Y + 12, (-4 + tl.Z) / 2)
 	W.bunch("falls", "Behind the Falls", "Waterfalls always have something behind them", wx, WATER + 6.6, wz - 12, { view = V(0.5, 0.3, 1) })
+	tombBunch()
 	W.bunch("grotto", "Sunken Treasure", "Dive in the blue pool: dash into the rocks at the bottom", CAVE.x + 1, CAVE.y - 1, CAVE.z)
 	W.bunch("east", "Leaf Me Alone", "High over the glade on the east limb", on("E", 4))
 	W.bunch("nest", "King of the Canopy", "All the way up, in the nest", 0, NY + 5.6, 4)

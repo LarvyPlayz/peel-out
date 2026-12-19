@@ -148,6 +148,7 @@ local function finish(r: Run, aborted: boolean, F: any?, back: boolean?)
 	for p, c in r.solid do if p.Parent then p.CanCollide = c end end
 	Juice.setViewmodelHidden("Stage2D", false)
 	player:SetAttribute("StageMinis", nil)
+	player:SetAttribute("StageFlip", nil)
 	local cam = workspace.CurrentCamera
 	if aborted then
 		RideBody.stop(r.body, nil)
@@ -252,6 +253,7 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, squash = 0, hurt = 0, beat = 0, camFrom = cam.CFrame, fovFrom = cam.FieldOfView, cam = 0, zoom = 1, look = Vector2.zero, hop = HOP, down = 1, away = false,
 		hidden = hidden, solid = solid, shown = true }
 	showMinis(s)
+	player:SetAttribute("StageFlip", if s.flip then true else nil)
 	F.sound("swim", s.entryMouth, 1.25, 0.8)
 	F.puff(s.entryMouth, Color3.fromHex("FFF1C9"), 12)
 end

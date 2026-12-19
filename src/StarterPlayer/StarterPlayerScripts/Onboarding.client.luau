@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config") :: ModuleScript) :: any
 local Sfx = require(script.Parent:WaitForChild("Sfx") :: ModuleScript)
+local Juice = require(script.Parent:WaitForChild("Juice") :: ModuleScript) :: any
 type Hint = { id: string, name: string, text: string, tag: string? }
 local H: { Radius: number, Duration: number, ScanInterval: number, List: { Hint } } = Config.Hints
 
@@ -137,8 +138,14 @@ local function pump()
 	if not s then
 		return
 	end
+	if player:GetAttribute("Cutscene") or player:GetAttribute("BunchPose") or Juice.getExternalCamera() == "Stage2D" then
+		card.Visible = false -- the scene has the screen; the hint comes back after it
+		shownAt = os.clock()
+		return
+	end
 	local cur = current
 	if cur then
+		card.Visible = true
 		if os.clock() - shownAt < H.Duration and not (running and cur.id ~= "reset") then
 			return
 		end

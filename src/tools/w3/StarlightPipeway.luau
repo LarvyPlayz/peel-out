@@ -371,13 +371,13 @@ return function(W, _fetch)
 		_ = back
 		put("M_Mouth", cf(26, 3.6, 27), solo)
 		W.lid(L(26, 3.8, 27), -60)
-		W.bunch("topsy", "Topsy Turvy", "Two crews built the gallery by the dock. They disagreed about up", e - 8, y0 + H - 4.6, Z, { view = V(-0.6, -0.25, 1) })
 	end
 	for _, b in { { 6, -200 }, { 14, -240 }, { -8, -212 } } do W.baddie("Blob", b[1], Y, b[2], 20, "blobs") end
 	W.trial("shift", cf(22, Y, -212), { V(24, Y + 4, -232), V(15.6, Y + 13, -229.6), V(4, Y + 30.5, -229), V(-10, Y + 5, -216), V(4, Y + 16.4, -187) }, 24)
 
-	---------------------------------------------------------------- the fifteen bunches
+	---------------------------------------------------------------- the sixteen bunches
 	W.bunch("crates", "Special Delivery", "Slide through the crates on the jetty", 0, 4.4, -27)
+	W.bunch("topsy", "Topsy Turvy", "Two crews built the gallery by the dock. They disagreed about up", 156, 10.4, 2, { view = V(-0.6, -0.25, 1) })
 	W.bunch("telescope", "Shooting Star", "Walk up the telescope and leap at the star", -15, 18, -76.2)
 	do
 		local function round_(key, title, hint, c: Vector3, r: number, dir: Vector3)

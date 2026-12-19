@@ -142,10 +142,11 @@ local function moment(b: BasePart, n: number, opened: any)
 	local prize = if src then src:Clone() else nil
 	local away = cam.CFrame.Position - root.Position
 	away -= up * away:Dot(up)
-	local off = if away.Magnitude > 4 then away.Unit * 9.4 else Cutaway.vantage(root.Position, 9.4, nil, { char, b }) -- first person: look for room
+	local off = if up.Y > 0.9 then Cutaway.vantage(root.Position + up, 11.5, nil, { char, b }, if away.Magnitude > 4 then away else -root.CFrame.LookVector) else (if away.Magnitude > 4 then away.Unit else -root.CFrame.LookVector) * 11
 	local face = off - up * off:Dot(up)
 	local old = root.CFrame
 	Cutaway.play(function(setView, g)
+		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end -- it is in his hands now
 		root.CFrame = CFrame.lookAt(old.Position, old.Position + face, up)
 		player:SetAttribute("Pose", player:GetAttribute("BunchPose") or "hold")
 		dim.Enabled, dim.Brightness, dim.Saturation, focus.Enabled = true, -0.05, 0.08, true
@@ -153,11 +154,11 @@ local function moment(b: BasePart, n: number, opened: any)
 		local base = old.Position
 		setView(function(t)
 			local k = Cutaway.ease(t / 0.45)
-			local goal = CFrame.lookAt(base + off * (1 - 0.05 * math.min(t, 3)) + up * 0.9, base + up * 1.9, up)
+			local goal = CFrame.lookAt(base + off * (1 - 0.05 * math.min(t, 3)) + up * 1.2, base + up * 1.5, up)
 			return from:Lerp(goal, k), fov0 + (52 - fov0) * k
 		end)
 		if prize then
-			prize:ScaleTo(prize:GetScale() * 0.62)
+			prize:ScaleTo(prize:GetScale() * 0.55)
 			for _, d in prize:GetDescendants() do if d:IsA("BasePart") then d.Color, d.Transparency, d.LocalTransparencyModifier, d.CastShadow = Color3.new(1, 1, 1), 0, 0, false end end
 			prize.Parent = workspace
 			local size0 = prize:GetScale()
@@ -165,7 +166,7 @@ local function moment(b: BasePart, n: number, opened: any)
 				while prize.Parent do
 					local t = os.clock() - t0
 					local k = Cutaway.ease(t / 0.3)
-					local p = b.Position:Lerp(head.Position + up * (3.1 + 0.12 * math.sin(t * 5)), k)
+					local p = b.Position:Lerp(head.Position + up * (3 + 0.12 * math.sin(t * 5)), k)
 					prize:ScaleTo(size0 * (if t < 0.3 then 1 elseif t < 0.5 then 1 + 0.5 * math.sin((t - 0.3) / 0.2 * math.pi) else 1))
 					prize:PivotTo(CFrame.fromMatrix(p, up:Cross(face.Unit), up) * CFrame.Angles(0, t * 3.2, 0))
 					task.wait()
@@ -179,7 +180,7 @@ local function moment(b: BasePart, n: number, opened: any)
 		Pop.confetti(0.5, 0.3, 36)
 		local top = Pop.text(g, "BANANA BUNCH!", 78, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.13), Size = UDim2.fromOffset(1400, 90), TextColor3 = Pop.GOLD }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 2.2 }, top), 0.3, { Scale = 1 })
-		local tag = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.77), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = CREAM }, g)
+		local tag = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = CREAM }, g)
 		Pop.round(tag, 16)
 		Pop.new("UIPadding", { PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, 26) }, tag)
 		Pop.text(tag, tostring(b:GetAttribute("Title") or "A Bunch"), 34, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = Pop.GLASS })
@@ -187,7 +188,7 @@ local function moment(b: BasePart, n: number, opened: any)
 		Cutaway.wait(0.5)
 		local w = nextWorld(n)
 		local line = Pop.text(g, if opened then ("THAT OPENS %s!"):format(string.upper(opened.name)) elseif w then ("%d  ·  %d more open %s"):format(n, w.need - n, w.name) else ("%d bunches"):format(n), 26,
-			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.87), Size = UDim2.fromOffset(1200, 34), TextColor3 = if opened then Pop.AQUA else CREAM }, true)
+			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91), Size = UDim2.fromOffset(1200, 34), TextColor3 = if opened then Pop.AQUA else CREAM }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 1.6 }, line), 0.22, { Scale = 1 })
 		Sfx.cue("tick")
 		Cutaway.wait(1.5)
@@ -222,18 +223,28 @@ local function unveil(w: any)
 end
 
 local taking = false
+local acked: { [string]: boolean } = {}
 local function get(b: BasePart)
 	local id = idOf(b)
 	if not id or found[id] or taking then return end
 	taking = true
 	found[id] = true
 	count += 1
-	remote:FireServer("touch", id)
+	player:SetAttribute("BunchCount", count)
+	acked[id] = false
+	task.spawn(function() -- the server sees you a moment later than you do: say it again until it agrees
+		for _ = 1, 5 do
+			remote:FireServer("touch", id)
+			task.wait(0.5)
+			if acked[id] then return end
+		end
+	end)
 	local opened: any = nil
 	for _, w in Config.Worlds do if w.need > 0 and w.need == count then opened = w end end
 	task.spawn(function()
 		local ok, err = pcall(moment, b, count, opened)
 		if not ok then warn("[Bunches]", err) player:SetAttribute("Pose", nil) end
+		for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 		paint(b)
 		refresh()
 		if opened then
@@ -246,7 +257,8 @@ end
 
 remote.OnClientEvent:Connect(function(msg: any)
 	if typeof(msg) ~= "table" then return end
-	if not taking or msg.got == nil then -- mid-moment the local count is already ahead
+	if msg.got then acked[msg.got] = true end
+	if not taking then -- mid-moment the local count is already ahead
 		table.clear(found)
 		count = 0
 		for _, id in msg.found or {} do

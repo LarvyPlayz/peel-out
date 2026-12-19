@@ -89,7 +89,7 @@ local function pose(s: any, now: number, moving: number)
 		local c = p.rel
 		if s.kind == "Teeth" then
 			c = CFrame.new(0, math.abs(math.sin(w * 0.7)) * 0.75 * moving + s.hop, 0) * c
-			if name == "Top" then c *= CFrame.Angles(math.rad((if angry then 17 + 17 * math.sin(now * 26) else 5 + 4 * math.sin(now * 5))), 0, 0) elseif name == "Key" then c *= CFrame.Angles(now * (if angry then 12 else 3), 0, 0) end
+			if name == "Top" then c *= CFrame.Angles(math.rad((if angry then 12 + 12 * math.sin(now * 26) else 5 + 4 * math.sin(now * 5))), 0, 0) elseif name == "Key" then c *= CFrame.Angles(now * (if angry then 12 else 3), 0, 0) end
 		elseif s.kind == "Acorn" then
 			if name == "Body" then c = CFrame.new(0, 0.16 * math.abs(math.sin(w)) * moving + s.hop, 0) * c * CFrame.Angles(-0.12 * moving, 0, 0.15 * math.sin(w) * moving)
 			else c = CFrame.new(0, math.max(0, math.sin(w + p.side * 1.57)) * 0.7 * moving + s.hop, math.cos(w + p.side * 1.57) * 0.7 * moving) * c end
