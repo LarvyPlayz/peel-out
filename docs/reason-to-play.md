@@ -44,6 +44,43 @@ owner to tune by feel: `Config.Combat.Hearts`, `SafeTime`, `Teeth.*`, and the 1.
 The Bananarang is the loose banana model for now and everybody has it (`RangFromStart`): the real one and the mini-boss that hands it over come
 with the W8_Foes art pack. Still to do in Stage 1: the other worlds' enemy behaviours, the new Giant Room toys, Big Chatter, switches, placement.
 
+## Owner verdict on PR #4 (2026-12-19, evening) and what was done about it
+
+About 2 / 10 again. Loved: the maps, the map you walk on, the idea, the wall drawings, the paper doorway. Wants it closer to Ocarina of Time, more content, a reason to
+bring friends. Named:
+
+| Named | Cause | Now |
+|---|---|---|
+| Locked and collected bunches look alike | locked = grey in a blue bubble, collected = pale blue ghost | gold = take it; gold in a pink bubble with a padlock = earn it; an empty peel on the floor = you ate it (`BananaLock`, `Bunches`) |
+| The marble trial is impossible | two marbles hung 14 and 20 studs over the quilt, which does not bounce; a jump reaches 13 | three lie within a jump, two over the pillows that throw you; 26 s |
+| "ME, ME, ME, KEVIN" on the wall | a height chart with nobody's name | the child measured the toys: TEDDY, ROBOT, KEVIN (at your real height, banana for scale) |
+| Paper cut-outs stand nowhere, one runs through the wall | (-92, 140) was open floor; the roof one was 2 studs into the wall | the way in is the theatre's own stage door, under the spot where you come on; you step out of the same sheet on stage and leave through another. The brass sheet in Starlight stands in a foot |
+| The banana portal is ugly | a closed yellow bud | the gate: two carved bananas over a stone round, a turning aqua eye between them. Same in every world and on the map (`Peelway`, `W.gate`). On the map an empty arch = a world you have not opened |
+| Picking up a bunch feels weak | it slid to his hands in 0.3 s | it circles him twice, lands with a jolt, light turns behind it |
+
+## Stage 1b: done, deployed, played once by script (2026-12-19)
+
+| What | Where | Checked |
+|---|---|---|
+| **Big Chatter**, under the bed in the Giant Room: misses you, bites the floor, spin its key, three times. Has the Bananarang (bunch `GR_bed`; `Config.Combat.RangFromStart` is false now) | `FeatureLib/BigChatter`, `Config.Combat.Chatter` | whole fight, the item moment |
+| Tin guards (2): shield stops everything from the front | `Baddies` kind Robot | front spin blocked, back spin pops, Bananarang makes him dizzy |
+| Jack-in-the-box: 1.2 s of tune, then out; land on his head = 80 studs up, to the fourth shelf | `FeatureLib/JackBox` | came out on time, threw to 95 |
+| Acorns that drop out of the tree, shadow first (4, Canopy) | `Baddies` attribute Drop | fell 27 studs, came for me |
+| Crabs raise their claws over themselves; blobs come apart in two; a piranha hit in the air is a step for 2.2 s | `Baddies`, `Chomper` | each seen once |
+| Crystals for the Bananarang, one bunch per world | `FeatureLib/RangSwitch`, `W.crystals` | Giant Room only, by attribute, not by hand |
+| Five new bunches (77 in all). They are not part of races: folder `Foes/Bananas` | `tools/w3/Foes.luau`, `Config.Worlds[].foes` | counts add up on boot |
+
+Run `Deploy("build", "Foes")` after any map rebuild. Not placed on purpose: the bramble hopper, slam totem and puff drone from `Enemies.luau`: they are still grey-box cushions
+and would look cheap next to the rest.
+
+## Stage 3: partly done (2026-12-19)
+
+Done: real clouds under the Big Peel; late sun through the bedroom window onto the rug; darker, golden Canopy; grass, ferns and flowers lean away from you and the spin (tag Brush);
+raised wall panels; knitted socks; heart, Bananarang and crystals are models with their own light. `tools/w3/Polish.luau` does all of it to the live maps, once.
+Left alone on purpose: Starlight's light (tried darker, no better) and the Big Peel's and the Isles' (already good).
+Not done: Starlight's tubes and gravity loop, shards that stay after a smash, map paths that animate open, a four-beat story. The intro film and the stage fly-overs were not remade;
+the Giant Room's got one more shot (the bed). Every shot checked: none clips.
+
 ## Things found on the way (for later stages)
 - F / R2 / click fire an active Peel Pop, and F is the Banana Finder in a world. A click also spins now: harmless, both happen.
 - The Studio tools put the camera type back to what it was when a call started. A long script that spans a stage fly-over leaves the play
