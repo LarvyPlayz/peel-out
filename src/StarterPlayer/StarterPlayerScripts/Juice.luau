@@ -161,8 +161,8 @@ end
 local function applyCameraMode()
 	player.CameraMode = Enum.CameraMode.Classic
 	-- order matters: never let Min exceed Max mid-change
+	player.CameraMinZoomDistance = 0.5
 	if firstPerson then
-		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = 0.5
 	else
 		player.CameraMaxZoomDistance = Cam.ThirdPersonDist + 2
@@ -175,6 +175,7 @@ end
 -- the third person camera this far back for a while (nil = the usual)
 function Juice.standBack(dist: number?)
 	if dist and not firstPerson then
+		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = dist + 2
 		player.CameraMinZoomDistance = dist - 2
 	else

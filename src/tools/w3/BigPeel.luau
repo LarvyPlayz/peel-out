@@ -41,7 +41,7 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- him
 	local S = 1.12
-	local RINGR, RINGY = 13 * S, 24 * S -- where his arms grow
+	local RINGR, RINGY = 12.9 * S, 22.9 * S -- where his arms grow
 	local at = cf(0, 0, 0, 180) -- he faces the way you come
 	local king = W.group("KingPeel", at)
 	local function piece(asset: string, name: string, x: number, y: number, z: number, rot: CFrame?, parent: Instance?)
@@ -49,17 +49,17 @@ return function(W, _fetch)
 		m.Name = name
 		return m
 	end
-	local EYE, BROW, MOUTH = V(4.7, 43.5, -7.2), V(4.9, 48.9, -9.4), V(0, 34, -10.9) -- king7.py
+	local EYE, BROW, MOUTH = V(4.3, 43.5, -6.9), V(4.7, 48.7, -8.5), V(0, 34, -10.95) -- king7.py
 	piece("G8_KingBody", "Body", 0, 0, 0)
 	for _, k in { -1, 1 } do
 		local side = if k < 0 then "L" else "R"
 		piece("G8_KingEye", "Eye" .. side, EYE.X * k, EYE.Y, EYE.Z)
 		piece("G8_KingLid", "Lid" .. side, EYE.X * k, EYE.Y, EYE.Z)
-		piece("G8_KingBrow", "Brow" .. side, BROW.X * k, BROW.Y, BROW.Z)
+		piece("G8_KingBrow", "Brow" .. side, BROW.X * k, BROW.Y, BROW.Z, CFrame.Angles(0, math.rad(-27) * k, 0))
 	end
 	piece("G8_KingShut", "Shut", MOUTH.X, MOUTH.Y, MOUTH.Z)
 	piece("G8_KingOpen", "Open", MOUTH.X, MOUTH.Y, MOUTH.Z)
-	piece("G8_KingCrown", "Crown", 0, 52.6, 0)
+	piece("G8_KingCrown", "Crown", 0, 54, 0)
 	for i = 1, 5 do
 		local arm = W.group("Arm" .. i, at, king)
 		local c = at * CFrame.Angles(0, math.rad((i - 1) * 72), 0) * CFrame.new(0, RINGY, -RINGR) * CFrame.Angles(math.rad(48), 0, 0)
@@ -75,15 +75,15 @@ return function(W, _fetch)
 		local b = W.boomer("Alarm", cf(i * 12 - 18, 1, 40), { Held = true, Fuse = 11, Range = 400 })
 		b.Name, b.Parent = "Boomer" .. i, king
 	end
-	for k, v in { Radius = 64, HingeR = RINGR, HingeY = RINGY, Seg = 17 * S, Len = 49 * S, Top = 55 * S } do king:SetAttribute(k, v) end
+	for k, v in { Radius = 62, HingeR = RINGR, HingeY = RINGY, Seg = 17 * S, Len = 49 * S, Top = 55 * S } do king:SetAttribute(k, v) end
 	game:GetService("CollectionService"):AddTag(king, "KingPeel")
-	part("KingCore", cf(0, 12 * S, 0) * CFrame.Angles(0, 0, PI / 2), V(24 * S, 26 * S, 26 * S), "FFFFFF", nil, { Shape = Enum.PartType.Cylinder, Transparency = 1, CastShadow = false })
+	part("KingCore", cf(0, 12 * S, 0) * CFrame.Angles(0, 0, PI / 2), V(24 * S, 26 * S, 26 * S), "FFFFFF", nil, { Shape = Enum.PartType.Cylinder, Transparency = 1, CastShadow = false }).Parent = king
 	W.light(part("KingLight", cf(0, 34, 58), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "FFE9C4", 60, 1.1)
 
 	---------------------------------------------------------------- what he took
-	W.bunch("king", "The Big Peel", "Wake him up. Then put him back to sleep", 0, 6, 27, { view = V(0.2, 0.2, 1) })
-	W.bunch("clean", "Not a Scratch", "Beat him with all four hearts", -14, 6, 25, { view = V(-0.2, 0.2, 1) })
+	W.bunch("king", "The Big Peel", "Wake him up. Then put him back to sleep", 0, 6, 27, { view = V(0.2, 0.2, 1), revealBy = "King" })
+	W.bunch("clean", "Not a Scratch", "Beat him with all four hearts", -14, 6, 25, { view = V(-0.2, 0.2, 1), revealBy = "King" })
 	W.bunch("fling", "Frequent Flyer", "Be standing on his arm when he wants it back", 0, 99, 0)
-	W.bunch("loot", "He Had It Coming", "The hill of stolen things has a top", -100, 18, -34)
+	W.bunch("loot", "He Had It Coming", "The hill of stolen things has a top", -100, 16, -34)
 	return W.done()
 end

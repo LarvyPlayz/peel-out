@@ -202,6 +202,7 @@ local function stop(fling: Vector3?)
 	RideBody.stop(s.body, fling)
 end
 Juice.ResetFired.Event:Connect(function() stop(nil) end)
+player:GetAttributeChangedSignal("InCourse"):Connect(function() stop(nil) end)
 
 local function startPad(): BasePart?
 	local maps, id = workspace:FindFirstChild("Maps"), player:GetAttribute("InCourse")
@@ -268,7 +269,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 		Juice.standBack(if towed then 26 else nil)
 	end
 	if tow then
-		if clock - jumpAt < 0.15 or clock - dashAt < 0.15 then
+		if clock - jumpAt < 0.15 or clock - dashAt < 0.15 or (tow.at - root.Position).Magnitude > 50 then -- let go, or you were taken somewhere else
 			jumpAt = -math.huge
 			tow.drop()
 		else

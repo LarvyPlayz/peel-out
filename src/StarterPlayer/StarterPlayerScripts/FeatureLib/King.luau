@@ -39,8 +39,9 @@ Pop.edge(card)
 Pop.text(card, "KING PEEL", 24, { Position = UDim2.fromOffset(0, 8), TextColor3 = Pop.GOLD })
 local crowns = Pop.text(card, "", 24, { Position = UDim2.fromOffset(0, 34) })
 local hearts = Pop.text(card, "", 18, { Position = UDim2.fromOffset(0, 64) })
-Pop.new("UIScale", { Scale = clamp(workspace.CurrentCamera.ViewportSize.Y / 760, 0.62, 1.15) }, card)
+local fit = Pop.new("UIScale", {}, card)
 local function score(s: any)
+	fit.Scale = clamp(workspace.CurrentCamera.ViewportSize.Y / 640, 0.7, 1.5)
 	crowns.Text = string.rep("👑", ROUNDS - s.round) .. string.rep("💥", s.round)
 	hearts.Text = string.rep("❤️", s.hearts) .. string.rep("🖤", HEARTS - s.hearts)
 end
@@ -74,12 +75,25 @@ local function pose(a: any, p: { number }, rate: number, yaw: number?)
 	a.goal, a.rate, a.aim = p, rate, yaw
 end
 
+-- the two bunches he keeps for himself: nobody sees them while he is in one piece
+local function prizes(s: any, on: boolean)
+	for _, key in { "king", "clean" } do
+		local b = Lock.find(s.m, key)
+		if b then
+			b:SetAttribute("Revealed", on)
+			Lock.set(b, not on or key == "clean" and not s.clean)
+			show(b, on and (key == "king" or s.clean))
+			local hl = b:FindFirstChildWhichIsA("Highlight", true)
+			if hl then hl.Enabled = on end
+		end
+	end
+end
 local function reset(s: any)
 	s.mode, s.t, s.round, s.hearts, s.clean, s.act, s.acts = "asleep", 0, 0, HEARTS, true, nil, {}
 	s.yaw, s.hop, s.lid, s.brow, s.shout, s.hurtAt, s.bend = 0, 0, 1, 0, false, 0, 0
 	for i, a in s.arms do
 		pose(a, IDLE, 4)
-		a.yaw = rad((i - 1) * 72)
+		a.yaw = rad((i - 1) * 72 + 36)
 		solid(a, false)
 	end
 	for _, m in s.big do show(m, true) end
@@ -89,8 +103,9 @@ local function reset(s: any)
 	table.clear(s.waves)
 	for _, b in s.stars do show(b, false) end
 	s.bubble.Enabled, s.low.Enabled, gui.Enabled = false, false, false
-	Lock.set(Lock.find(s.m, "king"), true)
-	Lock.set(Lock.find(s.m, "clean"), true)
+	me:SetAttribute("BossFight", nil)
+	prizes(s, false)
+	if s.core then s.core.CanCollide = true end
 end
 
 ---------------------------------------------------------------- getting hurt
@@ -323,6 +338,7 @@ end
 local function finale(s: any, F: any)
 	s.mode, s.t = "over", 0
 	gui.Enabled = false
+	me:SetAttribute("BossFight", nil)
 	for _, b in s.stars do show(b, false) end
 	local home = s.base
 	local head = s.foot + UP * s.top * 0.8
@@ -340,6 +356,7 @@ local function finale(s: any, F: any)
 			Cutaway.wait(0.07)
 		end
 		s.gone, s.shake = true, 0
+		if s.core then s.core.CanCollide = false end
 		for _, m in s.big do show(m, false) end
 		show(s.small, true)
 		Sfx.cue("burst")
@@ -367,6 +384,7 @@ local function finale(s: any, F: any)
 		s.small:ScaleTo(1)
 		s.small:PivotTo(home)
 		Sfx.cue("pot")
+		if F.root then F.root.CFrame = CFrame.lookAt((home * CFrame.new(-5, 3.2, -16)).Position, s.foot + UP * 3.2) end
 		-- and there he is
 		setView(function(t: number) return CFrame.lookAt((home * CFrame.new(2.4, 3.2, -10 + t * 0.9)).Position, s.foot + UP * 2.3), 40 end)
 		Cutaway.wait(0.9)
@@ -382,8 +400,9 @@ local function finale(s: any, F: any)
 	s.mode = "small"
 	Juice.standBack(nil)
 	Juice.addMove("king")
-	Lock.free(Lock.find(s.m, "king"), "EVERY LAST BANANA, BACK")
-	if s.clean then Lock.free(Lock.find(s.m, "clean"), "NOT A SCRATCH ON YOU") end
+	prizes(s, true)
+	Sfx.cue("unlock")
+	F.callout(if s.clean then "EVERY LAST BANANA. AND NOT A SCRATCH" else "EVERY LAST BANANA, BACK", Color3.fromHex("FFD43F"))
 end
 local function crowned(s: any, F: any)
 	s.round += 1
@@ -407,7 +426,7 @@ end
 local function wake(s: any)
 	s.mode, s.t = "waking", 0
 	task.spawn(function()
-		Cutaway.look(s.foot + UP * s.top * 0.62, { dist = 78, view = s.base.LookVector + Vector3.new(0.12, 0.02, 0), without = { s.m }, kind = "king", color = PURPLE }, "KING PEEL", function()
+		Cutaway.look(s.foot + UP * s.top * 0.68, { dist = 112, view = s.base.LookVector + Vector3.new(0.12, 0.02, 0), without = { s.m }, kind = "king", color = PURPLE }, "KING PEEL", function()
 			s.mode = "woken"
 			say(s, "wake", 3)
 			Sfx.cue("bricks", 0.7)
@@ -415,6 +434,7 @@ local function wake(s: any)
 		if s.mode ~= "woken" then return end
 		s.mode, s.t = "fight", 0
 		gui.Enabled = true
+		me:SetAttribute("BossFight", true)
 		score(s)
 		Juice.standBack(21)
 		plan(s)
@@ -445,6 +465,7 @@ return {
 			table.insert(s.big, a)
 		end
 		s.small = m:WaitForChild("Small", 10)
+		s.core = m:WaitForChild("KingCore", 10)
 		for i = 1, 2 do s.boomers[i] = m:WaitForChild("Boomer" .. i, 10) end
 		local function ghost(name: string, size: Vector3, color: Color3, shape: Enum.PartType?): Part
 			local p = Instance.new("Part")
@@ -464,23 +485,24 @@ return {
 			b.Parent = m
 			s.stars[i] = b
 		end
-		local function bubble(y: number): (any, any)
+		local function bubble(y: number, side: number): (any, any)
 			local post = Instance.new("Attachment")
 			post.WorldPosition, post.Parent = s.foot + UP * y, workspace.Terrain
-			local b = Pop.new("BillboardGui", { Name = "PopKingSays", Adornee = post, Size = UDim2.fromOffset(420, 60), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 400, ResetOnSpawn = false, Enabled = false }, (me :: any).PlayerGui)
+			local b = Pop.new("BillboardGui", { Name = "PopKingSays", Adornee = post, Size = UDim2.fromOffset(420, 60), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 400, ResetOnSpawn = false, Enabled = false, StudsOffset = Vector3.new(side, 0, 0) }, (me :: any).PlayerGui)
 			local f = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 48), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Pop.CREAM }, b)
 			Pop.round(f, 18)
 			Pop.new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, f)
 			return b, Pop.text(f, "", 24, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = Pop.GLASS })
 		end
-		s.bubble, s.words = bubble(s.top + 18)
-		s.low, s.lowWords = bubble(8)
+		s.bubble, s.words = bubble(s.top * 0.72, 24)
+		s.low, s.lowWords = bubble(8, 0)
 		-- Boomer asks these: is it near enough to him, and it went off
 		F.shared.king = {
 			near = function(p: Vector3): boolean
 				local r, y = from(s, p)
 				return s.mode == "fight" and r < s.hingeR + 7 and y > -4 and y < 30
 			end,
+			over = function(): boolean return s.mode ~= "fight" end, -- no bombs while he is talking
 			blast = function(p: Vector3)
 				if s.mode == "fight" and (from(s, p)) < s.hingeR + 12 then dizzy(s, F) end
 			end,
@@ -575,8 +597,8 @@ return {
 		for _, side in { "L", "R" } do
 			local k = if side == "L" then -1 else 1
 			put("Eye" .. side, if s.mode == "dizzy" and k < 0 then eyeTo:Inverse() else eyeTo)
-			put("Lid" .. side, CFrame.Angles(rad(-80) * s.lid, 0, 0))
-			put("Brow" .. side, CFrame.new(0, 1.6 * s.brow, 0) * CFrame.Angles(0, 0, k * rad(17) * s.brow))
+			put("Lid" .. side, CFrame.Angles(rad(32 - 112 * s.lid), 0, 0))
+			put("Brow" .. side, CFrame.new(0, 1.6 * s.brow, 0) * CFrame.Angles(0, 0, k * rad(-17) * s.brow))
 		end
 		put("Shut")
 		put("Open")
@@ -596,7 +618,7 @@ return {
 				local wave = if a.solid or a.rate >= 12 then 0 else (3 + q) * math.sin(now * (1.5 + i * 0.13) + i * 1.9 - q * 0.8)
 				a.cur[q] += (a.goal[q] + wave - a.cur[q]) * e
 			end
-			a.yaw += turn(a.yaw, a.aim or s.yaw + rad((i - 1) * 72)) * (if a.aim then 1 - math.exp(-math.max(a.rate, 9) * dt) else 1 - math.exp(-3 * dt))
+			a.yaw += turn(a.yaw, a.aim or s.yaw + rad((i - 1) * 72 + 36)) * (if a.aim then 1 - math.exp(-math.max(a.rate, 9) * dt) else 1 - math.exp(-3 * dt))
 			local c = s.base * CFrame.new(0, s.hop, 0) * CFrame.Angles(0, a.yaw, 0) * CFrame.new(0, s.hingeY, -s.hingeR) * CFrame.Angles(rad(a.cur[1]), 0, 0)
 			a.A:PivotTo(c)
 			c *= CFrame.new(0, 0, -s.seg) * CFrame.Angles(rad(a.cur[2]), 0, 0)

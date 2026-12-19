@@ -598,6 +598,12 @@ local function walk(dt: number)
 		if not gateOpen(g) and s > g.s - 7 and s < g.s + 7 then
 			s = if along <= g.s then g.s - 7 else g.s + 7
 			v = 0
+			if push < -0.3 and along > g.s then -- you came into that world another way (a door in Peelhaven): he lets you out from behind
+				g.down = 1
+				seenRemote:FireServer("gate_" .. g.world)
+				player:SetAttribute("Seen_gate_" .. g.world, true)
+				refresh()
+			end
 			if push > 0.3 and along <= g.s and os.clock() - blockedAt > 2.6 then
 				blockedAt = os.clock()
 				local need = worlds[l.def.gate]

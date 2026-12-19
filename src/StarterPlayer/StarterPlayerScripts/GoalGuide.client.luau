@@ -94,7 +94,7 @@ local function refresh()
 			TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end
 	end
-	gui.Enabled = target ~= nil and not player:GetAttribute("WorldMenuOpen")
+	gui.Enabled = target ~= nil and not player:GetAttribute("WorldMenuOpen") and not player:GetAttribute("BossFight")
 	pill.Visible = Card.owner() == nil -- the puzzle in front of you comes first
 end
 task.spawn(function()

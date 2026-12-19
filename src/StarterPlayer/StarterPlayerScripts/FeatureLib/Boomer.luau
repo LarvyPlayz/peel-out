@@ -83,6 +83,11 @@ return {
 			s.mode, s.t, s.from, s.p = "fly", 0, to[1], to[2]
 			show(s.calm, true)
 		end
+		if s.m:GetAttribute("Held") and (s.mode == "fly" or s.mode == "lit") and F.shared.king and F.shared.king.over() then
+			F.puff(s.p + UP * 2, nil, 12)
+			home(s)
+			return
+		end
 		if s.mode == "fly" then
 			local u = math.min(s.t / 0.85, 1)
 			s.calm:PivotTo(CFrame.new(s.from:Lerp(s.p, u) + UP * 26 * 4 * u * (1 - u)) * CFrame.Angles(u * 9, 0, 0))
