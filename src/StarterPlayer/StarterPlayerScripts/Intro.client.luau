@@ -22,6 +22,10 @@ if player:GetAttribute("IntroSeen") ~= false or player:GetAttribute("SkipStartMe
 	return
 end
 
+-- on phones Roblox may play its own ad while the game loads (it pays, and costs the player nothing): the film waits for them to be really here
+t0 = os.clock()
+while (player :: any).Presence == (Enum :: any).PlayerPresence.Loading and os.clock() - t0 < 90 do task.wait(0.1) end
+
 local Pop = require(script.Parent:WaitForChild("Pop"))
 local Sfx = require(script.Parent:WaitForChild("Sfx")) :: any
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
@@ -38,7 +42,7 @@ local WORLDS = {
 	{ at = Vector3.new(2400, 220, 6000), cam = Vector3.new(-92, 13, 34), look = Vector3.new(-50, 7, -8), drop = Vector3.new(-52, 3, -2), light = "GIANTROOM", name = "THE GIANT ROOM" },
 	{ at = Vector3.new(9000, 200, 6000), cam = Vector3.new(-24, 14, 152), look = Vector3.new(2, 7, 104), drop = Vector3.new(-5, 4, 112), light = "JUNGLE", name = "EMERALD CANOPY" },
 	{ at = Vector3.new(12000, 200, 6000), cam = Vector3.new(-34, 13, 288), look = Vector3.new(4, 9, 226), drop = Vector3.new(0, 6, 238), light = "ISLES", name = "TIDEPEEL ISLES" },
-	{ at = Vector3.new(2400, 260, 11000), cam = Vector3.new(-20, 11, 27), look = Vector3.new(2, 6, -10), drop = Vector3.new(0, 3, -4), light = "STARLIGHT", name = "STARLIGHT PIPEWAY" },
+	{ at = Vector3.new(2400, 260, 11000), cam = Vector3.new(14, 12, 22.2), look = Vector3.new(0, 6, -2), drop = Vector3.new(0, 3, -4), light = "STARLIGHT", name = "STARLIGHT PIPEWAY" },
 }
 local SLIP_Z = 118
 player:SetAttribute("Intro", true)
@@ -256,8 +260,9 @@ local ok, why = pcall(function()
 	player:SetAttribute("PreviewLighting", nil)
 	rain, flying = nil, false
 	for _, b in bananas do b.m.Parent = nil end
-	-- 6: flat on his back
+	-- 6: flat on his back. The cart has rolled on: it used to stand between him and the camera
 	clear()
+	haul, tip = SLIP_Z - 46, 0
 	shot(function(t) return pos + Vector3.new(0, 9.5 - t * 0.8, 1.7), pos + Vector3.new(0, 0.9, 1.71), 46, Vector3.zAxis end) -- straight down at him
 	beat(0.7)
 	big("bro.", 0.5, 0.8, 80, Pop.CREAM)

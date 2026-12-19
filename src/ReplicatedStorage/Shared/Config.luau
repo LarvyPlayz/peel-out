@@ -387,6 +387,8 @@ Config.Music = {
 		GiantRoom = 9039543444, -- "Playing it Straight (c)": pizzicato strings, mallets and vibes, up to no good
 		VinewildCanopy = 1847430117, -- "African Encounter": three balaphones in conversation, light and bouncy
 		StarlightPipeway = 1839930857, -- "Sparkle Breeze (b)": carefree synth pop, glowing textures
+		TidepeelIsles = 9038114208, -- "Flirty Flutter": dainty flutes and bubbly clarinets
+		BigPeel = 9045540328, -- "Primetime Cartoon - 60": zany, bouncy orchestra that takes him exactly as seriously as he deserves
 	},
 	Volume = 0.5,
 	Fade = 1.5, -- s: crossfade between tracks
@@ -409,6 +411,7 @@ Config.Hints = {
 	HintSeenGap = 0.5, -- s: server rate limit on HintSeen per player
 	List = {
 		{ id = "intro", name = "Intro", text = "" }, -- never shown as a card: Intro.client marks its film as seen here
+		{ id = "gate_VinewildCanopy", name = "Gate", text = "" }, { id = "gate_TidepeelIsles", name = "Gate", text = "" }, { id = "gate_StarlightPipeway", name = "Gate", text = "" }, { id = "gate_BigPeel", name = "Gate", text = "" }, -- fed on the world map
 		{ id = "sprint", name = "Sprint", text = "{sprint} to sprint" },
 		{ id = "jump", name = "Jump", text = "Press {jump} to jump" },
 		{ id = "slide", name = "Slide", text = "Hold {slide} while running to slide" },
@@ -478,7 +481,7 @@ Config.Features = {
 	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
 	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
 	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
-	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8, Up = 68 }, -- crest ride after the initial launch
+	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8 }, -- only FeatureMath's self-test still reads it: FeatureLib/Geyser keeps its own clock
 	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
 }
 
@@ -580,26 +583,41 @@ Config.PeelPops.Kinds.AnchorLash = { name = "Anchor Lash", duration = 14, color 
 Config.Worlds = {
 	{ id = "GiantRoom", name = "The Giant Room", prefix = "GR_", need = 0, total = 16 },
 	{ id = "VinewildCanopy", name = "Emerald Canopy", prefix = "VW_", need = 4, total = 15 },
-	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 14 },
-	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 16 },
+	{ id = "TidepeelIsles", name = "Tidepeel Isles", prefix = "TI_", need = 10, total = 18 },
+	{ id = "StarlightPipeway", name = "Starlight Pipeway", prefix = "SP_", need = 18, total = 19 },
+	{ id = "BigPeel", name = "The Big Peel", prefix = "BP_", need = 40, total = 4 }, -- the boss: more than half of everything there is
 } :: { { id: string, name: string, prefix: string, need: number, total: number } }
 Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
-	Images = { GiantRoom = "rbxassetid://82474611449455", VinewildCanopy = "rbxassetid://83971869242017", TidepeelIsles = "rbxassetid://105905772548000", StarlightPipeway = "rbxassetid://133601059575773" },
+	Origin = Vector3.new(-4000, 200, 4000), -- Maps.WorldMap (tools/w3/WorldMap), walked by WorldMap.client
+	Images = { GiantRoom = "rbxassetid://82474611449455", VinewildCanopy = "rbxassetid://83971869242017", TidepeelIsles = "rbxassetid://105905772548000", StarlightPipeway = "rbxassetid://133601059575773" }, -- Race.client
+	-- the stops that are not worlds. Flat = a world's 2D stage, by the name of its Spot (tools/w3 W.spot); bunch = the one it guards
+	Stops = {
+		shop = { title = "Kevin's Stall", subtitle = "Everything fell off a truck. He was driving", go = "SHOP" },
+		gifts = { title = "The Gift Tree", subtitle = "Grows something every few minutes. Do not ask", go = "SHAKE" },
+		lobby = { title = "Peelhaven", subtitle = "The plaza. Other people are there", go = "VISIT" },
+	},
+	Flat = {
+		ToyTheatre = { title = "Standing Ovation", subtitle = "Paper Kevin, paper sea, real splinters", stars = 1, bunch = "GR_theatre" },
+		BarkWalk = { title = "The Bark Walk", subtitle = "Round and round the old tree, and up", stars = 2, bunch = "VW_bark" },
+		Bottle = { title = "Message in a Bottle", subtitle = "It says: do not swim in here", stars = 3, bunch = "TI_bottle" },
+		StarChart = { title = "Star Chart", subtitle = "Every star pulls its own way", stars = 4, bunch = "SP_chart" },
+	},
 	Flagships = {
-		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
-		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
-		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 14 },
-		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 16 },
-	} :: { { id: string, title: string, subtitle: string, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
+		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", stars = 1, difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
+		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
+		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 18 },
+		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 19 },
+		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING", goldPrefix = "BP_", goldTotal = 4 },
+	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
-Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8 } -- FeatureLib/Stage2D, stage units
+Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31 } -- FeatureLib/Stage2D, stage units
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
-Config.Fish = { Speed = 44, Dash = 82, Leap = 58, LandTime = 3.5, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; LandTime s on dry land and you are a monkey again
+Config.Fish = { Speed = 44, Dash = 82, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again
 Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
-Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
+Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Bounce = 44, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {
 	name = "The Giant Room",
 	bananas = 15,
@@ -643,6 +661,8 @@ registerCourse("Flickerweave", 25, 165, 220, 300, 420)
 -- World rework (2026-12-18): new routes, so old times no longer count. shortcut: medal times are route estimates, retune from real laps.
 registerCourse("TidepeelIsles", 20, 160, 220, 310, 480)
 Config.Menu.Names.TidepeelIsles = "Tidepeel Isles"
+registerCourse("BigPeel", 40, 110, 150, 210, 400)
+Config.Menu.Names.BigPeel = "The Big Peel"
 for _, id in { "GiantRoom", "VinewildCanopy", "StarlightPipeway", "TidepeelIsles" } do Config.MapVersion[id] = 4 end -- bunches moved
 Config.Medals.GiantRoom = { Rainbow = 150000, Gold = 210000, Silver = 300000, Bronze = 480000 }
 Config.Medals.VinewildCanopy = { Rainbow = 110000, Gold = 150000, Silver = 210000, Bronze = 360000 }

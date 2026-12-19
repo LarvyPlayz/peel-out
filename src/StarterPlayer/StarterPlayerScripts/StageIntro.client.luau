@@ -19,6 +19,8 @@ local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local BodyPose = require(Scripts:WaitForChild("BodyPose"))
 local Smash = require(Scripts:WaitForChild("FeatureLib"):WaitForChild("Smash")) :: any
+local Cutaway = require(Scripts:WaitForChild("Cutaway")) :: any
+local Peelway = require(Scripts:WaitForChild("FeatureLib"):WaitForChild("Peelway")) :: any
 
 local player = Players.LocalPlayer
 local OWNER = "StageIntro"
@@ -190,7 +192,11 @@ local function play(id: string)
 		if g:IsA("ScreenGui") and g ~= gui and g.Enabled and g.Name ~= "Loading" and not string.match(g.Name, "^Pop") then covered[g], g.Enabled = true, false end
 	end
 	local here = root()
-	if here then here.Anchored = true end
+	local bud = Peelway.homeOf(map) -- you came by Peelway: you wait in it
+	if here then
+		here.Anchored = true
+		if bud then here.CFrame = Peelway.inside(bud) end
+	end
 
 	local title = Pop.text(hold, string.upper(data.title), 92, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(1400, 110), TextColor3 = Pop.GOLD }, true)
 	local sub = Pop.text(hold, data.line, 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromOffset(1200, 40) }, true)
@@ -217,11 +223,18 @@ local function play(id: string)
 	hold:ClearAllChildren()
 	skip.Visible = false
 	for i, y in { 0, 1 } do Pop.tween(bars[i], SWOOP, { Position = UDim2.fromScale(0, if y == 0 then -0.1 else 1.1) }, Enum.EasingStyle.Quad) end
-	from, fromFov = workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView
+	-- the swoop starts near you, from a spot with a clear way in: a straight glide from the last shot went through whatever stood between
+	local me = root()
+	if me then
+		local f = Vector3.new(me.CFrame.LookVector.X, 0, me.CFrame.LookVector.Z).Unit
+		local off = Cutaway.vantage(me.Position + Vector3.yAxis * 2, 34, nil, { player.Character :: any }, -f + Vector3.yAxis * 0.4)
+		from, fromFov = CFrame.lookAt(me.Position + Vector3.yAxis * 2 + off, me.Position + Vector3.yAxis * 2), 58
+	end
 	cut, t = #shots + 1, if skipped then SWOOP * 0.45 else 0
 	while t < SWOOP and token == my do task.wait() end
 	uncover()
 	finish()
+	if bud then Peelway.burst(bud) end
 	if token == my then Sfx.cue("go") end
 end
 
@@ -232,7 +245,9 @@ Juice.ResetFired.Event:Connect(function() skipped = true end)
 
 local function arrive()
 	local id = player:GetAttribute("InCourse")
-	if typeof(id) == "string" and Data[id] and player:GetAttribute("SkipStartMenu") ~= true then
+	local spot = player:GetAttribute("ArriveAt") ~= nil -- straight to the door of a 2D stage: no fly-over
+	player:SetAttribute("ArriveAt", nil)
+	if typeof(id) == "string" and Data[id] and not spot and player:GetAttribute("SkipStartMenu") ~= true then
 		local ok, why = pcall(play, id)
 		if not ok then
 			warn("[StageIntro]", why)

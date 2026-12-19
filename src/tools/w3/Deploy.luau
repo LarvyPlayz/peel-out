@@ -138,7 +138,7 @@ function modes.look()
 		v.Parent = MS
 	end
 	for name, tile in { L2_Bark = 22, L2_Planks = 14, L2_Bronze = 12 } do (MS :: any)[name].StudsPerTile = tile end
-	for name, from in { PeelSkin = { "G4_Peel", 0.6 }, LooseBanana = { "K_Banana", 1.25 }, Bunch = { "K_Bunch", 1 }, FishKevin = { "E_FishKevin", 1.15 }, FishKevinTail = { "E_FishKevinTail", 1.15 }, IntroCart = { "I_Cart", 1 },
+	for name, from in { PeelSkin = { "G4_Peel", 0.6 }, LooseBanana = { "K_Banana", 1.25 }, Bunch = { "K_Bunch", 1 }, FishKevin = { "E_FishKevin", 1.15 }, FishKevinTail = { "E_FishKevinTail", 1.15 }, Shrimp = { "T7_Shrimp", 1 }, StarBit = { "T7_StarBit", 1 }, IntroCart = { "I_Cart", 1 },
 		IntroWheel = { "I_CartWheel", 1 }, IntroPile = { "I_BunchPile", 1 } } do
 		local m = SS.W3Assets[from[1]]:Clone()
 		m.Name = "body"
@@ -186,6 +186,60 @@ function modes.look()
 	end
 	handsIn.Parent = RS.Assets
 	return "look done"
+end
+
+-- Flies every authored shot (StageIntros, the world cards of the Intro) and says where the camera would touch something you can see, or where
+-- something stands in front of what it is showing. Run after a map is rebuilt: "no shot clips" is the only good answer.
+function modes.shots(only: string?)
+	local out, all = {}, {}
+	for id, d in fetch("ReplicatedStorage/Shared/StageIntros") do
+		for i, s in d.shots do table.insert(all, { map = id, name = id .. " shot " .. i, o = d.origin, at = s.at, via = s.via, to = s.to or s.at, look = s.look, lookTo = s.lookTo or s.look }) end
+	end
+	local function v(t: string): Vector3
+		local n = string.split(t, ",")
+		return Vector3.new(tonumber(n[1]), tonumber(n[2]), tonumber(n[3]))
+	end
+	for at, cam, look, name in code.src.StarterPlayerScripts["Intro"].Source:gmatch('{ at = Vector3.new%((.-)%), cam = Vector3.new%((.-)%), look = Vector3.new%((.-)%).-name = "(.-)"') do
+		local c, l = v(cam), v(look)
+		table.insert(all, { name = "Intro, " .. name, o = v(at), at = c, to = c + (l - c).Unit * 6, look = l, lookTo = l })
+	end
+	local eye = Instance.new("Part")
+	eye.Shape, eye.Size, eye.Anchored, eye.CanCollide, eye.CanQuery, eye.Transparency, eye.Parent = Enum.PartType.Ball, Vector3.one * 3.4, true, false, false, 1, workspace
+	local woken = {}
+	for _, d in workspace.Maps:GetDescendants() do
+		if d:IsA("BasePart") and not d.CanQuery and d.Transparency < 0.3 then d.CanQuery = true table.insert(woken, d) end
+	end
+	local function solid(q: Instance): boolean return q:IsA("Terrain") and true or q:IsA("BasePart") and q.Transparency < 0.3 end
+	local ok, why = pcall(function()
+		for _, s in all do
+			if only and s.map ~= only and not string.find(s.name, only, 1, true) then continue end
+			local bad: { [string]: string } = {}
+			for k = 0, 20 do
+				local u = k / 20
+				local p = s.o + (if s.via then s.at:Lerp(s.via, u):Lerp(s.via:Lerp(s.to, u), u) else s.at:Lerp(s.to, u))
+				local l = s.o + s.look:Lerp(s.lookTo, u)
+				eye.Position = p
+				for _, q in workspace:GetPartsInPart(eye) do if solid(q) then bad["touches " .. q.Parent.Name] = bad["touches " .. q.Parent.Name] or ("%.2f"):format(u) end end
+				local skipping: { Instance } = {}
+				local ray = RaycastParams.new()
+				for _ = 1, 6 do
+					ray.FilterDescendantsInstances = skipping
+					local hit = workspace:Raycast(p, l - p, ray)
+					if not hit then break end
+					if solid(hit.Instance) then
+						if hit.Distance < (l - p).Magnitude * 0.45 then bad["behind " .. hit.Instance.Parent.Name] = ("%.2f, %d of %d studs"):format(u, hit.Distance, (l - p).Magnitude) end
+						break
+					end
+					table.insert(skipping, hit.Instance)
+				end
+			end
+			for what, u in bad do table.insert(out, ("%s: %s at %s"):format(s.name, what, u)) end
+		end
+	end)
+	for _, d in woken do d.CanQuery = false end
+	eye:Destroy()
+	assert(ok, why)
+	return if #out == 0 then "no shot clips" else table.concat(out, "\n")
 end
 
 function modes.build(name: string)

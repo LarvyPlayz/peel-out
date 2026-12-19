@@ -22,7 +22,7 @@ return {
 			{ t = 1.8, at = V(66, 11.5, 152), to = V(65, 10.5, 149), look = V(58.5, 8, 131), lookTo = V(59, 8, 126), fov = 56, ease = "lin", text = "SLIDE THROUGH HEAVY STUFF",
 				act = { kind = "slide", path = { V(56.6, 4, 154), V(62, 4, 100) }, from = 0.35, time = 1.2, smash = "LogBoards" } },
 			{ t = 1.8, at = V(34, 30, -54), to = V(44, 26, -60), look = V(96, 12, -92), fov = 58, text = "WAKE THE TOMB" },
-			{ t = 1.8, at = V(70, 208, 80), to = V(44, 196, 52), look = V(0, 174, 0), fov = 60, text = "GET ALL THE WAY UP" },
+			{ t = 1.8, at = V(94, 188, 18), to = V(86, 189, -20), look = V(0, 176, 4), fov = 40, text = "GET ALL THE WAY UP" },
 		},
 	},
 	TidepeelIsles = {
@@ -30,7 +30,7 @@ return {
 		shots = {
 			{ t = 2.8, at = V(-150, 70, 300), to = V(-40, 46, 270), look = V(0, 46, -30), lookTo = V(0, 40, -30), fov = 64 },
 			{ t = 1.9, at = V(44, 9, 222), to = V(40, 8, 216), look = V(26, 4, 204), fov = 56, text = "EAT THE FRUIT. BE THE FISH" },
-			{ t = 1.9, at = V(-110, 44, 140), to = V(-128, 36, 124), look = V(-176, 22, 62), fov = 60, text = "THERE'S A STORM IN A BOTTLE" },
+			{ t = 2.2, at = V(-116, -50, 176), to = V(-140, -62, 184), look = V(-176, -84, 206), lookTo = V(-182, -86, 208), fov = 64, text = "GO DOWN. THEN GO FURTHER DOWN" },
 			{ t = 1.8, at = V(60, 118, 70), to = V(40, 108, 46), look = V(0, 82, -30), fov = 60, text = "TAKE THE CASTLE" },
 		},
 	},
@@ -40,8 +40,16 @@ return {
 			{ t = 2.6, at = V(-104, 96, 96), to = V(-54, 38, 74), look = V(30, 70, -215), lookTo = V(10, 58, -215), fov = 64 },
 			{ t = 1.8, at = V(-8, 24, -62), to = V(-26, 34, -58), look = V(-50, 4, -98), fov = 58, text = "RUN RIGHT ROUND PLANETS" },
 			{ t = 1.8, at = V(58, 20, 46), to = V(74, 17, 42), look = V(104, 8, 2), fov = 60, text = "FALL UPWARDS" },
-			{ t = 1.9, at = V(-92, 40, -166), to = V(-134, 20, -202), look = V(-150, 16, -214), lookTo = V(-156, 12, -220), fov = 60, text = "SWIM IN THE SKY" },
+			{ t = 1.9, at = V(-92, 62, -196), to = V(-128, 40, -206), look = V(-172, 20, -228), lookTo = V(-176, 18, -232), fov = 60, text = "SWIM IN THE SKY" },
 			{ t = 1.7, at = V(-112, 138, -160), to = V(-146, 130, -180), look = V(-200, 122, -205), fov = 58, text = "LIGHT THE GREAT STAR" },
+		},
+	},
+	BigPeel = {
+		title = "The Big Peel", line = "He has the rest of them. He is lying on them.", origin = V(9000, 300, 11000),
+		shots = {
+			{ t = 2.8, at = V(-120, 70, 150), to = V(-78, 44, 128), look = V(0, 22, 20), lookTo = V(0, 30, 0), fov = 60 },
+			{ t = 1.9, at = V(-58, 34, 40), to = V(-62, 30, 26), look = V(-100, 2, -34), fov = 56, text = "EVERYTHING HE EVER TOOK" },
+			{ t = 2.1, at = V(14, 40, 66), to = V(9, 43, 56), look = V(0, 46, 0), fov = 50, ease = "lin", text = "DO NOT WAKE HIM" },
 		},
 	},
 } :: { [string]: any }

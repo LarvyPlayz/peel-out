@@ -1,10 +1,13 @@
 --!strict
 -- Gravity that follows the ground (tag "GravityField"): little planets you run all the way round (Kind "Planet") and the inside of a
 -- giant curve you run up, over and upside down (Kind "Loop"). There is no switch to hit: your own feet decide which way is down.
+-- Kind "Spine": a long thing you run round anywhere along it, like a planet drawn out along a line (the banana planet). Children "S1".."Sn"
+-- (attachments, down its middle), each with attribute R = how thick it is there.
 -- Kind "Box": a block of air (Frame, Size) in which down is simply the other way (or any way): Frame's UpVector is up. Walk in and you fall up.
 -- Attributes: Kind, Reach (how far above the surface it holds you), Radius;  Planet: Center;  Loop: Frame (CFrame: position = centre,
 -- X = axis, surface point(angle) = centre + R (-Y cos + -Z sin)), HalfWidth, FromDeg, ToDeg.
 -- Rides on RideBody like the other rides ("Ride" = "Gravity") but lets go at once when another ride wants you (RideBody.release).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,7 +21,7 @@ local C = Config.GravityField
 local OWNER = "Gravity"
 local LOOP_IN, LOOP_OUT = math.rad(14), math.rad(7) -- below this the loop is just floor: ordinary movement has it
 
-type Field = { m: Model, planet: boolean, box: Vector3?, center: Vector3, frame: CFrame, radius: number, reach: number, half: number, from: number, to: number, keepAlive: boolean, cooldown: number }
+type Field = { m: Model, planet: boolean, box: Vector3?, center: Vector3, frame: CFrame, radius: number, reach: number, half: number, from: number, to: number, spine: { { p: Vector3, r: number } }?, keepAlive: boolean, cooldown: number }
 type Active = {
 	f: Field, body: any, up: Vector3, camUp: Vector3, look: Vector3, pitch: number, vt: Vector3, vn: number, face: Vector3,
 	coyote: number, jumpAt: number, grounded: boolean, camFrom: CFrame, camT: number, eyes: boolean?,
@@ -48,6 +51,21 @@ end)
 
 -- up at p, height above the surface, and whether the field reaches p; angle = how far round a loop (0 = floor)
 local function read(f: Field, p: Vector3): (Vector3, number, boolean, number)
+	local sp = f.spine
+	if sp then
+		local best, at, r = math.huge, sp[1].p, sp[1].r
+		for i = 1, #sp - 1 do
+			local a, b = sp[i], sp[i + 1]
+			local ab = b.p - a.p
+			local u = math.clamp((p - a.p):Dot(ab) / ab:Dot(ab), 0, 1)
+			local q = a.p + ab * u
+			local rr = a.r + (b.r - a.r) * u
+			local d = (p - q).Magnitude - rr
+			if d < best then best, at, r = d, q, rr end
+		end
+		local d = p - at
+		return if d.Magnitude > 0.01 then d.Unit else Vector3.yAxis, d.Magnitude - r, best < f.reach, 0
+	end
 	if f.planet then
 		local d = p - f.center
 		local alt = d.Magnitude - f.radius
@@ -67,6 +85,11 @@ do -- the two formulas above, checked once
 	assert(up.Y > 0.99 and math.abs(alt - 3) < 1e-3 and inside and math.abs(a) < 1e-3, "loop floor")
 	up, alt, inside, a = read(f, Vector3.new(0, 187, 0))
 	assert(up.Y < -0.99 and math.abs(alt - 3) < 1e-3 and math.abs(math.abs(a) - math.pi) < 1e-3, "loop ceiling")
+	local long = { spine = { { p = Vector3.zero, r = 5 }, { p = Vector3.new(0, 0, 40), r = 9 } }, reach = 12 } :: any
+	up, alt, inside = read(long, Vector3.new(0, 10, 20))
+	assert(up.Y > 0.99 and math.abs(alt - 3) < 1e-3 and inside, "half way along a spine")
+	up, alt = read(long, Vector3.new(0, 0, 52))
+	assert(up.Z > 0.99 and math.abs(alt - 3) < 1e-3, "round the end of it")
 	up, alt, inside, a = read(f, Vector3.new(0, 100, -87))
 	assert(up.Z > 0.99 and math.abs(a - math.pi / 2) < 1e-3, "loop wall is ahead")
 end
@@ -178,7 +201,18 @@ return {
 		end
 		local planet = at("Kind", "Planet") == "Planet"
 		local box = if at("Kind", "Planet") == "Box" then (at("Size", Vector3.one * 20) :: Vector3) / 2 else nil
-		return { m = m, planet = planet, box = box, center = at("Center", m:GetPivot().Position), frame = at("Frame", CFrame.identity), radius = at("Radius", 15), reach = at("Reach", 16),
+		local spine: { { p: Vector3, r: number } }? = nil
+		if at("Kind", "Planet") == "Spine" then
+			local list = {}
+			for i = 1, 60 do
+				local a = m:FindFirstChild("S" .. i, true)
+				if not a then break end
+				list[i] = { p = (a :: Attachment).WorldPosition, r = a:GetAttribute("R") or 8 }
+			end
+			assert(#list > 1, "Spine needs S1..Sn")
+			spine = list
+		end
+		return { m = m, planet = planet or spine ~= nil, spine = spine, box = box, center = at("Center", m:GetPivot().Position), frame = at("Frame", CFrame.identity), radius = at("Radius", 15), reach = at("Reach", 16),
 			half = at("HalfWidth", 12) + 1, from = math.rad(at("FromDeg", -20)), to = math.rad(at("ToDeg", 180)), keepAlive = false, cooldown = 0 } :: Field
 	end,
 	step = function(f: Field, _now: number, dt: number, F: any)
@@ -220,6 +254,12 @@ return {
 				a.vn = math.clamp((stand - hit.Distance) * 18, -16, 16)
 			else
 				a.vn = math.max(-70, a.vn - (if a.vn > 0 then C.Rise else C.Fall) * dt)
+			end
+			for _, pad in CollectionService:GetTagged("FieldBounce") do -- gumdrops: straight off the planet, and it lets you go a long way up
+				if a.vn <= 2 and (pad.Position - root.Position).Magnitude < 5 then
+					a.vn, grounded, a.coyote, a.jumpAt = C.Bounce, false, 0, now
+					Juice.triggerBounce(up * C.Bounce, "Trampoline")
+				end
 			end
 			a.grounded = grounded
 			Juice.gravityGrounded = grounded

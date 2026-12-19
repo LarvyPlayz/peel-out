@@ -53,6 +53,7 @@ dist.Parent = mark
 local GUIDED = 3
 local target: BasePart? = nil
 local count = 0
+local MINI: { [string]: string } = { Shrimp = "🦐", StarBit = "⭐" }
 local function refresh()
 	if player:GetAttribute("StageIntro") then
 		target, gui.Enabled = nil, false
@@ -61,12 +62,14 @@ local function refresh()
 	if Juice.getExternalCamera() == "Stage2D" then
 		target = nil
 		mark.Visible, gui.Enabled, pill.Visible = false, not player:GetAttribute("WorldMenuOpen"), true
-		pill.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Get all 3, then reach the other pipe"
-			elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick to run, A to jump"
-			else "A / D to run, Space to jump"
-		if player:GetAttribute("StageFlip") then pill.Text = "Jump turns gravity over" end
+		local touch, pad = UserInputService.PreferredInput == Enum.PreferredInput.Touch, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		local mode = player:GetAttribute("StageMode")
+		pill.Text = if mode == "flip" then "Jump turns gravity over"
+			elseif mode == "swim" then (if touch then "Swim! Jump to go up" elseif pad then "Stick to swim, B to dash" else "WASD to swim, C to dash")
+			elseif mode == "orbit" then (if touch then "Run right round. Jump to the next one" elseif pad then "Run right round, A to jump across" else "A / D to run right round, Space to jump across")
+			elseif touch then "Get all 3, then find the way out" elseif pad then "Stick to run, A to jump" else "A / D to run, Space to jump"
 		local minis = player:GetAttribute("StageMinis")
-		if minis then pill.Text = ("🍌 %d / 3   ·   "):format(minis) .. pill.Text end
+		if minis then pill.Text = ("%s %d / 3   ·   "):format(MINI[player:GetAttribute("StageMini") or ""] or "🍌", minis) .. pill.Text end
 		return
 	end
 	mark.Visible = true
@@ -91,7 +94,7 @@ local function refresh()
 			TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end
 	end
-	gui.Enabled = target ~= nil
+	gui.Enabled = target ~= nil and not player:GetAttribute("WorldMenuOpen") and not player:GetAttribute("BossFight")
 	pill.Visible = Card.owner() == nil -- the puzzle in front of you comes first
 end
 task.spawn(function()

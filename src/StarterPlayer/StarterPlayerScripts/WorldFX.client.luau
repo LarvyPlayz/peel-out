@@ -192,10 +192,16 @@ local ISLES: Preset = { -- Tidepeel Isles: high summer noon over warm shallow se
 	SunRaysEffect = { Intensity = 0.1, Spread = 0.6 },
 	Clouds = { Cover = 0.5, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
 }
+-- the Big Peel: the hour before evening, high up, violet below and gold above
+local KING: Preset = table.clone(STARLIGHT)
+KING.Lighting = { ClockTime = 16.9, Brightness = 2.1, ExposureCompensation = 0.02, GeographicLatitude = 34, Ambient = Color3.fromRGB(122, 104, 160),
+	OutdoorAmbient = Color3.fromRGB(168, 146, 206), ColorShift_Top = Color3.fromRGB(255, 220, 168), ColorShift_Bottom = Color3.fromRGB(140, 104, 208),
+	EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.35, ShadowSoftness = 0.2 }
+KING.Atmosphere = { Density = 0.24, Offset = 0.2, Color = Color3.fromRGB(226, 184, 226), Decay = Color3.fromRGB(150, 108, 196), Glare = 0.2, Haze = 1.2 }
 local ZONE: { [string]: Preset } = { Course_0 = SUNRISE, Course_2 = TWILIGHT, Course_3 = NEON_DUSK, StarlightPipeway = STARLIGHT, GiantRoom = GIANTROOM } -- everything else is SKY
 -- a map can override with a LightingPreset attribute naming one of these
 local PRESETS: { [string]: Preset } = { SKY = SKY, NEON_DUSK = NEON_DUSK, SUNRISE = SUNRISE, TWILIGHT = TWILIGHT, MORNING = MORNING, GOLDEN = GOLDEN,
-	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE, ISLES = ISLES }
+	LANTERN = LANTERN, JUNGLE = JUNGLE, STARLIGHT = STARLIGHT, GIANTROOM = GIANTROOM, DESERT = DESERT, STORM = STORM, AURORA = AURORA, WEAVE = WEAVE, ISLES = ISLES, KING = KING }
 
 local function ensure(className: string, parent: Instance): Instance
 	local x = parent:FindFirstChildOfClass(className)

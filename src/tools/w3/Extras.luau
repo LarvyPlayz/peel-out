@@ -13,6 +13,7 @@ return function(W)
 		return m
 	end
 	W.group = model
+	W.BANANA = { { -62, 5.5 }, { -51, 7.6 }, { -40, 9.4 }, { -20, 10.8 }, { 0, 11 }, { 20, 10.8 }, { 40, 9.4 }, { 51, 7.6 }, { 62, 5.5 } } -- M7_Banana (two7.py): degrees along its arc of radius 52, thickness there
 	local function sub(asset: string, name: string, cf: CFrame, parent: Instance, opts: { [string]: any }?): Model
 		local o = table.clone(opts or {})
 		o.solo, o.parent = true, parent
@@ -50,6 +51,93 @@ return function(W)
 		CS:AddTag(m, "PipeLid")
 		sub("K_LidHinge", "LidHinge", at, W.geo, { scale = k, ghost = true })
 	end
+	-- THE PEELWAY (FeatureLib/Peelway): our warp pipe. Same shape, colour and sound everywhere. o: home (opens the world map), link (its twin has the same
+	-- word), out (how it throws you), scale. Looks (and throws) along -Z of at.
+	function W.peelway(at: CFrame, o: { [string]: any }): Model
+		local k = o.scale or 1
+		local m = model("Peelway", at)
+		sub("K7_PeelBase", "Base", at, m, { scale = k })
+		for i = 0, 3 do
+			local p = sub("K7_Petal", "Petal" .. (i + 1), at * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 1.6 * k, -4.6 * k), m, { scale = k })
+			for _, d in p:GetDescendants() do if d:IsA("BasePart") then d.CanCollide, d.CanQuery = false, false end end
+		end
+		W.light(W.part("PeelGlow", at * CFrame.new(0, 2.4 * k, 0), V(1, 1, 1), "5BF2DA", nil, { Transparency = 1, CanCollide = false, CanQuery = false }), "7FF6E2", 18 * k, 1.8)
+		for a, v in { Home = o.home, Link = o.link, Out = o.out } do m:SetAttribute(a, v) end
+		CS:AddTag(m, "Peelway")
+		return m
+	end
+	-- where the world map drops you for a 2D stage: look = the way you face
+	function W.spot(name: string, at: CFrame)
+		local f = W.model:FindFirstChild("Spots") or Instance.new("Folder")
+		f.Name, f.Parent = "Spots", W.model
+		Kit.part({ Name = name, Size = V(2, 1, 2), CFrame = at, Transparency = 1, CanCollide = false, CanQuery = false }, f)
+	end
+	-- the way into a flat place: a sheet of what this place is made of with Kevin's outline cut out of it. kind = "Paper" | "Bark" | "Brass". Returns
+	-- the entry mouth; you come at it from -Z of at
+	function W.cut(kind: string, at: CFrame, glow: string, scale: number?): Vector3
+		local k = scale or 1
+		W.put("K7_Cut" .. kind, at, { solo = true, ghost = true, scale = k })
+		for _, s in { -1, 1 } do W.part("CutSide", at * CFrame.new(s * 4.4 * k, 6 * k, 0), V(1.6 * k, 12 * k, 1 * k), "FFFFFF", nil, { Transparency = 1, CastShadow = false }) end
+		local g = W.part("CutGlow", at * CFrame.new(0, 5 * k, 0.35 * k), V(7 * k, 9.6 * k, 0.1), glow, Enum.Material.Neon, { Transparency = 0.25, CanCollide = false, CanQuery = false, CastShadow = false })
+		W.light(g, glow, 18, 1.4)
+		CS:AddTag(g, "GlowBreathe")
+		local e = Instance.new("ParticleEmitter") -- it draws you in
+		e.Texture, e.Color, e.LightEmission, e.Rate, e.Lifetime, e.Speed = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(hex(glow)), 0.9, 14, NumberRange.new(0.8), NumberRange.new(6)
+		e.Size, e.Shape, e.ShapeInOut, e.EmissionDirection, e.Parent = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.5), NumberSequenceKeypoint.new(1, 0.1) }), Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeInOut.Inward, Enum.NormalId.Front, g
+		return (at * CFrame.new(0, 3.4 * k, -1.2 * k)).Position
+	end
+	-- a geyser you ride (FeatureLib/Geyser). o: offset, period, erupt (0 = never stops), group, gain, lid (true: it has one you can knock shut), lidYaw, scale, rim (false: no stones)
+	function W.geyser(x: number, y: number, z: number, height: number, o: { [string]: any }?): Model
+		local t = o or {}
+		local k = t.scale or 1
+		local at = W.cf(x, y, z, t.lidYaw or 0)
+		local m = model("Geyser", at)
+		for a, v in { Height = height, Offset = t.offset, Period = t.period, Erupt = t.erupt, Group = t.group, Gain = t.gain } do m:SetAttribute(a, v) end
+		if t.rim ~= false then sub("K7_GeyserRim", "Rim", at, m, { scale = k }) end
+		local look = { solo = true, ghost = true, scale = k, noShadow = true }
+		local c = sub("K7_GeyserColumn", "Column", at, m, look)
+		for _, p in c:GetDescendants() do if p:IsA("BasePart") then p.Transparency = 0.18 end end
+		sub("K7_GeyserCrown", "Crown", at * CFrame.new(0, -14, 0), m, look)
+		sub("K7_GeyserSplash", "Splash", at * CFrame.new(0, -14, 0), m, look)
+		local deck = Kit.part({ Name = "Deck", Shape = Enum.PartType.Cylinder, Size = V(3, 13.4 * k, 13.4 * k), CFrame = at * CFrame.new(0, -14, 0), Transparency = 1, CanCollide = false, CanQuery = true }, m)
+		local mist = Kit.part({ Name = "Mist", Size = V(7 * k, 1, 7 * k), CFrame = at * CFrame.new(0, 2.4 * k, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, m)
+		for i, p in { { "rbxasset://textures/particles/smoke_main.dds", 14, 5, 2.4, 0.62 }, { "rbxasset://textures/particles/sparkles_main.dds", 26, 16, 0.4, 0.1 } } do
+			local e = Instance.new("ParticleEmitter")
+			e.Texture, e.Rate, e.Speed, e.Lifetime, e.SpreadAngle = p[1], p[2], NumberRange.new(p[3] * 0.6, p[3]), NumberRange.new(0.7, 1.2), Vector2.new(38, 38)
+			e.Size, e.Transparency, e.Color, e.Acceleration = NumberSequence.new(p[4] * 0.6, p[4]), NumberSequence.new(p[5], 1), ColorSequence.new(hex("F2FFFE")), V(0, if i == 1 then 0 else -30, 0)
+			e.Enabled, e.Parent = false, mist
+		end
+		if t.lid then sub("K_Lid", "Lid", at * CFrame.new(0, 2.5 * k, 5.2 * k), m, { scale = k, ghost = true, tint = { Bronze = hex("FF7A5C") } }) end
+		_ = deck
+		CS:AddTag(m, "Geyser")
+		return m
+	end
+	-- a Boomer (FeatureLib/Boomer). kind = "Alarm" | "Chestnut" | "Puff" | "Comet"; the fish swims, the others walk
+	function W.boomer(kind: string, at: CFrame, o: { [string]: any }?): Model
+		local m = model("Boomer", at)
+		local swim = kind == "Puff"
+		for a, v in o or {} do m:SetAttribute(a, v) end
+		m:SetAttribute("Kind", if swim then "swim" else "walk")
+		local calm = sub("E7_" .. kind, "Calm", at, m, { ghost = true })
+		if swim then sub("E7_PuffBig", "Lit", at, m, { ghost = true }) end
+		W.light(calm:FindFirstChildWhichIsA("BasePart", true), "FF8A5C", 14, 0.6)
+		CS:AddTag(m, "Boomer")
+		return if swim then m else W.snap(m)
+	end
+	-- a wall only a Boomer opens. w x h in boulders of about 7 studs; at = middle of its foot, front toward -Z. opens = what the shot says
+	function W.boomWall(name: string, at: CFrame, w: number, h: number, opens: string, o: { [string]: any }?): Model
+		local t = o or {}
+		local m = FK.smash(name, at, W.geo, { Sound = "brick", Boom = true, Opens = opens, Wet = t.wet, View = t.view })
+		local n = 0
+		for r = 0, h - 1 do
+			for i = 0, w - 1 do
+				n += 1
+				sub("K7_Chunk" .. ({ "A", "B", "C" })[n % 3 + 1], "Chunk" .. n, at * CFrame.new((i - (w - 1) / 2) * 7.4 + (r % 2) * 1.2, 3 + r * 6.2, (n % 2) * 0.7) * CFrame.Angles(0, n * 0.35, (n % 3 - 1) * 0.12), m, { color = if t.color then hex(t.color) else nil })
+			end
+		end
+		sub("K7_StencilBoom", "Sign", at * CFrame.new(0, 3 + (h - 1) * 3.1, -3.4), m, { ghost = true, scale = math.clamp(math.min(w, h) * 0.9, 1, 2.2) })
+		return m
+	end
 	-- an open pipe: light down in it and sparks being drawn in, so nobody asks which end is which
 	function W.inlet(mouth: Vector3, r: number?)
 		local k = r or 4
@@ -63,17 +151,21 @@ return function(W)
 	-- heavy things wear it: "slide into this"
 	function W.stencil(cf: CFrame, parent: Instance, scale: number?) sub("K_Stencil", "Stencil", cf, parent, { ghost = true, scale = scale }) end
 
-	-- stomp the stopwatch, loose bananas pop up at `points` (local studs), get them all in `time`
-	function W.trial(key: string, at: CFrame, points: { Vector3 }, time: number)
+	-- stomp the stopwatch, things pop up at `points` (local studs), get them all in `time`. loot = what this place has lying about (FeatureLib/Trial)
+	local LOOT = { Banana = { "K_Banana", "FFD43F" }, Marble = { "T7_Marble", "7FE3D8" }, Shrimp = { "T7_Shrimp", "FFB0C0" }, Coconut = { "T7_Coconut", "FFD9A0" }, StarBit = { "T7_StarBit", "C9B0FF" } }
+	function W.trial(key: string, at: CFrame, points: { Vector3 }, time: number, loot: string?)
+		local what = LOOT[loot or "Banana"]
 		local m = model("Trial_" .. key, at)
 		m:SetAttribute("Banana", key)
 		m:SetAttribute("Time", time)
+		m:SetAttribute("Loot", loot)
 		sub("K_ClockBase", "Base", at, m)
 		sub("K_ClockTop", "Button", at * CFrame.new(0, 1.6, 0), m)
 		for i, p in points do
 			local key_ = Kit.part({ Name = "Key" .. i, Size = V(3, 3, 3), CFrame = CFrame.new(W.L(p.X, p.Y, p.Z)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, m)
-			sub("K_Banana", "Loose", key_.CFrame, key_, { ghost = true })
-			W.light(key_, "FFD43F", 10, 1.2)
+			local it = sub(what[1], "Loose", key_.CFrame, key_, { ghost = true, scale = if loot then 1.35 else 1 })
+			if loot == "Shrimp" then W.part("Bubble", key_.CFrame, V(5, 5, 5), "D9F6FF", Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Ball, Transparency = 0.62, Reflectance = 0.2, CanCollide = false, CanQuery = false, CastShadow = false }).Parent = it end
+			W.light(key_, what[2], 10, 1.2)
 		end
 		CS:AddTag(m, "Trial")
 		return m

@@ -188,6 +188,40 @@ function Pop.wipe(mid: () -> ())
 	wipeGui.Enabled = false
 end
 
+-- Iris: the picture closes to a circle round a spot (a world position you give), `mid` runs in the dark, it opens on the next one.
+local irisGui = Pop.screen("PopIris", 88)
+irisGui.Enabled = false
+local hole = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 }, irisGui)
+Pop.round(hole, 10000)
+local rim = new("UIStroke", { Color = hex("12141C"), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, hole)
+local irising = false
+function Pop.iris(from: () -> Vector3, mid: () -> (() -> Vector3)?, quick: number?)
+	if irising then mid() return end
+	irising = true
+	local k = quick or 1
+	local function run(spot: () -> Vector3, t: number, shut: boolean)
+		local t0 = os.clock()
+		while true do
+			local u = math.clamp((os.clock() - t0) / t, 0, 1)
+			local v = workspace.CurrentCamera.ViewportSize
+			local q = workspace.CurrentCamera:WorldToViewportPoint(spot())
+			local at = if q.Z > 0 then Vector2.new(math.clamp(q.X, 0, v.X), math.clamp(q.Y, 0, v.Y)) else v / 2
+			local open = if shut then 1 - u * u else u * u * (3 - 2 * u)
+			rim.Thickness = v.Magnitude * 1.2
+			hole.Position, hole.Size = UDim2.fromOffset(at.X, at.Y), UDim2.fromOffset(v.Magnitude * 1.5 * open, v.Magnitude * 1.5 * open)
+			irisGui.Enabled = true
+			if u >= 1 then return end
+			RunService.RenderStepped:Wait()
+		end
+	end
+	run(from, 0.3 * k, true)
+	local ok, to = pcall(mid)
+	if not ok then warn("[Pop.iris]", to) end
+	task.wait(0.06)
+	run(if ok and to then to :: any else from, 0.36 * k, false)
+	irisGui.Enabled, irising = false, false
+end
+
 -- a character in a frame (shop, unlocks). spin = degrees a second.
 -- mode = a BodyPose mode: he does it, live, with a bunch over his head
 function Pop.figure(parent: GuiObject, skinId: string, spin: number?, mode: string?): ViewportFrame

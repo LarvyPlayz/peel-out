@@ -161,8 +161,8 @@ end
 local function applyCameraMode()
 	player.CameraMode = Enum.CameraMode.Classic
 	-- order matters: never let Min exceed Max mid-change
+	player.CameraMinZoomDistance = 0.5
 	if firstPerson then
-		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = 0.5
 	else
 		player.CameraMaxZoomDistance = Cam.ThirdPersonDist + 2
@@ -170,6 +170,17 @@ local function applyCameraMode()
 	end
 	setAvatarArmsHidden(firstPerson)
 	player:SetAttribute("FirstPerson", firstPerson)
+end
+
+-- the third person camera this far back for a while (nil = the usual)
+function Juice.standBack(dist: number?)
+	if dist and not firstPerson then
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = dist + 2
+		player.CameraMinZoomDistance = dist - 2
+	else
+		applyCameraMode()
+	end
 end
 
 function Juice.toggleCameraMode()
@@ -672,8 +683,8 @@ end)
 
 ---------------------------------------------------------------- first-person arms + rope beam + camera roll
 
--- The arms you see: a forearm and one of three hands (ReplicatedStorage.Assets.Hands, art/blender/w3/hands6.py), in the colours of the skin
--- you wear. A hand's origin is the wrist, fingers along -Z, back up, thumb to the middle.
+-- The hands you see: cartoon gloves with a rolled cuff and the end of a sleeve (ReplicatedStorage.Assets.Hands, art/blender/w3/hands7.py). Not his real
+-- hands on purpose: fur and fingers this close were creepy. Colours come from the skin (Skins.gloves). Origin = the wrist, fingers along -Z.
 local HAND_SIZE = 0.62 -- those models against the life-size body
 local ARM_SIZE = 0.84 -- of life size, at full distance
 local vmScale = Cam.ViewmodelScale -- arms are drawn this fraction of size AND distance: same pixels, cannot reach walls
@@ -706,34 +717,21 @@ local function fillArm(arm: Arm, char: Model)
 	arm.parts = {}
 	local lib = game:GetService("ReplicatedStorage"):WaitForChild("Assets"):WaitForChild("Hands")
 	local side = string.sub(arm.name, 1, 1)
-	local function art(n: string): { BasePart } -- what the skin hangs on that part of the body, biggest first
-		local part, list = char:FindFirstChild(arm.name .. n), {}
-		for _, p in (if part then part:GetChildren() else {}) do if p:IsA("BasePart") and p.Name == "Art" then table.insert(list, p) end end
-		table.sort(list, function(x, y) return x.Size.Magnitude > y.Size.Magnitude end)
-		return list
-	end
-	local function add(src: BasePart, like: BasePart, size: Vector3, rel: CFrame, kind: string?, light: number?)
-		local c = src:Clone()
-		for _, d in c:GetChildren() do d:Destroy() end
-		c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow, c.LocalTransparencyModifier, c.Transparency = true, false, false, false, false, 0, 0
-		c.Color, c.Material, c.Reflectance = like.Color:Lerp(Color3.new(), 0.1):Lerp(Color3.new(1, 1, 1), light or 0), like.Material, like.Reflectance
-		c.Parent = hands
-		table.insert(arm.parts, { p = c, size = size, rel = rel, kind = kind })
-	end
-	local lower, palm = art("LowerArm"), art("Hand")
-	if #lower == 0 or #palm == 0 then return end
-	local function model(name: string, like: BasePart, at: CFrame, kind: string?)
-		for _, p in (lib:WaitForChild(name) :: Model):GetChildren() do
-			if p:IsA("BasePart") then
-				local rel = at * p.CFrame
-				add(p, like, p.Size * HAND_SIZE, CFrame.new(rel.Position * HAND_SIZE) * rel.Rotation, kind, if p.Name == "Pad" then 0.4 else 0)
-			end
+	local tint = Skins.gloves(tostring(char:GetAttribute("Skin")))
+	local function model(name: string, at: CFrame, kind: string?)
+		for _, src in (lib:WaitForChild(name) :: Model):GetChildren() do
+			if not src:IsA("BasePart") then continue end
+			local c = src:Clone()
+			for _, d in c:GetChildren() do d:Destroy() end
+			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow, c.LocalTransparencyModifier, c.Transparency = true, false, false, false, false, 0, 0
+			c.Color, c.Material = if src.Name == "Pad" then tint.cuff elseif src.Name == "Plain" then tint.sleeve else tint.glove, if src.Name == "Plain" then Enum.Material.Fabric else Enum.Material.SmoothPlastic
+			c.Parent = hands
+			local rel = at * src.CFrame
+			table.insert(arm.parts, { p = c, size = src.Size * HAND_SIZE, rel = CFrame.new(rel.Position * HAND_SIZE) * rel.Rotation, kind = kind })
 		end
 	end
-	if char:GetAttribute("Slouch") then model("H_Arm" .. side, lower[1], CFrame.new(0, 0, 2.5)) -- a monkey: the furry one
-	else add(lower[1], lower[1], lower[1].Size * 1.55, CFrame.new(0, 0, 0.72) * CFrame.Angles(math.rad(90), 0, 0)) end
-	for i = 2, #lower do add(lower[i], lower[i], lower[i].Size * Vector3.new(1.5, 1.3, 1.5), CFrame.new(0, 0, 0.16) * CFrame.Angles(math.rad(90), 0, 0)) end -- wristbands
-	for _, k in { "Open", "Fist", "Flat" } do model("H_" .. k .. side, palm[1], CFrame.identity, k) end
+	model("H_Arm" .. side, CFrame.new(0, 0, 2.5))
+	for _, k in { "Open", "Fist", "Flat" } do model("H_" .. k .. side, CFrame.identity, k) end
 end
 local leftArm, rightArm = makeArm("Left"), makeArm("Right")
 local function cutArms()
