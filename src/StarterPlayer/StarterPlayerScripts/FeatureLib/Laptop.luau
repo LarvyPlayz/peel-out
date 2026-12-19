@@ -2,6 +2,9 @@
 -- Kevin's laptop (tag "Laptop"): a real keyboard, every key the size of a doormat. Jump on the letters to type his password (it is on the
 -- sticky note); he is the kind of person who uses one that short. Right, and the screen turns into a way in: the 2D stage built on it
 -- (attribute Stage = its name in the map) opens, and that is where the bunch is guarded. Parts: "Screen", one "Key_<X>" per key.
+-- The game on the screen is drawn ON the screen (gameView): it is a screen, so it is flat (owner, 2026-12-19: "more 2D than the others").
+-- The map's "Pixel" blocks stay hidden; the stage gets attribute Flat, and Stage2D paints runner and minis one colour each.
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local Scripts = script.Parent.Parent
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
@@ -20,6 +23,58 @@ local function new(class: string, props: { [string]: any }, parent: Instance): a
 end
 local function text(str: string, size: number, color: string, pos: UDim2, parent: Instance): TextLabel
 	return new("TextLabel", { Text = str, TextSize = size, TextColor3 = hex(color), Font = FONT, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = UDim2.fromOffset(900, size + 10) }, parent)
+end
+
+-- BANANA.EXE. Everything is placed in the stage's own units (FeatureLib/Stage2D: x grows to the LEFT of the screen), read from the same
+-- Items list the physics uses, so the picture cannot drift from what you stand on.
+local function gameView(gui: SurfaceGui, screen: BasePart, stage: Instance?): (Frame, { Frame })
+	local g = new("Frame", { Name = "Game", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ClipsDescendants = true }, gui)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(hex("1D2158"), hex("0C0D22")) }, g)
+	local sx, sy = gui.CanvasSize.X / screen.Size.X, gui.CanvasSize.Y / screen.Size.Y -- canvas pixels per stud
+	local function rect(x: number, y: number, w: number, h: number, color: string, props: { [string]: any }?): Frame
+		local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(gui.CanvasSize.X / 2 - x * sx, gui.CanvasSize.Y / 2 - y * sy), Size = UDim2.fromOffset(w * sx, h * sy), BackgroundColor3 = hex(color) }, g)
+		if props then for k, v in props do (f :: any)[k] = v end end
+		return f
+	end
+	local function word(str: string, x: number, y: number, w: number, h: number, color: string): TextLabel
+		local l = text(str, 20, color, UDim2.fromOffset(gui.CanvasSize.X / 2 - x * sx, gui.CanvasSize.Y / 2 - y * sy), g)
+		l.Font, l.TextScaled, l.Size = Enum.Font.Arcade, true, UDim2.fromOffset(w * sx, h * sy)
+		return l
+	end
+	word("BANANA.EXE", 0, 5.4, 30, 3.4, "2A2F6B") -- the title, low in the wallpaper
+	for i = -3, 3 do rect(i * 6, 0, 0.1, 27.6, "262B63") end
+	for i = -2, 2 do rect(0, i * 5, 42.8, 0.1, "262B63") end
+	local stars, rng = {}, Random.new(7)
+	for i = 1, 28 do
+		local d = if i % 4 == 0 then 0.24 else 0.14
+		stars[i] = rect(rng:NextNumber(-20, 20), rng:NextNumber(-11, 11), d, d, "FFF7E6", { BackgroundTransparency = 0.5 })
+	end
+	local items: { any } = if stage then HttpService:JSONDecode(tostring(stage:GetAttribute("Items"))) else {}
+	for _, it in items do
+		if it.kind == "solid" then
+			local b = rect(it.x, it.y, it.w, it.h, "3A4BB8")
+			new("UIStroke", { Color = hex("12131C"), Thickness = 3 }, b)
+			local lit = if it.y > 5 then 1 else 0 -- the lit edge faces the middle of the screen: gravity flips, you stand on both sides
+			new("Frame", { AnchorPoint = Vector2.new(0, lit), Position = UDim2.fromScale(0, lit), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = hex("5BF2DA") }, b)
+			new("Frame", { AnchorPoint = Vector2.new(0, 1 - lit), Position = UDim2.fromScale(0, 1 - lit), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = hex("2A3690") }, b)
+		elseif it.kind == "hazard" then
+			local inward = if it.y > 0 then -1 else 1
+			rect(it.x, it.y - inward * 0.2, it.w, 0.7, "8E2147")
+			for k = -14, 14 do rect(k * 1.5, it.y + inward * 0.5, 1.05, 1.05, "FF4F7B", { Rotation = 45 }) end
+		end
+	end
+	local function door(at: any, color: string, label: string) -- in, and out: where the map's two pads stood
+		if typeof(at) ~= "Vector2" then return end
+		rect(at.X, -9.6, 3.6, 2.6, color)
+		rect(at.X, -8.1, 4.6, 1, color)
+		word(label, at.X, -5.2, 6, 1.5, color)
+	end
+	door(stage and stage:GetAttribute("Entry"), "8EDB4A", "IN")
+	door(stage and stage:GetAttribute("Exit"), "FFD43F", "OUT")
+	for i = 0, gui.CanvasSize.Y // 10 do -- scan lines, over everything drawn on the glass
+		new("Frame", { Position = UDim2.fromOffset(0, i * 10), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.84, ZIndex = 5 }, g)
+	end
+	return g, stars
 end
 
 return {
@@ -56,9 +111,12 @@ return {
 		end
 		local map = Lock.mapOf(m)
 		local stage = map and map:FindFirstChild(tostring(m:GetAttribute("Stage")), true)
-		local s: any = { m = m, wall = wall, gui = gui, slots = slots, word = word, keys = keys, at = 1, open = false, shake = 0, idle = 0, stage = stage }
+		if stage then stage:SetAttribute("Flat", true) end
+		local play, stars = gameView(gui, screen, stage)
+		local s: any = { m = m, wall = wall, gui = gui, slots = slots, word = word, keys = keys, at = 1, open = false, shake = 0, idle = 0, stage = stage, play = play, stars = stars }
 		local function reset()
-			s.at, s.open, gui.Enabled = 1, false, true
+			s.at, s.open = 1, false
+			wall.Visible, play.Visible, gui.LightInfluence, gui.Brightness = true, false, 0.4, 1
 			word.Text, word.TextColor3 = "jump on a key to type it", hex("E6DFF7")
 			for _, l in slots do l.Text = "" end
 			if stage then
@@ -92,12 +150,13 @@ return {
 						k.glow = 1
 						Sfx.playScale(s.at)
 						if s.at > #PASSWORD then
-							s.open, s.gui.Enabled = true, false
+							s.open = true
+							s.wall.Visible, s.play.Visible, s.gui.LightInfluence, s.gui.Brightness = false, true, 0, 1.4 -- a lit screen, whatever the room's lamp does
 							Sfx.cue("win")
 							F.callout("HACKED! JUMP INTO THE SCREEN", Color3.fromHex("5BF2DA"))
 							if s.stage then
 								s.stage:SetAttribute("Closed", nil)
-								for _, d in s.stage:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+								for _, d in s.stage:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = if d.Name == "Pixel" then 1 else 0 end end -- the blocks are on the glass now
 							end
 						end
 					else
@@ -114,6 +173,7 @@ return {
 			local help = if not s.open and s.idle > 7 and k.letter == want then 0.5 + 0.5 * math.sin(now * 5) else 0 -- stuck for a while: the key you need breathes
 			k.cap.Color = hex("F4F1EA"):Lerp(hex("FFD43F"), math.max(k.glow, help)):Lerp(hex("FF7A70"), k.bad)
 		end
+		if s.open then for i, st in s.stars do st.BackgroundTransparency = 0.5 + 0.35 * math.sin(now * (1.3 + i % 5 * 0.4) + i) end end
 		s.shake *= math.exp(-5 * dt)
 		s.wall.Position = UDim2.fromOffset(math.sin(now * 60) * 18 * s.shake, 0)
 	end,

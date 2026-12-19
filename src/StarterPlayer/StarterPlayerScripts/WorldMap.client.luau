@@ -24,6 +24,8 @@ local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local BodyPose = require(Scripts:WaitForChild("BodyPose"))
 local KevinCam = require(Scripts:WaitForChild("KevinCam")) :: any
+local RideBody = require(Scripts:WaitForChild("RideBody")) :: any
+local Peelway = require(script.Parent:WaitForChild("FeatureLib"):WaitForChild("Peelway")) :: any
 local Logo = require(game:GetService("ReplicatedFirst"):WaitForChild("Logo") :: ModuleScript) :: any
 
 local V3, UP = Vector3.new, Vector3.yAxis
@@ -114,7 +116,6 @@ end
 ---------------------------------------------------------------- Kevin, at map size
 local rigModel: Model? = nil
 local rig: BodyPose.Rig? = nil
-local shadowRing: BasePart? = nil
 local function dress()
 	local skin = (player.Character and player.Character:GetAttribute("Skin") :: string?) or Skins.DEFAULT
 	if rigModel and rigModel:GetAttribute("MapSkin") == skin then return end
@@ -163,7 +164,7 @@ local function placeAt(id: string)
 end
 
 ---------------------------------------------------------------- the screen: one card at your feet, the count, a few round buttons
-local gui = Pop.screen("PopWorldMap", 40)
+local gui = Pop.screen("PopWorldMap", 28)
 gui.Enabled = false
 local root = Pop.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1280, 720), BackgroundTransparency = 1 }, gui)
 local fit = Pop.new("UIScale", {}, root)
@@ -200,8 +201,13 @@ end
 round("Skins", "Skins", function() panel("Rewards", "PanelCommand", "skins") end)
 round("Free", "Gift", function() panel("Rewards", "PanelCommand", "free") end)
 local shut: () -> ()
-round("Shop", "Shop", function() shut() panel("Menu", "MenuCommand", "open", "shop") end)
-round("Settings", "Settings", function() shut() panel("Menu", "MenuCommand", "open", "settings") end)
+local function menu(tab: string) -- they live in the game's own menu, which the map covers: off the map first, also before the first trip
+	inGame = true
+	shut()
+	panel("Menu", "MenuCommand", "open", tab)
+end
+round("Shop", "Shop", function() menu("shop") end)
+round("Settings", "Settings", function() menu("settings") end)
 local backBtn = Pop.button(root, { name = "Back", text = "BACK TO IT", style = "secondary", size = UDim2.fromOffset(150, 46), onClick = function() shut() end, props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -24) } })
 local keysText = Pop.text(root, "", 20, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -82), Size = UDim2.fromOffset(420, 26), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 0.1 }, true)
 
@@ -290,7 +296,7 @@ local function refresh()
 	end
 	for id, g in gates do
 		local w = worlds[id]
-		if g.label then g.label.Text = if not w then "SOON" elseif opened[id] then "" else tostring(w.need) end
+		if g.label then g.label.Text = if not w then "SOON" elseif opened[id] and player:GetAttribute("Seen_gate_" .. id) then "" else tostring(w.need) end
 		if opened[id] and player:GetAttribute("Seen_gate_" .. id) then g.down = 1 end
 		if g.teeth then (g.teeth :: Model):PivotTo(g.shut - UP * 12 * g.down) end
 	end
@@ -408,6 +414,7 @@ local function cover(g: Instance)
 	if open and g:IsA("ScreenGui") and g.Enabled and g.Name ~= "Loading" and string.sub(g.Name, 1, 3) ~= "Pop" and g.Name ~= "TouchGui" then covered[g], g.Enabled = true, false end
 end
 pg.ChildAdded:Connect(function(g) task.defer(cover, g) end)
+local camOwner: string? = nil -- who had the camera before the map took it: a 2D stage or a planet gets it back
 local function leaveMap()
 	open = false
 	gui.Enabled = false
@@ -421,16 +428,19 @@ local function leaveMap()
 	if rigModel then rigModel.Parent = nil end
 	local char = player.Character
 	local body = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if body then body.Anchored = false end
+	if body then
+		body.AssemblyLinearVelocity = Vector3.zero
+		body.Anchored = false
+	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, Juice.baseFov()
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum then cam.CameraSubject = hum end
-	if Juice.getExternalCamera() == "WorldMap" then Juice.setExternalCamera(nil) end
+	if Juice.getExternalCamera() == "WorldMap" then Juice.setExternalCamera(camOwner) end
 end
 local function travel(id: string, spot: string?): boolean
 	arrived = nil
-	player:SetAttribute("ArriveAt", spot);
+	player:SetAttribute("ArriveAt", if player:GetAttribute("InCourse") ~= id then spot else nil); -- StageIntro takes it when the world changes
 	(remotes:WaitForChild("GoToCourse") :: RemoteEvent):FireServer(id, spot)
 	local t = os.clock() + 5
 	while arrived ~= id and os.clock() < t do task.wait() end
@@ -443,6 +453,10 @@ shut = function()
 		leaveMap()
 		busy = false
 		local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local id = player:GetAttribute("InCourse")
+		local world = if typeof(id) == "string" then workspace.Maps:FindFirstChild(id) else nil
+		local bud = world and Peelway.homeOf(world)
+		if body and bud and (body.Position - bud.cf.Position).Magnitude < 12 then Peelway.burst(bud) end -- you left by it and changed your mind: out again, not back in
 		return if body then function() return body.Position end else nil
 	end)
 end
@@ -454,9 +468,10 @@ local function hopInto(n: Node)
 		Sfx.cue("nope")
 		return
 	end
-	if d.kind == "shop" then inGame = true shut() panel("Menu", "MenuCommand", "open", "shop") return end
+	if d.kind == "shop" then menu("shop") return end
 	if d.kind == "gifts" then panel("Rewards", "PanelCommand", "free") return end
 	busy = true
+	RideBody.release() -- a planet or the sea lets go of you now, not over there
 	showCard(nil)
 	Sfx.cue("jump")
 	local from, t0 = pos, os.clock()
@@ -477,13 +492,14 @@ local function hopInto(n: Node)
 	if rigModel then rigModel.Parent = nil end
 	task.wait(0.12)
 	Pop.iris(function() return O + n.bud + UP * 4 end, function()
-		local ok = travel(if d.kind == "lobby" then "Lobby2" else d.world, if d.kind == "flat" then d.spot else nil)
+		local ok = open and travel(if d.kind == "lobby" then "Lobby2" else d.world, if d.kind == "flat" then d.spot else nil)
 		n.shut, acting, camScene, busy = nil :: any, nil, nil, false
 		if ok then
-			inGame = true
+			inGame, camOwner = true, nil -- whoever had it stayed behind
 			leaveMap()
 			return nil
 		end
+		if not open then return nil end -- a duel took you off the map meanwhile
 		pos = n.p + V3(0, 0, 7)
 		if rigModel then rigModel.Parent = workspace end
 		return nil
@@ -499,17 +515,19 @@ task.spawn(function()
 	local char = ctx and ctx:WaitForChild("CharacterContext", 10)
 	moveAction = char and char:WaitForChild("MoveAction", 10) :: any
 end)
-local pointer: Vector2? = nil -- press on the ground and he comes to you
+local pointer: Vector2?, finger: InputObject? = nil, nil -- press on the ground and he comes to you
 Input.InputBegan:Connect(function(i, gpe)
-	if open and not gpe and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then pointer = Vector2.new(i.Position.X, i.Position.Y) end
+	if open and not gpe and not pointer and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then pointer, finger = Vector2.new(i.Position.X, i.Position.Y), i end
 end)
 Input.InputChanged:Connect(function(i)
-	if pointer and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then pointer = Vector2.new(i.Position.X, i.Position.Y) end
+	if pointer and (i.UserInputType == Enum.UserInputType.MouseMovement or i == finger) then pointer = Vector2.new(i.Position.X, i.Position.Y) end
 end)
 Input.InputEnded:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then pointer = nil end
+	if i == finger then pointer, finger = nil, nil end
 end)
+Input.WindowFocusReleased:Connect(function() pointer, finger = nil, nil end)
 local function wish(): Vector3 -- x right, z toward you
+	if player:GetAttribute("PopOpen") then return Vector3.zero end -- a panel is up
 	local function k(a: Enum.KeyCode, b: Enum.KeyCode, c: Enum.KeyCode): number return if Input:IsKeyDown(a) or Input:IsKeyDown(b) or Input:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, c) then 1 else 0 end
 	local x = k(Enum.KeyCode.D, Enum.KeyCode.Right, Enum.KeyCode.DPadRight) - k(Enum.KeyCode.A, Enum.KeyCode.Left, Enum.KeyCode.DPadLeft)
 	local z = k(Enum.KeyCode.S, Enum.KeyCode.Down, Enum.KeyCode.DPadDown) - k(Enum.KeyCode.W, Enum.KeyCode.Up, Enum.KeyCode.DPadUp)
@@ -517,7 +535,7 @@ local function wish(): Vector3 -- x right, z toward you
 	local mv = if moveAction then moveAction:GetState() :: Vector2 else Vector2.zero
 	if mv.Magnitude > 0.15 then return V3(mv.X, 0, -mv.Y) end
 	if pointer then
-		local here = workspace.CurrentCamera:WorldToViewportPoint(O + pos + UP * 2)
+		local here = workspace.CurrentCamera:WorldToScreenPoint(O + pos + UP * 2)
 		local d = pointer - Vector2.new(here.X, here.Y)
 		if d.Magnitude > 34 then return V3(d.X, 0, d.Y * 1.35).Unit end
 	end
@@ -558,6 +576,7 @@ local function walk(dt: number)
 				local out = if here == 0 then d else -d
 				if (V3(p.X, 0, p.Z) - V3(pos.X, 0, pos.Z)).Magnitude < 4.5 and V3(out.X, 0, out.Z).Unit:Dot(w.Unit) > 0.45 then
 					line, along, field = l, here + (if here == 0 then 0.1 else -0.1), nil
+					vel = V3(vel:Dot(V3(d.X, 0, d.Z).Unit), 0, 0) -- on a path vel.X is the speed along it
 					return
 				end
 			end
@@ -585,7 +604,7 @@ local function walk(dt: number)
 				end
 			end
 			if bestDot > 0.35 then
-				line, along, l = bestL, bestS, bestL
+				if bestL ~= l then line, along, l = bestL, bestS, bestL end -- never put him back on the spot he is walking off
 				push = if bestS == 0 then math.max(bestDot, 0.4) else -math.max(bestDot, 0.4)
 			end
 		end
@@ -633,11 +652,12 @@ local function walk(dt: number)
 end
 
 ---------------------------------------------------------------- every frame
+local raft: Model? = nil
 local function frame(dt: number)
 	dt = math.min(dt, 0.05)
 	local now = os.clock()
 	local before = pos
-	local pose, spin: number?, P = nil :: string?, nil, nil :: any
+	local pose, spin: number? = nil :: string?, nil
 	if acting then
 		local p, s, m = acting(dt)
 		pos, spin, pose = p or pos, s, m
@@ -656,7 +676,7 @@ local function frame(dt: number)
 		yaw += ((math.pi - yaw + math.pi) % (2 * math.pi) - math.pi) * (1 - math.exp(-2.5 * dt)) -- left alone he turns to look at you
 	end
 	local onRaft = line and line.def.raft and along > 6 and along < line.len - 6
-	local raft = map and map:FindFirstChild("MapRaft", true) :: Model?
+	raft = raft or map and map:FindFirstChild("MapRaft", true) :: Model?
 	if raft then
 		local l = nil
 		for _, q in lines do if q.def.raft then l = q end end
@@ -784,8 +804,12 @@ local function arriveAt(): string
 	end
 	return last
 end
+local function mayOpen(): boolean
+	for _, a in { "Intro", "StageIntro", "Cutscene", "InRound", "Racing" } do if player:GetAttribute(a) then return false end end
+	return not open and not busy
+end
 local function openMap()
-	if open or busy or player:GetAttribute("Intro") or player:GetAttribute("InRound") or player:GetAttribute("Racing") then return end
+	if not mayOpen() then return end
 	local ok, why = pcall(setUp)
 	if not ok then warn("[WorldMap]", why) return end
 	open = true
@@ -796,6 +820,7 @@ local function openMap()
 		body.AssemblyLinearVelocity = Vector3.zero
 		body.Anchored = true
 	end
+	camOwner = Juice.getExternalCamera()
 	Juice.setExternalCamera("WorldMap")
 	dress()
 	if rigModel then rigModel.Parent = workspace end
@@ -807,6 +832,7 @@ local function openMap()
 	for _, g in pg:GetChildren() do cover(g) end
 	backBtn.Visible = inGame
 	local touch, pad = Input.PreferredInput == Enum.PreferredInput.Touch, Input.PreferredInput == Enum.PreferredInput.Gamepad
+	if touch then backBtn.AnchorPoint, backBtn.Position = Vector2.zero, UDim2.fromOffset(304, 40) end -- his thumb is in the other corner
 	keysText.Text = if touch then "Walk him about. Tap GO" elseif pad then "Stick to walk, A to go in" else "WASD to walk, SPACE to go in"
 	Pop.new("DepthOfFieldEffect", { Name = "PeelMapFocus", FocusDistance = 95, InFocusRadius = 34, NearIntensity = 0.28, FarIntensity = 0.3 }, Lighting)
 	-- out of the bud he came by
@@ -830,8 +856,13 @@ RunService:BindToRenderStep("PeelWorldMap", Enum.RenderPriority.Camera.Value + 1
 	if tidy < 0 then -- things that switch themselves back on
 		tidy = 0.3
 		for _, g in pg:GetChildren() do cover(g) end
+		local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if body then body.Anchored = true end -- also the one you get if you reset while you are here
 	end
-	if Juice.getExternalCamera() ~= "WorldMap" then Juice.setExternalCamera("WorldMap") end
+	if Juice.getExternalCamera() ~= "WorldMap" then -- whoever had it is done with it (or somebody new wants it next)
+		camOwner = Juice.getExternalCamera()
+		Juice.setExternalCamera("WorldMap")
+	end
 	local ok, why = pcall(frame, dt)
 	if not ok then
 		warn("[WorldMap]", why)
@@ -849,10 +880,10 @@ Input.InputBegan:Connect(function(i, gpe)
 	if Input:GetFocusedTextBox() then return end
 	local k = i.KeyCode
 	if k == Enum.KeyCode.M and not gpe then
-		if open then shut() elseif inGame then Pop.iris(function() return workspace.CurrentCamera.CFrame.Position + workspace.CurrentCamera.CFrame.LookVector * 20 end, function() openMap() return function() return O + pos + UP * 4 end end) end
-	elseif open and not busy and (k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA) then
+		if open then if not player:GetAttribute("PopOpen") then shut() end elseif inGame and mayOpen() then Pop.iris(function() return workspace.CurrentCamera.CFrame.Position + workspace.CurrentCamera.CFrame.LookVector * 20 end, function() openMap() return function() return O + pos + UP * 4 end end) end
+	elseif open and not busy and not player:GetAttribute("PopOpen") and not game:GetService("GuiService").SelectedObject and (k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA) then
 		if at then hopInto(at) elseif hop <= 0 then hopV, hop = 30, 0.05 Sfx.cue("jump") end
-	elseif open and k == Enum.KeyCode.ButtonB then
+	elseif open and k == Enum.KeyCode.ButtonB and not player:GetAttribute("PopOpen") then
 		shut()
 	end
 end)
@@ -885,13 +916,15 @@ task.spawn(function()
 	(remotes:WaitForChild("MenuState") :: RemoteEvent):FireServer();
 	(remotes:WaitForChild("GoldenEvent") :: RemoteEvent):FireServer("hello")
 end)
-player:GetAttributeChangedSignal("SkipStartMenu"):Connect(function()
-	if player:GetAttribute("SkipStartMenu") and open then inGame = true busy = false leaveMap() end
-end)
+for _, a in { "SkipStartMenu", "Racing", "InRound" } do -- the server took you somewhere: the map gets out of the way
+	player:GetAttributeChangedSignal(a):Connect(function()
+		if player:GetAttribute(a) and open then inGame = true busy = false leaveMap() end
+	end)
+end
 
 -- Intro.client decides how this visit starts: "menu" = here, "play" = already dropped into a world
 local bootAt = os.clock()
-while player:GetAttribute("BootDone") == nil and os.clock() - bootAt < 60 do task.wait(0.05) end
+while player:GetAttribute("BootDone") == nil and os.clock() - bootAt < 150 do task.wait(0.05) end -- longer than Intro.client waits for a loading ad
 if player:GetAttribute("BootDone") == "play" or player:GetAttribute("SkipStartMenu") == true then
 	inGame = true
 else

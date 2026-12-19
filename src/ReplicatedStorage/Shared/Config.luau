@@ -136,7 +136,7 @@ local Config = {
 		KickSpeed = 50, -- you are thrown into the arc at no less than this, the way you are looking or steering
 		Lift = 0.5, -- share of gravity the swing takes off you: the arc carries through instead of dying at the bottom
 		DriveAccel = 85, DriveSpeed = 62, -- steering along the arc keeps adding speed up to this
-		Regrab = 1.6, -- s before the ring you just left can be caught again without touching the ground first
+		Regrab = 0.35, -- s before the ring you just left can be caught again without touching the ground first (owner, 2026-12-19: 1.6 felt like no re-grab at all, none felt like spam)
 		ReleaseBoost = 1.1, -- velocity multiplier on release
 		ReleaseUp = 12, -- extra upward speed on release
 		RopeThickness = 0.15,
@@ -199,6 +199,8 @@ local Config = {
 	MapVersion = { Course_0 = 4, Course_1 = 4, Course_2 = 3, Course_3 = 3, Hub = 4 } :: { [string]: number }, -- +1 each for the v6 movement port (old times ran on old physics); Course_0 +1 more for the slide bar
 	-- UserIds allowed to moderate boards in chat: ";rmtime <userId> <mapId>", ";boardban <userId>", ";unban <userId>".
 	Admins = {} :: { number },
+	-- UserIds that may walk into every world without the bunches, like the owner (BunchService.CanEnter). Playtesting only: no other powers.
+	Testers = { 1997397874 } :: { number }, -- ShisuiUchi1ha
 	TagEnabled = false, -- owner: lobby is just a lobby for now; flip to true to bring tag rounds + the round banner back
 
 	-- Rides (docs/art-revamp2/parkour-features.md): catch in the air, ride a path in Physics state, exit via Juice.BounceFired.
@@ -419,6 +421,8 @@ Config.Hints = {
 		{ id = "grapple", name = "Grapple", tag = "GrapplePoint", text = "Hold {grapple} near a ringed point to swing, let go to fling" },
 		{ id = "bounce", name = "Bounce pad", tag = "BouncePad", text = "Land on a bounce pad to launch up" },
 		{ id = "smash", name = "Smash", tag = "Smash", text = "Slide ({slide}) or charge into things that look breakable" },
+		{ id = "spin", name = "Tail spin", tag = "Baddie", text = "Press {spin} to spin your tail. It pops enemies and you keep your speed. One that touches you first takes a heart" },
+		{ id = "rang", name = "Bananarang", tag = "Baddie", text = "Press {throw} to throw the Bananarang at what you are looking at. An enemy it hits sees stars: pop it" },
 		{ id = "dive", name = "Dive", tag = "DiveWater", text = "Dive in! Swim where you look, {jump} to rise, {slide} to dash. Bubbles are air" },
 		{ id = "hoop", name = "Launch hoop", tag = "LaunchHoop", text = "Fly through a hoop for a big boost" },
 		{ id = "bar", name = "Monkey bars", tag = "MonkeyBar", text = "Fly into monkey bars to hop across" },
@@ -481,7 +485,6 @@ Config.Features = {
 	Timed = { Period = 4, OutTime = 2.2, MoveTime = 0.35, Tell = 0.6 },
 	Roller = { SurfaceSpeed = 11 }, -- the log's top surface pulls you backwards: keep running
 	Cannon = { Load = 0.45, Apex = 14, Cooldown = 1.2 }, -- seconds held in the barrel before it fires
-	Geyser = { Period = 5.6, Erupt = 3.8, Tell = 0.8 }, -- only FeatureMath's self-test still reads it: FeatureLib/Geyser keeps its own clock
 	Plate = { OpenTime = 6, GateRise = 12, GateMoveTime = 0.35, DoorOpen = 2.5 }, -- DoorOpen: a timed door's open window per period
 }
 
@@ -604,18 +607,25 @@ Config.WorldMap = {
 		StarChart = { title = "Star Chart", subtitle = "Every star pulls its own way", stars = 4, bunch = "SP_chart" },
 	},
 	Flagships = {
-		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", stars = 1, difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
-		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },
-		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES", goldPrefix = "TI_", goldTotal = 18 },
-		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT", goldPrefix = "SP_", goldTotal = 19 },
-		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING", goldPrefix = "BP_", goldTotal = 4 },
-	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string, goldPrefix: string, goldTotal: number } },
+		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", stars = 1, difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM" },
+		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", stars = 2, difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE" },
+		{ id = "TidepeelIsles", title = "TIDEPEEL ISLES", subtitle = "Eat the fruit. Become the fish", stars = 3, difficulty = "MEDIUM", camPos = Vector3.new(12060, 262, 6330), camLook = Vector3.new(12000, 236, 5960), lighting = "ISLES" },
+		{ id = "StarlightPipeway", title = "STARLIGHT PIPEWAY", subtitle = "Run round planets. Wake the moon", stars = 4, difficulty = "HARD", camPos = Vector3.new(2346, 296, 11074), camLook = Vector3.new(2410, 318, 10785), lighting = "STARLIGHT" },
+		{ id = "BigPeel", title = "THE BIG PEEL", subtitle = "He has the rest of them. He is lying on them", stars = 5, difficulty = "BOSS", camPos = Vector3.new(8930, 348, 11150), camLook = Vector3.new(9000, 330, 11000), lighting = "KING" },
+	} :: { { id: string, title: string, subtitle: string, stars: number, difficulty: string, camPos: Vector3, camLook: Vector3, lighting: string } },
 }
 Config.LobbyOrigin = Vector3.new(6000, 200, 2600) -- Peelhaven (Maps.Lobby2): Lobby2Spawn and WorldFX read it; same O as tools/w3/Peelhaven.luau
 Config.PullStar = { Radius = 30, Speed = 72, ExitBoost = 1.15, ChainWindow = 0.22 }
-Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31 } -- FeatureLib/Stage2D, stage units
+Config.Stage2D = { MoveSpeed = 28, JumpSpeed = 38, Rise = 84, Fall = 118, CamFov = 14, InTime = 0.6, OutTime = 0.5, MiniSize = 3.8, SwimSpeed = 20, OrbitJump = 31, FlatView = 1.2 } -- FeatureLib/Stage2D, stage units. FlatView: a stage with attribute Flat is a screen (the laptop); the camera stands this far back and stays there, so you see the monitor round the game (1 = the screen fills the picture)
+-- Fighting (owner, 2026-12-19). Hearts: Health.luau. The tail spin and the Bananarang: Combat.client. What enemies do with them: FeatureLib/Baddies.
+-- The spin never changes your velocity, so no jump, medal time or record moves. NoHearts: worlds that keep their own count (the King).
+-- RangFromStart: until the Giant Room's mini-boss hands it over, everybody has the Bananarang.
+Config.Combat = { Hearts = 3, SafeTime = 1, NoHearts = { BigPeel = true }, HeartDrop = 0.34, HeartLife = 12,
+	SpinTime = 0.28, SpinGap = 0.42, SpinReach = 6,
+	RangFromStart = true, RangSpeed = 95, RangRange = 70, RangAngle = 35, RangThrow = 46, StunTime = 2.2,
+	Teeth = { LungeAt = 11, Windup = 0.5, Lunge = 0.38, LungeSpeed = 2, Rest = 0.8, Wait = 0.7 } } -- wind-up teeth: this near they stop, wind up (the tell), throw themselves at you (x their walk: 34, a sprint is 36.6, so running gets you clear), and need a rest. Wait: one at a time, the others hold back this long after it
 Config.Dive = { Speed = 25, Accel = 5, Drag = 2.4, DashSpeed = 50, DashTime = 0.34, DashGap = 0.75, LeapSpeed = 34, HopOut = 37, BallLeap = 40, Breath = 22, Warn = 6, AirGives = 12, AirBack = 5, AirReach = 4.5 } -- studs, seconds (FeatureLib/Dive)
-Config.Fish = { Speed = 44, Dash = 82, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again
+Config.Fish = { Speed = 36, Dash = 66, Leap = 58, Flops = 3, Flop = 17 } -- Fin Fruit (FeatureLib/Dive, FinFruit): no breath to count; this many flops on dry land and you are a monkey again. Speed was 44 / 82 (owner, 2026-12-19: too fast); the reef current and the shrimp trial in tools/w3/TidepeelIsles are sized against it
 Config.Smash = { SlideSpeed = 9, LightSpeed = 11, RunSpeed = 33, FallSpeed = 34, ChainTime = 1.6, MaxPieces = 26, PieceLife = 2.1 } -- a plain sprint (30) only breaks Light things (FeatureLib/Smash)
 Config.GravityField = { RunSpeed = 30, JumpSpeed = 27, Bounce = 44, Rise = 61, Fall = 92, GroundAccel = 10, AirAccel = 3, CamFollow = 6 } -- planets and the moon's inside (FeatureLib/GravityField)
 Config.CourseMaps.GiantRoom = {

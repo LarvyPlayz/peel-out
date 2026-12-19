@@ -11,26 +11,36 @@ local Juice = require(Scripts:WaitForChild("Juice")) :: any
 local Sfx = require(Scripts:WaitForChild("Sfx")) :: any
 local me = Players.LocalPlayer
 
-local body: { m: Model, tail: Model }? = nil
-local flops, flopAt, roll = 0, 0, 0
+type Fish = { m: Model, tail: Model, phase: number, roll: number, yaw: number, bank: number }
+local shoal: { [Player]: Fish } = {} -- everybody who is a fish right now and near enough to see, me too
+local body: Fish? = nil -- me
+local flops, flopAt = 0, 0
+
+local function make(): Fish
+	local a = ReplicatedStorage.Assets
+	local f: Fish = { m = a.FishKevin:Clone() :: Model, tail = a.FishKevinTail:Clone() :: Model, phase = 0, roll = 0, yaw = 0, bank = 0 }
+	f.m.Parent, f.tail.Parent = workspace, workspace
+	return f
+end
+local function drop(p: Player)
+	local f = shoal[p]
+	if not f then return end
+	shoal[p] = nil
+	f.m:Destroy()
+	f.tail:Destroy()
+	for _, d in if p.Character then p.Character:GetDescendants() else {} do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+end
 
 local function setForm(on: boolean)
 	if on == (body ~= nil) then return end
 	local char = me.Character
-	local old = body
-	if old then
-		old.m:Destroy()
-		old.tail:Destroy()
-		body = nil
-	end
+	drop(me)
+	body = nil
 	me:SetAttribute("Form", if on then "Fish" else nil)
 	Juice.setViewmodelHidden("Fish", on)
-	for _, d in if char then char:GetDescendants() else {} do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 	if on then
-		local a = ReplicatedStorage.Assets
-		local b = { m = a.FishKevin:Clone() :: Model, tail = a.FishKevinTail:Clone() :: Model }
-		b.m.Parent, b.tail.Parent = workspace, workspace
-		body, flops = b, 0
+		local f = make()
+		shoal[me], body, flops = f, f, 0
 	end
 	Sfx.cue(if on then "powerup" else "bubble")
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -41,32 +51,56 @@ Juice.ResetFired.Event:Connect(function() setForm(false) end)
 me:GetAttributeChangedSignal("InCourse"):Connect(function() setForm(false) end)
 me:GetAttributeChangedSignal("Ride"):Connect(function() if me:GetAttribute("Ride") == "Stage2D" then setForm(false) end end) -- no fish in a flat world
 
-RunService:BindToRenderStep("PeelFish", Enum.RenderPriority.Camera.Value + 4, function(dt: number)
-	local b = body
-	local char = me.Character
+local function draw(p: Player, f: Fish, dt: number)
+	local char = p.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (b and char and root) then return end
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (char and root and hum) then return end
 	for _, d in char:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end
-	local hide = Juice.isFirstPerson() and Juice.getExternalCamera() == nil and not me:GetAttribute("Cutscene")
-	local wet = me:GetAttribute("Ride") == "Dive"
+	local mine = p == me
+	local hide = mine and Juice.isFirstPerson() and Juice.getExternalCamera() == nil and not me:GetAttribute("Cutscene")
 	local v = root.AssemblyLinearVelocity
-	local t = os.clock()
+	local speed = v.Magnitude
+	-- in the water the body is already turned the way it swims. Somebody else's is not, here: follow where he is going
+	local wet = if mine then me:GetAttribute("Ride") == "Dive" or Juice.getExternalCamera() ~= nil else hum.FloorMaterial == Enum.Material.Air and speed <= 8
+	local swims = wet or hum.FloorMaterial == Enum.Material.Air
 	local cf: CFrame
-	if wet or Juice.getExternalCamera() ~= nil then
+	if wet then
 		cf = root.CFrame
 	else -- in the air he follows his nose; on the sand he lies on his side and slaps
 		local flat = Vector3.new(v.X, 0, v.Z)
-		local air = math.abs(v.Y) > 6
-		local dir = if air and v.Magnitude > 8 then v.Unit elseif flat.Magnitude > 3 then flat.Unit else root.CFrame.LookVector
+		local air = if mine then math.abs(v.Y) > 6 else swims
+		local dir = if air and speed > 8 then v.Unit elseif flat.Magnitude > 3 then flat.Unit else root.CFrame.LookVector
 		if math.abs(dir.Y) > 0.97 then dir = (dir + root.CFrame.LookVector * 0.2).Unit end
-		roll += ((if air then 0 else math.pi / 2) - roll) * (1 - math.exp(-12 * dt))
-		cf = CFrame.lookAlong(root.Position - Vector3.yAxis * (if air then 0 else 2), dir) * CFrame.Angles(if air then 0 else 0.18 * math.sin(t * 26), 0, roll)
+		f.roll += ((if air then 0 else math.pi / 2) - f.roll) * (1 - math.exp(-12 * dt))
+		cf = CFrame.lookAlong(root.Position - Vector3.yAxis * (if air then 0 else 2), dir) * CFrame.Angles(if air then 0 else 0.18 * math.sin(os.clock() * 26), 0, f.roll)
+		swims = air
 	end
-	local beat = math.sin(t * (6 + math.min(v.Magnitude, 60) * 0.35))
-	local joint = cf * CFrame.new(0, 0, 2.3)
-	b.m:PivotTo(joint * CFrame.Angles(0, beat * 0.08, 0))
-	b.tail:PivotTo(joint * CFrame.Angles(0, beat * 0.6, 0))
-	for _, m in { b.m, b.tail } do for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = if hide then 1 else 0 end end end
+	-- The beat is added up frame by frame. It used to be sin(clock * rate(speed)): with the clock in the tens of thousands, the smallest change
+	-- of speed threw the tail to a random place (owner, 2026-12-19: "it glitches, it does not swim properly").
+	f.phase = (f.phase + dt * (5 + math.min(speed, 70) * 0.16)) % (2 * math.pi)
+	local amp = 0.3 + math.clamp(speed / 60, 0, 1) * 0.35 -- lazy hanging still, wide at a dash
+	local yaw = math.atan2(cf.LookVector.X, cf.LookVector.Z)
+	local turn = ((yaw - f.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1 / 240)
+	f.yaw = yaw
+	f.bank += ((if swims then math.clamp(turn * 0.12, -0.55, 0.55) else 0) - f.bank) * (1 - math.exp(-8 * dt)) -- he leans into a turn
+	local joint = cf * CFrame.Angles(0, 0, f.bank) * CFrame.new(0, 0, 2.3)
+	f.m:PivotTo(joint * CFrame.Angles(0, math.sin(f.phase) * amp * 0.22, 0))
+	f.tail:PivotTo(joint * CFrame.Angles(0, math.sin(f.phase - 1.1) * amp * 1.4, 0)) -- the tail is a beat behind the head: that is what makes it a wave
+	for _, m in { f.m, f.tail } do for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = if hide then 1 else 0 end end end
+end
+
+RunService:BindToRenderStep("PeelFish", Enum.RenderPriority.Camera.Value + 4, function(dt: number)
+	local cam = workspace.CurrentCamera.CFrame.Position
+	for _, p in Players:GetPlayers() do
+		if p == me then continue end
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local is = p:GetAttribute("BodyMode") == "fish" and root ~= nil and (root.Position - cam).Magnitude < 260
+		if is and not shoal[p] then shoal[p] = make() elseif not is and shoal[p] then drop(p) end
+	end
+	for p, f in shoal do
+		if p.Parent then draw(p, f, dt) else drop(p) end
+	end
 end)
 
 local stepped = 0

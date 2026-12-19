@@ -16,6 +16,7 @@ export type Params = {
 	swing: number?, -- -1 = behind the swing point, 1 = in front of it
 	up: Vector3?, -- swing / hang: the rope's direction in body space
 	tuck: number?, spin: number?, roll: number?, -- somersaults
+	twirl: number?, -- 0..1 through a tail spin: once round, arms wide, tail out
 	look: Vector2?, -- head yaw, pitch
 	slouch: number?, -- 0..1 posture problem
 	still: number?, -- seconds spent standing still
@@ -323,6 +324,18 @@ function BodyPose.solve(mode: string, P: Params): (Pose, Vector3)
 		end
 	end
 	if P.look then a.Neck += V(P.look.Y, P.look.X, 0) end
+	if P.twirl then
+		local u = clamp(P.twirl, 0, 1)
+		local w = sin(u * pi) -- how far into the pose: nothing at either end, so it melts in and out of what you were doing
+		a.Root += V(0, -2 * pi * u * u * (3 - 2 * u), 0)
+		a.Waist += V(0.12 * w, 0, 0)
+		for _, s in { -1, 1 } do
+			local side = if s < 0 then "Left" else "Right"
+			a[side .. "Shoulder"] = a[side .. "Shoulder"]:Lerp(V(0.1, 0, s * 1.45), w)
+			a[side .. "Elbow"] = a[side .. "Elbow"]:Lerp(V(0.1, 0, 0), w)
+		end
+		tailUp, tailWag = tailUp + (1.15 - tailUp) * w, tailWag * (1 - w)
+	end
 	-- tail: an S that follows through a beat behind the body
 	for i = 1, 6 do
 		a["Tail" .. i] = V(-tailUp * (if i < 3 then 0.35 else 0.22) + 0.05 * sin(t * 2.2 - i * 0.7), tailWag * sin(t * 2.7 + p - i * 0.75) * (0.4 + i * 0.12), 0)

@@ -118,7 +118,7 @@ return function(W, _fetch)
 	local GA, SW, RI = V(-50, 4, -98), V(-116, 28, -150), V(-80, 8, -234)
 	local R_GA, R_SW, R_RI = 23, 20, 18 -- half as big again as they were: room for something to do on each
 	local DROP = V(-172, 20, -228) -- the ball of water
-	for _, p in { { "M_PlanetGarden", GA, R_GA, 16, 20, 15 }, { "M_PlanetCandy", SW, R_SW, 16, 0, 13 }, { "M_PlanetRing", RI, R_RI, 14, 130, 12 } } do
+	for _, p in { { "M_PlanetGarden", GA, R_GA, 16, 20, 15 }, { "M_PlanetCandy", SW, R_SW, 24, 0, 13 }, { "M_PlanetRing", RI, R_RI, 14, 130, 12 } } do
 		W.FK.planet(L(p[2].X, p[2].Y, p[2].Z), p[3], p[4], W.geo)
 		put(p[1], cf(p[2].X, p[2].Y, p[2].Z, p[5], if p[1] == "M_PlanetRing" then 0 else 8), { solo = true, ghost = true, scale = p[3] / p[6] })
 	end

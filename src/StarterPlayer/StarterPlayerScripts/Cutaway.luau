@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Pop = require(script.Parent:WaitForChild("Pop")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sfx")) :: any
 local KevinCam = require(script.Parent:WaitForChild("KevinCam")) :: any
+local Juice = require(script.Parent:WaitForChild("Juice")) :: any
 
 local player = Players.LocalPlayer
 local Cutaway = {}
@@ -32,7 +33,8 @@ local function wake(p: Vector3, r: number): () -> ()
 	if os.clock() - listedAt > 4 then -- maps stream in and out
 		listedAt = os.clock()
 		table.clear(asleep)
-		for _, d in (workspace:FindFirstChild("Maps") or workspace):GetDescendants() do
+		local maps, id = workspace:FindFirstChild("Maps") or workspace, player:GetAttribute("InCourse")
+		for _, d in (typeof(id) == "string" and maps:FindFirstChild(id) or maps):GetDescendants() do
 			if d:IsA("BasePart") and not d.CanQuery and d.Transparency < 0.3 then table.insert(asleep, d) end
 		end
 	end
@@ -113,14 +115,7 @@ function Cutaway.vantage(p: Vector3, dist: number, view: Vector3?, without: { In
 	sleep()
 	return best * use
 end
--- is the camera's way from a to b clear? (StageIntro, tests)
-function Cutaway.clearWay(a: Vector3, b: Vector3, without: { Instance }): boolean
-	local sleep = wake((a + b) / 2, (a - b).Magnitude / 2 + 6)
-	local d = b - a
-	local ok = d.Magnitude < 0.1 or backOff(a, d.Unit, d.Magnitude, without) >= d.Magnitude - 0.1
-	sleep()
-	return ok
-end
+function Cutaway.forget() table.clear(inTheWay) end -- a vantage that is not for a Cutaway.play: nothing steps aside for it
 
 ---------------------------------------------------------------- the film
 -- Runs `film(setView)`, holding the body and hiding everyone else's screen furniture. setView((t) -> (CFrame, fov)) swaps the picture.
@@ -149,6 +144,7 @@ function Cutaway.play(film: ((((number) -> (CFrame, number))) -> (), any) -> ())
 	end
 	table.clear(inTheWay)
 	local gui = Pop.screen("PopCutaway", 22)
+	Pop.new("UIScale", { Scale = math.clamp(cam.ViewportSize.Y / 720, 0.5, 1.4) }, gui) -- the titles and Kevin's picture fit a phone too
 	local view, at = function(_: number) return cf0, fov0 end :: any, os.clock()
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Last.Value, function()
 		cam.CameraType = Enum.CameraType.Scriptable
@@ -166,6 +162,7 @@ function Cutaway.play(film: ((((number) -> (CFrame, number))) -> (), any) -> ())
 	gui:Destroy()
 	for p, t in aside do if p.Parent then p.LocalTransparencyModifier = t end end
 	for g in covered do if g.Parent then g.Enabled = true end end
+	if type0 == Enum.CameraType.Scriptable and Juice.getExternalCamera() == nil then type0 = Enum.CameraType.Custom end -- the stage it belonged to ended meanwhile
 	cam.CFrame, cam.FieldOfView, cam.CameraType = cf0, fov0, type0
 	if root and held then
 		root.Anchored = false
@@ -177,7 +174,7 @@ end
 
 function Cutaway.wait(t: number)
 	local t1 = os.clock() + t
-	while os.clock() < t1 and not skip do task.wait() end
+	while os.clock() < t1 and not skip and not Cutaway.racing() do task.wait() end
 end
 function Cutaway.bars(gui: any)
 	for _, y in { 0, 1 } do

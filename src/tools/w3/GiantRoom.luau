@@ -414,8 +414,15 @@ return function(W, _fetch)
 		for _, b in xy:GetChildren() do table.insert(notes, { cf = b.CFrame * CFrame.new(0, 0.14, 0), size = b.Size, color = b.Color, n = b:GetAttribute("Note") }) end
 		W.FK.puzzle("PlayTheScale", cf(-140, 0, 116), { Kind = "All", Window = 12, Banana = "xylo", Done = "ENCORE!", Card = "PLAY ALL 8 NOTES", Icon = "♪", Near = 44 }, notes, W.geo)
 	end
-	put("R_Sock", cf(20, 0, 92, 130))
-	put("R_Sock", cf(94, 0, 150, 30))
+	-- A sock is a tube with nothing inside and a flat underside. Looked into, it had no inside (owner, 2026-12-19: "a texture that does not
+	-- load"), it flickered against the floor, and its hull let you half way in and no further. Both sides drawn, a hair off the floor, solid.
+	local function sock(at: CFrame, o: { [string]: any }?)
+		for _, p in put("R_Sock", at, o):GetDescendants() do
+			if p:IsA("MeshPart") then p.DoubleSided, p.CollisionFidelity = true, Enum.CollisionFidelity.Hull end
+		end
+	end
+	sock(cf(20, 0.08, 92, 130))
+	sock(cf(94, 0.08, 150, 30))
 	put("G_Notebook", cf(-60, 0, 116, 30))
 	for i, c in { { 14, 70, 60, "D9574B" }, { -8, 100, 15, "E9B44C" }, { -80, 96, 100, "4C86C8" }, { -6, -40, 35, "5FAE6C" } } do
 		if i ~= 4 then
@@ -528,7 +535,7 @@ return function(W, _fetch)
 
 	---------------------------------------------------------------- upstairs bathroom of the doll's house: whoever wired it got gravity backwards
 	W.flip(cf(127, 40.6, 3, 0, 0, 180), V(33, 21, 17), cf(108, 29.2, 8, -90))
-	put("R_Sock", cf(134, 52, 4, 20, 180), { solo = true, ghost = true, scale = 0.6 })
+	sock(cf(134, 52, 4, 20, 180), { solo = true, ghost = true, scale = 0.6 })
 
 	---------------------------------------------------------------- wind-up teeth loose by the door, guarding one
 	for _, t in { { 112, 108 }, { 72, 152 }, { 118, 154 } } do W.baddie("Teeth", t[1], 0, t[2], 26, "teeth") end

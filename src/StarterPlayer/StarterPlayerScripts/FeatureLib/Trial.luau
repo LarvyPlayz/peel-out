@@ -58,7 +58,7 @@ return {
 	tags = { "Trial" },
 	attach = function(m: Instance, _tag: string, _F: any): any
 		local button = m:WaitForChild("Button", 10) :: Model
-		local s: any = { m = m, button = button, base = button:GetPivot(), keys = {}, time = m:GetAttribute("Time") or 20, left = 0, n = 0, down = 0, tick = 0, done = false, banana = Lock.find(m, m:GetAttribute("Banana") :: any), keepAlive = false, loot = LOOT[m:GetAttribute("Loot") or "Banana"] }
+		local s: any = { m = m, button = button, base = button:GetPivot(), keys = {}, time = m:GetAttribute("Time") or 20, close = true, left = 0, n = 0, down = 0, tick = 0, done = false, banana = Lock.find(m, m:GetAttribute("Banana") :: any), keepAlive = false, loot = LOOT[m:GetAttribute("Loot") or "Banana"] }
 		for i = 1, 20 do
 			local p = m:FindFirstChild("Key" .. i)
 			if not p then break end
@@ -114,7 +114,7 @@ return {
 		Card.show(s, s.loot.card, slots, s.left / s.time)
 		if s.n >= #s.keys then
 			stop(s, true)
-			if s.banana and s.banana:GetAttribute("Locked") then task.spawn(gather, s) end
+			if s.banana and s.banana:GetAttribute("Locked") then task.delay(if (s.banana.Position - s.base.Position).Magnitude > 30 then 0.75 else 0, gather, s) end -- a far one: the film looks at the stopwatch first
 			Lock.free(s.banana, "TRIAL CLEARED!", s.base.Position)
 		elseif s.left <= 0 then
 			stop(s, false)

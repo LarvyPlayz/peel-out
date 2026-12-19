@@ -301,7 +301,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local cam = workspace.CurrentCamera
 	local eye = if cam then cam.CFrame.Position else Vector3.zero
-	if player:GetAttribute("Cutscene") then return end -- the camera is elsewhere and the body is held: nothing may move on without you
+	if player:GetAttribute("WorldMenuOpen") then return end -- you are on the map: the world waits, ride, breath, boss and all
+	local scene = player:GetAttribute("Cutscene") ~= nil -- the camera is elsewhere and the body is held: only those who are in the film (state.film) move
 	local i = 1
 	while i <= #entries do
 		local e = entries[i]
@@ -311,6 +312,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 			continue
 		end
 		local pv = e.inst :: any
+		if scene and not e.state.film then
+			i += 1
+			continue
+		end
 		if e.state.keepAlive == true or (pv:GetPivot().Position - eye).Magnitude < STEP_RANGE then
 			local ok, err = pcall(e.mod.step :: any, e.state, now, dt, F)
 			if not ok then

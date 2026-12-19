@@ -335,6 +335,22 @@ local finderBtn = new("TextButton", { Name = "Finder", Text = "", AutoButtonColo
 Pop.glass(finderBtn, 19, 0.24)
 UI.feel(finderBtn)
 local finderText = Pop.text(finderBtn, "", 18, { Size = UDim2.fromScale(1, 1) })
+-- The purse, beside it: what you have to spend, and every payout as it lands. The lobby's level chip is hidden in a world, so nobody saw
+-- bananas arrive (owner, 2026-12-19: "nobody can tell how you get them").
+local purse = new("Frame", { Name = "Purse", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -126, 0, 118), Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Visible = false }, hud)
+Pop.glass(purse, 19, 0.24)
+new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 14) }, purse)
+new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, purse)
+Pop.icon(purse, "Banana", UDim2.fromOffset(28, 28), { LayoutOrder = 1 })
+local purseText = Pop.text(purse, "", 18, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = Pop.GOLD, LayoutOrder = 2 })
+local purseScale = new("UIScale", {}, purse)
+local function gain(n: number)
+	if not purse.Visible then return end
+	local l = Pop.text(hud, "+" .. commas(n), 24, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -134, 0, 184), Size = UDim2.fromOffset(160, 30), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Pop.GOLD }, true)
+	Pop.tween(l, 0.75, { Position = UDim2.new(1, -134, 0, 158) }, Enum.EasingStyle.Quad).Completed:Once(function() l:Destroy() end)
+	purseScale.Scale = 1.25
+	Pop.tween(purseScale, 0.35, { Scale = 1 })
+end
 local function useFinder()
 	if not S or os.clock() < finderUntil then return end
 	if S.finders > 0 then send:FireServer("finder") else shop.toggle() end
@@ -368,6 +384,7 @@ local function finderLabel() finderText.Text = "🔍 " .. (if os.clock() < finde
 local function paint()
 	if not S then return end
 	for _, p in { skinPanel, freePanel, posePanel, shop } do p.wallet.Text = "🍌 " .. commas(S.bananas) end
+	purseText.Text = commas(S.bananas)
 	local afford = false
 	for _, s in Skins.List do
 		cards[s.id].lock.Visible = not S.skins[s.id]
@@ -387,10 +404,12 @@ local function paint()
 end
 recv.OnClientEvent:Connect(function(s: any)
 	local had = if S then S.finders else s.finders
+	local purseWas = if S then S.bananas else s.bananas
 	S = s
 	paint()
 	paintPoses()
 	local e = s.event
+	if not e and s.bananas > purseWas then gain(s.bananas - purseWas) end -- gifts and crates have their own big show
 	if not e then
 		if s.finders > had and shop.isOpen then -- one bought with Robux (or an ad) just landed
 			shop.close()
@@ -446,6 +465,7 @@ task.spawn(function()
 		local busy = player:GetAttribute("WorldMenuOpen") or player:GetAttribute("TitleOrbit") or player:GetAttribute("Intro") or player:GetAttribute("StageIntro") or player:GetAttribute("PopOpen") or player:GetAttribute("MenuOpen")
 		local run = not busy and player:GetAttribute("InCourse") ~= nil and not player:GetAttribute("Racing") and not player:GetAttribute("Cutscene")
 		finderBtn.Visible = run and S ~= nil
+		purse.Visible = finderBtn.Visible
 		if S then
 			local t, taken = giftTime()
 			for i, g in C.Gifts do

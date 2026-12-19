@@ -70,14 +70,15 @@ end
 ---------------------------------------------------------------- input
 local JUMP = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.W] = true, [Enum.KeyCode.Up] = true }
 UserInputService.InputBegan:Connect(function(i: InputObject, gpe: boolean)
-	if not gpe and JUMP[i.KeyCode] then jumpHeld, jumpAt = true, os.clock() end
+	if gpe or not JUMP[i.KeyCode] or run and run.s.mode == "orbit" and (i.KeyCode == Enum.KeyCode.W or i.KeyCode == Enum.KeyCode.Up) then return end -- round a disc, up is a way to run
+	jumpHeld, jumpAt = true, os.clock()
 end)
 UserInputService.InputEnded:Connect(function(i: InputObject) if JUMP[i.KeyCode] then jumpHeld = false end end)
 UserInputService.WindowFocusReleased:Connect(function() jumpHeld = false end)
 UserInputService.JumpRequest:Connect(function() -- a touchscreen repeats this while the button is held
 	if run and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		local now = os.clock()
-		if now - touchHold > 0.1 then jumpAt = now end
+		if now - touchHold > -0.06 then jumpAt = now end -- 0.1 s without one: a new press
 		touchHold = now + 0.16
 	end
 end)
@@ -237,6 +238,7 @@ task.spawn(function()
 	local go = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoToCourse") :: RemoteEvent
 	go.OnClientEvent:Connect(function() if run then abort(run) end end)
 end)
+player:GetAttributeChangedSignal("Racing"):Connect(function() if run and player:GetAttribute("Racing") then abort(run) end end) -- a duel found you in here
 
 RunService:BindToRenderStep("PeelStageCam", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 	local r = run
@@ -273,6 +275,17 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 	local glow = Instance.new("Highlight") -- cut-out edge, so the runner never gets lost in the scenery
 	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency, glow.DepthMode = 1, Color3.fromHex("FFF8E6"), 0, Enum.HighlightDepthMode.Occluded
 	glow.Parent = runner
+	if s.m:GetAttribute("Flat") then
+		-- A stage ON a screen (Kevin's laptop, FeatureLib/Laptop). The camera never closes in: you watch the monitor, with the game on it
+		-- (owner, 2026-12-19). Kevin stays Kevin; the minis are one flat gold, like the blocks drawn on the glass.
+		s.view = s.size * C.FlatView
+		for _, it in s.items do
+			if it.mini and not it.mini:FindFirstChildOfClass("Highlight") then
+				local h = Instance.new("Highlight")
+				h.FillColor, h.FillTransparency, h.OutlineColor, h.DepthMode, h.Parent = Color3.fromHex("FFD43F"), 0, Color3.fromHex("FFF7E6"), Enum.HighlightDepthMode.Occluded, it.mini
+			end
+		end
+	end
 	runner.Parent = s.m
 	local hidden, solid = {}, {}
 	for _, d in (root.Parent :: Instance):GetDescendants() do
@@ -281,10 +294,10 @@ local function enter(s: Stage, hum: Humanoid, root: BasePart, F: any)
 			solid[d] = d.CanCollide
 		end
 	end
-	local ahead = if s.exit.X < s.entry.X then 1 else -1
+	local ahead = if s.entry.X > 0 then 1 else -1
 	local r: Run = { s = s, phase = "in", t = 0, body = body, x = s.entry.X, y = s.entry.Y - (if s.hole then 0 else 4), vx = 0, vy = 0, face = ahead, grounded = false, bounced = true, coyote = 0, buffer = 0,
 		on = nil, rig = BodyPose.rig(runner) :: any, runner = runner, stride = 0, land = 0, jump = 0, hurt = 0, beat = 0, from = root.Position, zoom = 1,
-		look = if s.view == s.size then Vector2.zero else Vector2.new(s.entry.X, s.entry.Y + 3), hop = HOP, up = Vector2.new(0, 1), away = false,
+		look = if s.view == s.size or s.m:GetAttribute("Flat") then Vector2.zero else Vector2.new(s.entry.X, s.entry.Y + 3), hop = HOP, up = Vector2.new(0, 1), away = false,
 		hidden = hidden, solid = solid, shown = true, inside = false, home = s.entry, dash = -1, dashDir = Vector2.new(-ahead, 0), spin = 1, held = false, cull = 0 }
 	run = r
 	showMinis(s)
@@ -376,7 +389,7 @@ local function doors(r: Run, F: any)
 	local s = r.s
 	local dx, dy = gap(s, r.x - s.entry.X), r.y - s.entry.Y
 	r.away = r.away or math.abs(dx) > 5 or math.abs(dy) > 6
-	if r.away and r.home == s.entry and math.abs(dx) < 2.2 and math.abs(dy) < 5 then
+	if r.away and s.mode ~= "orbit" and math.abs(dx) < 2.2 and math.abs(dy) < 5 then
 		r.phase, r.t, r.x, r.vx, r.vy = "back", 0, s.entry.X, 0, 0
 		F.sound("swim", runnerAt(r), 1.1, 0.8)
 		leave(r, F, true)
@@ -394,7 +407,7 @@ local function play(r: Run, d: number, F: any)
 	local go = stick(F).X
 	if r.hop > 0 then
 		r.hop -= d
-		go = if gap(s, s.exit.X - s.entry.X) < 0 then 1 else -1
+		go = if s.entry.X > 0 then 1 else -1 -- away from the edge you came in by
 	end
 	if math.abs(go) > 0.08 then r.face = if go > 0 then 1 else -1 end
 	r.vx += (-go * C.MoveSpeed - r.vx) * math.min(1, (if r.grounded then 18 else 11) * d)
@@ -419,11 +432,6 @@ local function play(r: Run, d: number, F: any)
 		r.vy = math.max(-68, r.vy - (if r.vy >= 0 then C.Rise else C.Fall) * d)
 	end
 
-	local on = r.on
-	if on and r.grounded then -- carried by whatever you stand on
-		r.x += on.vx * d
-		r.y += on.vy * d
-	end
 	local nx = r.x + r.vx * d
 	if not s.wrap or s.size.X < 2 * math.pi * s.wrap then nx = math.clamp(nx, -s.size.X / 2 + W / 2, s.size.X / 2 - W / 2) end
 	for _, it in s.items do
@@ -602,6 +610,7 @@ local function step(r: Run, d: number, F: any)
 	end
 	if run ~= r then return end
 	draw(r, d)
+	if (here - root.Position).Magnitude > 40 then root.CFrame = CFrame.new(here) * root.CFrame.Rotation end -- the stage is far from its door: at 26 x that distance a slow frame shot you past it
 	local v = (here - root.Position) * math.min(26, 1 / math.max(d, 0.001))
 	local look = Vector3.new(s.exitFling.X, 0, s.exitFling.Z)
 	RideBody.driveCF(r.body, v, CFrame.lookAlong(Vector3.zero, if look.Magnitude > 1 then look.Unit else s.frame.LookVector), d, math.abs(r.vx))
@@ -651,6 +660,10 @@ return {
 			if mv then
 				local a = 2 * math.pi * now / mv[3] + (mv[4] or 0)
 				local k, v = (1 - math.cos(a)) / 2, math.sin(a) * math.pi / mv[3]
+				if run and run.on == it and run.grounded then -- carried by whatever you stand on, also if it went on while you looked at the map
+					run.x += mv[1] * k - it.dx
+					run.y += mv[2] * k - it.dy
+				end
 				it.dx, it.dy, it.vx, it.vy = mv[1] * k, mv[2] * k, mv[1] * v, mv[2] * v
 				if it.model and it.base then it.model:PivotTo(frameAt(s, it.x + it.dx) * CFrame.new(0, it.dy, 0) * frameAt(s, it.x):ToObjectSpace(it.base)) end
 			end

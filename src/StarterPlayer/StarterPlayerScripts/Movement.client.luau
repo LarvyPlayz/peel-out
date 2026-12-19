@@ -1102,12 +1102,16 @@ local function step(s: State, dt: number, now: number)
 
 	-- Yield to Physics rides (Pull-Stars, 2D Pipes, Gravity Flip) BEFORE the teleport guard
 	-- so high-speed ride motion never triggers a false momentum reset.
+	if s.root.Anchored then -- held by a film or the map: no gravity to correct (it used to add up and fire you into the sky)
+		s.lastPos = nil -- and it may put you down somewhere else, with a launch
+		return
+	end
 	local pos = s.root.Position
 	local last = s.lastPos
 	local st = hum:GetState()
 	local g = s.grapple
 	if st == HState.Physics and not g then
-		s.lastPos = pos
+		s.lastPos = nil -- a ride may let go far from where it took you, with a launch of its own
 		s.aimTarget = nil
 		setAimTarget(nil)
 		return
@@ -1444,7 +1448,7 @@ local cameraAction = action("Camera", { Enum.KeyCode.V }, camBtn)
 local jumpAction = action("Jump", { Enum.KeyCode.Space, Enum.KeyCode.ButtonA }) -- touch uses JumpRequest (default button)
 
 local function typing(): boolean
-	return UserInputService:GetFocusedTextBox() ~= nil
+	return UserInputService:GetFocusedTextBox() ~= nil or player:GetAttribute("WorldMenuOpen") == true -- the map has its own keys
 end
 
 slideAction.Pressed:Connect(function()
@@ -1523,6 +1527,7 @@ end
 
 local lastReset = 0
 local function instantReset()
+	if player:GetAttribute("WorldMenuOpen") or player:GetAttribute("Cutscene") then return end -- up on the d-pad is a step on the map; a film ends first
 	local now = os.clock()
 	if now - lastReset < 0.15 then
 		return

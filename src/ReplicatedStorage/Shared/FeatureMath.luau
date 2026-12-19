@@ -42,18 +42,6 @@ function FeatureMath.pendulum(now: number, ampDeg: number?, period: number?, off
 	return math.rad(ampDeg or P.AmpDeg) * math.sin(2 * math.pi * FeatureMath.cycle(now, T, offset) / T)
 end
 
--- Geyser phase: "idle" | "tell" | "erupt" (erupt = the last Erupt seconds of the cycle, tell just before it)
-function FeatureMath.geyser(now: number, offset: number?): string
-	local G = (Config :: any).Features.Geyser
-	local t = FeatureMath.cycle(now, G.Period, offset)
-	if t >= G.Period - G.Erupt then
-		return "erupt"
-	elseif t >= G.Period - G.Erupt - G.Tell then
-		return "tell"
-	end
-	return "idle"
-end
-
 -- Soft Bounce (mushroom): rebound speed scales with the landing speed
 function FeatureMath.softBounce(vyIn: number): number
 	local S = (Config :: any).Features.Soft
@@ -152,10 +140,6 @@ function FeatureMath._selfTest(): string
 	assert(spring(48, -90) > 65 and spring(48, -200) == 94)
 	local v = spring(48, -90)
 	assert(spring(48, -v * math.sqrt(Config.Jump.FallGravity / Config.Jump.Gravity)) <= v)
-	-- geyser: tell precedes erupt
-	local G = F.Geyser
-	assert(FeatureMath.geyser(G.Period - G.Erupt - G.Tell / 2) == "tell" and FeatureMath.geyser(G.Period - G.Erupt / 2) == "erupt"
-		and FeatureMath.geyser(0) == "idle", "geyser phases")
 	-- pendulum: zero at 0 / half period, amplitude at a quarter
 	local P = F.Pendulum
 	assert(math.abs(FeatureMath.pendulum(P.Period / 4) - math.rad(P.AmpDeg)) < 1e-6, "pendulum amplitude")

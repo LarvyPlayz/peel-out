@@ -131,6 +131,7 @@ UserInputService.InputBegan:Connect(function(i, gpe)
 end)
 
 ---------------------------------------------------------------- the moment
+local paid: { [string]: number } = {} -- bunch id -> bananas the server paid for it (shown in the moment: nobody knew a bunch pays)
 local dim = Pop.new("ColorCorrectionEffect", { Name = "PeelBunchDim", Enabled = false }, Lighting)
 local focus = Pop.new("DepthOfFieldEffect", { Name = "PeelBunchFocus", Enabled = false, FarIntensity = 0.4, NearIntensity = 0.2, InFocusRadius = 7, FocusDistance = 10 }, Lighting)
 
@@ -191,7 +192,9 @@ local function moment(b: BasePart, n: number, opened: any)
 		Pop.tween(Pop.new("UIScale", { Scale = 0 }, tag), 0.35, { Scale = 1 })
 		Cutaway.wait(0.5)
 		local w = nextWorld(n)
-		local line = Pop.text(g, if opened then ("THAT OPENS %s!"):format(string.upper(opened.name)) elseif w then ("%d  ·  %d more open %s"):format(n, w.need - n, w.name) else ("%d bunches"):format(n), 26,
+		local id = idOf(b)
+		local pay = (id and paid[id]) or (G.Reward + (G.Milestones[n] or 0)) -- what the server said it paid; its answer is nearly always here by now
+		local line = Pop.text(g, ("+%d 🍌   ·   "):format(pay) .. (if opened then ("THAT OPENS %s!"):format(string.upper(opened.name)) elseif w then ("%d bunches  ·  %d more open %s"):format(n, w.need - n, w.name) else ("%d bunches"):format(n)), 26,
 			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91), Size = UDim2.fromOffset(1200, 34), TextColor3 = if opened then Pop.AQUA else CREAM }, true)
 		Pop.tween(Pop.new("UIScale", { Scale = 1.6 }, line), 0.22, { Scale = 1 })
 		Sfx.cue("tick")
@@ -207,7 +210,7 @@ local function moment(b: BasePart, n: number, opened: any)
 			Cutaway.wait(0.35)
 		end
 		player:SetAttribute("Pose", nil)
-		root.CFrame = old
+		if not Cutaway.racing() then root.CFrame = old end -- a duel took you somewhere else meanwhile
 		if prize then prize:Destroy() end
 		dim.Enabled, focus.Enabled = false, false
 	end)
@@ -241,7 +244,7 @@ end
 
 -- "Tell me when there is something new": Roblox's own prompt, once, after a few bunches, never before you know what the game is. Roblox decides who
 -- may see it (13+, not asked in the last 30 days).
-local ASK_AT = 4
+local ASK_AT = 6 -- no world opens at this count, so it never covers the unveiling
 local function askOptIn()
 	local service = game:GetService("ExperienceNotificationService")
 	local ok, can = pcall(function() return service:CanPromptOptInAsync() end)
@@ -280,16 +283,19 @@ local function get(b: BasePart)
 		refresh()
 		if opened then
 			open[opened.id] = true
-			unveil(opened)
+			if not Cutaway.racing() then unveil(opened) end
 		end
-		if count == ASK_AT then askOptIn() end
 		taking = false
+		if count == ASK_AT and not Cutaway.racing() then askOptIn() end
 	end)
 end
 
 remote.OnClientEvent:Connect(function(msg: any)
 	if typeof(msg) ~= "table" then return end
-	if msg.got then acked[msg.got] = true end
+	if msg.got then
+		acked[msg.got] = true
+		if typeof(msg.reward) == "number" then paid[msg.got] = msg.reward end
+	end
 	if not taking then -- mid-moment the local count is already ahead
 		table.clear(found)
 		count = 0

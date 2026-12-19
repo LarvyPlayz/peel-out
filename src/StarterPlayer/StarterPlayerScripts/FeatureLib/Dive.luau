@@ -66,10 +66,11 @@ end
 ---------------------------------------------------------------- the breath bubbles, floating at your shoulder
 local N = 8
 local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder, gui.Enabled = "PeelBreath", false, true, 5, false
+gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "PeelBreath", false, true, 5
 gui.Parent = player:WaitForChild("PlayerGui")
 local column = Instance.new("Frame")
 column.Size, column.AnchorPoint, column.BackgroundTransparency, column.Parent = UDim2.fromOffset(34, 176), Vector2.new(0, 0.5), 1, gui
+column.Visible = false -- this, not the gui: the map and the films switch guis off and on again
 local dots: { Frame } = {}
 for i = 1, N do
 	local f = Instance.new("Frame")
@@ -137,7 +138,6 @@ local shown = 0 -- the depth the picture is at; it eases after the real one
 local function setUnder(on: boolean)
 	if on == under then return end
 	under = on
-	player:SetAttribute("Underwater", on or nil) -- Music.client bends the stage's own track, beat and all
 	haze.Enabled = on
 	if not on then dust.Rate, lamp.Brightness = 0, 0 end
 	local sky = Lighting:FindFirstChildOfClass("Atmosphere")
@@ -148,7 +148,7 @@ local function setUnder(on: boolean)
 		if sky and dry.Density then sky.Density, sky.Color, sky.Decay, sky.Haze, sky.Offset = dry.Density, dry.Color, dry.Decay, dry.Haze, dry.Offset end
 		tint.TintColor, tint.Saturation, tint.Brightness = Color3.new(1, 1, 1), 0, 0
 	end
-	for _, p in CollectionService:GetTagged("DepthSheet") do (p :: any).LocalTransparencyModifier = if on then 1 else 0 end -- they darken the deep for whoever looks down from above
+	player:SetAttribute("Underwater", on or nil) -- Music.client bends the stage's own track, beat and all; WorldFX sets the light of the world again
 	local group = SoundService:FindFirstChild("PeelSfx")
 	if group and not eq then
 		eq = Instance.new("EqualizerSoundEffect")
@@ -171,6 +171,9 @@ RunService:BindToRenderStep("PeelUnderwater", Enum.RenderPriority.Camera.Value +
 	if inside and Juice.getExternalCamera() == "Stage2D" then inside = false end
 	if inside and not under then shown = deep end
 	setUnder(inside)
+	for _, p: any in CollectionService:GetTagged("DepthSheet") do -- they darken the deep for whoever looks down from above, not the dry caves they run through
+		p.LocalTransparencyModifier = if inside or at.Y < p.Position.Y + 40 then 1 else 0
+	end
 	if not inside then return end
 	shown += (deep - shown) * (1 - math.exp(-2.2 * dt))
 	local b = band(shown)
@@ -198,7 +201,7 @@ local function stop(fling: Vector3?)
 	end
 	s.p.keepAlive = false
 	s.p.cooldown = os.clock() + 0.3
-	gui.Enabled = false
+	column.Visible = false
 	RideBody.stop(s.body, fling)
 end
 Juice.ResetFired.Event:Connect(function() stop(nil) end)
@@ -228,7 +231,7 @@ local function enter(p: Pool, hum: Humanoid, root: BasePart, F: any)
 	swim = { p = p, body = body, v = v * 0.8, face = if v.Magnitude > 4 then v.Unit else root.CFrame.LookVector, breath = C.Breath, dashAt = -math.huge, dash = Vector3.zero, t = 0, stroke = 0, warned = 0 }
 	RideBody.hold = function() stop(nil) end
 	F.shared.shove = function(by: Vector3) if swim then swim.v, swim.shoved = by, os.clock() end end -- a clam, a bang
-	gui.Enabled = true
+	column.Visible = true
 	splash(F, root.Position, math.clamp(v.Magnitude / 50, 0.5, 1.2))
 	Juice.bump(math.clamp(v.Magnitude / 120, 0.1, 0.6))
 end
@@ -289,7 +292,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 	end
 	local dashing = clock - s.dashAt < C.DashTime
 	F.shared.dashing = dashing
-	if dashing then s.v = s.dash * dash end
+	if dashing then s.v = s.dash * (if fish or drift == Vector3.zero then dash else top) + drift end -- only fins dash up a current
 
 	-- the surface
 	if F.shared.tow then
@@ -363,7 +366,7 @@ local function step(s: Swim, now: number, dt: number, F: any)
 			return
 		end
 	end
-	gui.Enabled = not fish
+	column.Visible = not fish
 	if not fish then showBreath(s) end
 
 	-- the body points the way it swims, upright when it just hangs there

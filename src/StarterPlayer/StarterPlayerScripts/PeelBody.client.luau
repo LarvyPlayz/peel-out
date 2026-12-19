@@ -10,12 +10,13 @@ local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 
 local me = Players.LocalPlayer
 local RANGE = 260
+local SPIN_TIME: number = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any).Combat.SpinTime
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BodyMode") :: RemoteEvent
 
 type Body = {
 	player: Player, char: Model, hum: Humanoid, root: BasePart, rig: BodyPose.Rig,
 	phase: number, air: number, vy: number, yaw: number, lean: number, bank: number, land: number, jump: number, fall: number,
-	flip: number?, flipTime: number, flipSide: number, still: number, drag: Vector2, lastV: Vector3,
+	flip: number?, flipTime: number, flipSide: number, still: number, drag: Vector2, lastV: Vector3, spin: number?,
 }
 local bodies: { [Model]: Body } = {}
 local kicked = 0
@@ -54,6 +55,8 @@ local sentMode: string?, sentData: any = nil, nil
 local function localMode(): (string?, any)
 	local pose = me:GetAttribute("Pose") :: string? -- holding up a bunch, or just walked into a crate
 	if pose then return pose, nil end
+	if me:GetAttribute("Form") == "Fish" then return "fish", nil end -- FeatureLib/FinFruit draws it, for everybody
+	if os.clock() < ((me:GetAttribute("SpinUntil") :: number?) or 0) then return "spin", nil end -- Combat.client
 	local point = Juice.getGrapplePoint()
 	if point then return "swing", point end
 	local ride = me:GetAttribute("Ride") :: string?
@@ -79,6 +82,14 @@ local function step(b: Body, dt: number)
 		end
 	else
 		mode, data = b.player:GetAttribute("BodyMode") :: string?, b.player:GetAttribute("BodyData")
+	end
+	if mode == "fish" then mode = "swim" end -- the body is hidden under the fish: it may as well swim
+	local twirl: number? = nil
+	if mode == "spin" then -- a tail spin is one turn of the body, laid over whatever it was doing
+		local turned = (b.spin or 0) + dt / SPIN_TIME
+		b.spin, twirl, mode = turned, math.min(turned, 1), nil
+	else
+		b.spin = nil
 	end
 	local now = workspace:GetServerTimeNow() % 3600
 	local cf, v3 = root.CFrame, root.AssemblyLinearVelocity
@@ -123,7 +134,7 @@ local function step(b: Body, dt: number)
 	b.lastV = v3
 	b.drag = b.drag:Lerp(Vector2.new(math.clamp(turn / math.max(dt, 1 / 240) * -0.35, -2.5, 2.5), math.clamp(-vy * 0.03 - acc.Z * 0.004, -2, 2)), 1 - math.exp(-12 * dt))
 
-	local P: BodyPose.Params = { phase = b.phase, speed = speed, vy = vy, t = now, land = b.land, jump = b.jump, fall = b.fall, lean = b.lean, bank = b.bank, still = b.still }
+	local P: BodyPose.Params = { phase = b.phase, speed = speed, vy = vy, t = now, land = b.land, jump = b.jump, fall = b.fall, lean = b.lean, bank = b.bank, still = b.still, twirl = twirl }
 	local pose = mode
 	if mode == nil or field then
 		pose = if grounded then "ground" else "air"

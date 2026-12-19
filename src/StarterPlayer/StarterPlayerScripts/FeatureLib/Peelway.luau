@@ -48,6 +48,7 @@ local function hopIn(s: any, hum: Humanoid, root: BasePart, F: any)
 	s.shut = true
 	Sfx.cue("slip", 1.25)
 	task.delay(0.2, function()
+		if not s.ride then return end
 		Sfx.cueAt("close", s.cf.Position, 1.4)
 		Pop.iris(function() return s.cf.Position + UP * 5 end, function()
 			local r = s.ride
@@ -69,6 +70,19 @@ local function hopIn(s: any, hum: Humanoid, root: BasePart, F: any)
 		end)
 	end)
 end
+
+-- a reset, a duel or another world in the middle of the hop: let go of you
+local function drop()
+	for _, s in all do
+		if s.ride then
+			RideBody.stop(s.ride.body, nil)
+			s.ride, s.shut, busy = nil, false, false
+		end
+	end
+end
+Juice.ResetFired.Event:Connect(drop)
+me:GetAttributeChangedSignal("InCourse"):Connect(drop)
+me:GetAttributeChangedSignal("Racing"):Connect(drop)
 
 local Peelway = {}
 local toolbox: any = nil
