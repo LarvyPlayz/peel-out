@@ -97,9 +97,11 @@ Juice.ResetFired.Event:Connect(function() for m in things do Smash.mend(m) end e
 -- the pieces: gravity, one bounce or two on the floor under the thing, then they shrink away
 RunService.PreRender:Connect(function(dt: number)
 	dt = math.min(dt, 0.05)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local scene = Players.LocalPlayer:GetAttribute("Cutscene") ~= nil -- nothing tumbles through the shot
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
-		c.t += dt
+		c.t = if scene then math.max(c.t + dt, C.PieceLife - 0.2) else c.t + dt
 		if c.t > C.PieceLife then
 			for _, p in c.parts do p:Destroy() end
 			chunks[i] = chunks[#chunks]
@@ -115,7 +117,9 @@ RunService.PreRender:Connect(function(dt: number)
 		end
 		c.cf = CFrame.new(p) * CFrame.Angles(c.w.X * dt, c.w.Y * dt, c.w.Z * dt) * c.cf.Rotation
 		local k = math.clamp((C.PieceLife - c.t) / 0.35, 0.02, 1)
+		local near = if (p - eye).Magnitude < c.r * 2 + 4 then 0.8 else 0
 		for j, q in c.parts do
+			q.LocalTransparencyModifier = near
 			if k < 1 then q.Size = c.size[j] * k end
 			q.CFrame = c.cf * CFrame.new(c.rel[j].Position * k) * c.rel[j].Rotation
 		end
@@ -202,7 +206,8 @@ function Smash.step(s: Thing, now: number, dt: number, F: any)
 	elseif F.shared.dashing then
 		force = true
 	elseif low then
-		force = fast >= C.SlideSpeed
+		local wish = F.getWish() :: Vector3 -- already standing against it: slide and push is enough
+		force = fast >= C.SlideSpeed or toward.Magnitude > 0.1 and wish:Dot(toward.Unit) < -0.4
 	else
 		force = fast >= (if s.light then C.LightSpeed else C.RunSpeed)
 		local wet = s.m:GetAttribute("Wet") == true

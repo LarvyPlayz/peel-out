@@ -39,6 +39,7 @@ end
 me.CharacterAdded:Connect(function() setForm(false) end)
 Juice.ResetFired.Event:Connect(function() setForm(false) end)
 me:GetAttributeChangedSignal("InCourse"):Connect(function() setForm(false) end)
+me:GetAttributeChangedSignal("Ride"):Connect(function() if me:GetAttribute("Ride") == "Stage2D" then setForm(false) end end) -- no fish in a flat world
 
 RunService:BindToRenderStep("PeelFish", Enum.RenderPriority.Camera.Value + 4, function(dt: number)
 	local b = body

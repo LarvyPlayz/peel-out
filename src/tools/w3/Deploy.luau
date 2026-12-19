@@ -172,6 +172,19 @@ function modes.look()
 		end
 	end
 	school.Parent = RS.Assets
+	-- first-person hands: ReplicatedStorage.Assets.Hands.<asset>
+	local oldHands = RS.Assets:FindFirstChild("Hands")
+	if oldHands then oldHands:Destroy() end
+	local handsIn = Instance.new("Folder")
+	handsIn.Name = "Hands"
+	for _, m in SS.W3Assets:GetChildren() do
+		if string.sub(m.Name, 1, 5) == "H_Arm" or string.match(m.Name, "^H_%a+[LR]$") then
+			local h = m:Clone()
+			for _, p in h:GetDescendants() do if p:IsA("BasePart") then p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+			h.Parent = handsIn
+		end
+	end
+	handsIn.Parent = RS.Assets
 	return "look done"
 end
 

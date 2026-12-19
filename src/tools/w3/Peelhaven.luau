@@ -87,6 +87,11 @@ return function(W, _fetch)
 		if pad then pad.Parent = W.deco end
 		W.Kit.prop({ Name = "Spawn_" .. ({ 7, 5, 3, 1, 2, 4, 6, 8 })[i + 1], Size = V(6, 0.4, 6), CFrame = cf(x, 0.6, z, 180), Transparency = 1 }, W.M.Spawns)
 	end
+	do -- where the engine puts you before Lobby2Spawn does: without one you fall out of the sky first
+		local s = Instance.new("SpawnLocation")
+		s.Name, s.Anchored, s.CanCollide, s.CanQuery, s.Transparency, s.Neutral, s.Duration = "FirstSpawn", true, false, false, 1, true, 0
+		s.Size, s.CFrame, s.Parent = V(6, 0.4, 6), W.M.Spawns.Spawn_1.CFrame, W.M.Spawns.Parent
+	end
 	put("H_Tree_B", cf(-26, 0, 244, 20))
 	put("H_Tree_B", cf(27, 0, 243, 130), { scale = 0.9 })
 	put("H_Tree_A", cf(0, 0, 254, 60), { scale = 1.1 })

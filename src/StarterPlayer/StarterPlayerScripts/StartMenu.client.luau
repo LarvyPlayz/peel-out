@@ -388,13 +388,7 @@ new("UIListLayout", topPill, {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 })
 
-text(topPill, {
-	Name = "BananaIcon",
-	LayoutOrder = 1,
-	Size = xy(28, 32),
-	Text = "\u{1F34C}",
-	TextSize = 24,
-})
+new("ImageLabel", topPill, { Name = "BunchIcon", LayoutOrder = 1, Size = xy(34, 34), BackgroundTransparency = 1, Image = (require(game:GetService("ReplicatedStorage").Shared.Icons) :: any).Bunch })
 local totalGoldLabel = text(topPill, {
 	LayoutOrder = 2,
 	Size = xy(0, 32),

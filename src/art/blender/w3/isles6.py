@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core6 import *
 import kit
 
-SANDL, SANDD, WET = "#F7DFAB", "#D6AB68", "#B5874F"
+SANDL, SANDD, WET = "#FFE5AE", "#E2B067", "#BC8A4C"
 CORAL, AQUA, SHELLC, NAVY, MINT = "#FF7963", "#37C3BE", "#FFF2DF", "#23366B", "#CFF7E6"
 LIME, LIMED = "#E8C9AE", "#B98D86"          # coral limestone
 GR, GRD, GRL = "#62B648", "#2F8640", "#B5E25C"
@@ -40,12 +40,13 @@ def moulded(prof, seg, n, amp, y0, y1, lump=.35, sx=1.0, sz=1.0):
 
 
 def merlon(L, h, th, R=None):
-    """Rounded crenel block, sunk 1 into the deck; bent to radius R."""
-    bm = box((L, h + 1, th), min(th * .42, h * .42, 1.3), 3.2 if R else 0)
+    """Rounded crenel block, sunk a little into the deck; bent to radius R."""
+    d = min(.5, h * .12)
+    bm = box((L, h + d, th), min(th * .42, h * .42, 1.3), max(3.2, L / 3) if R else 0)
     def w(c):
-        k = 1 - .07 * (c.y / (h + 1) + .5)
+        k = 1 - .07 * (c.y / (h + d) + .5)
         x, z = c.x * k, c.z * k
-        return (x, c.y + (h - 1) / 2, z) if R is None else ((R + z) * sin(x / R), c.y + (h - 1) / 2, -(R + z) * cos(x / R))
+        return (x, c.y + (h - d) / 2, z) if R is None else ((R + z) * sin(x / R), c.y + (h - d) / 2, -(R + z) * cos(x / R))
     return warp(bm, w)
 
 
@@ -101,10 +102,10 @@ def keyshell(a, m, w, col=CORAL, ribs=7, lod=3):
 def window(a, m, w, h, col=CORAL, key=True):
     """Blind window: dark niche, a frame of cockles, a fan shell on top. m = emblem space on the wall, v = 0 at the sill."""
     o = arch2(w, h)
-    a.add(decal(o, (w, h * 1.1), 1.1, .1, h=w / 22, tol=w / 90, round_=1), "Sand", lambda co, n: rgb("#8F6538"), m @ T((0, 0, -.75)), glow=True)
+    a.add(decal(o, (w, h * 1.1), 1.1, .1, h=w / 18, tol=w / 45, round_=1), "Sand", lambda co, n: rgb("#8F6538"), m @ T((0, 0, -.75)), glow=True)
     P = archpath(w + w * .24, h + w * .12, w * .27)
     f = cut(U(*[circ(x, y, w * .165) for x, y in P], line(P, w * .1)), o)
-    a.add(decal(f, (w, h * 1.35), 1.9, w * .09, h=w / 24, tol=w / 80, round_=2), "Plain", lambda co, n: mixc("#F3D3B2", SHELLC, .5 + .5 * noise.noise(co * .9)), m @ T((0, 0, -.8)), sharp=50, grad=.06)
+    a.add(decal(f, (w, h * 1.35), 1.9, w * .09, h=w / 24, tol=w / 42, round_=1), "Plain", lambda co, n: mixc("#F3D3B2", SHELLC, .5 + .5 * noise.noise(co * .9)), m @ T((0, 0, -.8)), sharp=50, grad=.06)
     a.add(box((w * 1.75, w * .26, 2.4), w * .08), "Sand", sand(-99), m @ T((0, -w * .1, .2)))
     if key:
         keyshell(a, m @ T((0, h + w * .06, .85)), w * .78, col)
@@ -190,7 +191,7 @@ def keep(a):
     merlons(a, 18.5, 78, 4.0, 2.6, 2, crenel=.5)
     for q in range(4):                                                                        # cone turrets in the corners of the first deck
         p = pol(45 + 90 * q, 43.6, 0)
-        b, gg = moulded([(0, 24), (3.6, 24), (3.5, 26), (3.1, 28), (3.0, 31), (2.95, 34), (3.5, 35), (3.6, 36.2), (3.2, 37), (0, 37)], 32, 8, .22, 27, 34.6, .12)
+        b, gg = moulded([(0, 18), (.7, 18.3), (1.9, 20.4), (3.2, 23.2), (3.6, 24.6), (3.5, 26), (3.1, 28), (3.0, 31), (2.95, 34), (3.5, 35), (3.6, 36.2), (3.2, 37), (0, 37)], 32, 8, .22, 27, 34.6, .12)
         a.add(b, "Sand", sand(-99, gg), T(p), sharp=48)
         waffle(a, (p.x, 37.2, p.z), 4.1, 11.5, 8, (4.6, 4.2, 2.6, (CORAL, AQUA)[q % 2], SHELLC, 20 * q))
         for s in (-1, 1):                                                                      # paper flags on the top crown
@@ -211,7 +212,7 @@ def keep(a):
     keyshell(a, m @ T((0, 18.6, 2.6)), 9.5, CORAL, 9, 5)
     for s in (-1, 1):
         a.add(orb(18, 10), "Plain", AQUA, m @ T((s * 9, 9.3, 2.4)) @ scl(1.5, 1.5, 1.2), sharp=80)
-    a.add(lathe([(0, 0), (11.5, 0), (11, .35), (9.5, .58), (0, .6)], 48), "Sand", sand(4), T((0, 0, -45.5)), sharp=40)      # patted doorstep
+    a.add(lathe([(0, 0), (9.5, 0), (9.1, .35), (8, .58), (0, .6)], 48), "Sand", sand(4), T((0, 0, -45.5)), sharp=40)      # patted doorstep
     # the hall
     def rosette(v, t):
         k = .5 + .5 * cos(16 * t)
@@ -233,7 +234,6 @@ def cap_(p, q, r0, r1, n=6):
 
 def tower(a):
     a.ao = 8
-    W = [(12.5 - .9 - .5, 0)]
     b, g = moulded([(0, 0), (12.5, 0), (12.5, 2.2), (12.2, 3.2), (11.4, 3.8), (11.25, 5)] + [(11.25 - 1.45 * k / 5, 5 + 22 * k / 5) for k in range(1, 6)] + [(9.8, 27.8), (10.5, 28.8), (10.7, 30), (10.5, 31.2), (9.95, 32), (9.95, 33), (10.5, 33.4), (10.5, 33.8), (10.1, 34), (7, 34), (3.5, 34), (0, 34)], 96, 16, .5, 4, 27.6, .25)
     a.add(b, "Sand", sand(4, g), sharp=48)
     for k in range(8):
@@ -260,24 +260,47 @@ def towercone(a):
     waffle(a, (0, 46.6, 0), 10, 27.4, 14, (9, 7.5, 4.6, CORAL, SHELLC, 25))
 
 
-def panel(w, h, d, flute, amp=.45, taper=.07):
-    """Slab of patted sand, w along x, flat top; both faces fluted every `flute` studs."""
-    bm = box((w, h, d), .9, 1.9)
-    def f(c):
-        y = c.y + h / 2
-        k = clamp((y - 3.4) / 1.5) * clamp((h - 2.4 - y) / 1.2)
-        z = c.z * (1 + taper * (1 - y / h)) if abs(c.z) > d * .3 else c.z
-        z += math.copysign(1, c.z) * (amp * math.tanh(2 * cos(2 * pi * c.x / flute)) * k - amp * (y < h - 1)) * (abs(c.z) > d * .42)
-        return (c.x, y, z)
-    return warp(bm, f), lambda co: max(0, -cos(2 * pi * co.x / flute)) * (3.4 < co.y < h - 2.4)
+def panel(w, h, d, flute, amp=.45, taper=.07, k=1.0):
+    """Slab of patted sand, w along x, flat top; both faces fluted every `flute` studs. k scales the mouldings."""
+    n = int(w / flute * 5)
+    Y = [0, 1.4, 2.6, 3.6, 5.4, h / k * .42, h / k * .6, h / k - 4.6, h / k - 3.2, h / k - 2.2, h / k - .7]
+    O = [.5, .5, .2, -.15, -.2, -.2, -.2, -.2, .0, .25, .25]                                      # foot and lip stand proud of the fluted part
+    half = [(y * k, o * k, 3 <= i <= 7) for i, (y, o) in enumerate(zip(Y, O))]
+    rings = []
+    for i in range(n + 1):
+        x = -w / 2 + w * i / n
+        e = k * .35 if i in (0, n) else 0
+        f = amp * math.tanh(2 * cos(2 * pi * x / flute))
+        side = [(y, d / 2 - e + o + taper * d * .5 * (1 - y / h) + (f if fl else 0) + .25 * k * noise.noise(V((x * .2 / k, y * .2 / k, 3)))) for y, o, fl in half] + [(h, d / 2 - .7 * k - e), (h, d * .2)]
+        rings.append([V((x, y, -z)) for y, z in side] + [V((x, y, z)) for y, z in side[::-1]])
+    for e in (0, -1):                                                                               # end faces shade evenly
+        c = sum(rings[e], V((0, 0, 0))) / len(rings[e])
+        rings.insert(0 if e == 0 else len(rings), [c.lerp(p, .55) for p in rings[e]])
+    return loft(rings), lambda co: max(0, -cos(2 * pi * co.x / flute)) * (3.4 * k < co.y < h - 4 * k)
+
+
+def archblock(w, h, W, H, d, step=2.0, nv=4):
+    """Wall W x H x d with a round-topped opening w x h through it, all quads."""
+    P = archpath(w, h, step)
+    P = [(-w / 2, -.5)] + P + [(w / 2, -.5)]
+    cy = h - w / 2
+    rings = []
+    for x, y in P:
+        if y <= cy + 1e-6:
+            q = (math.copysign(W / 2, x), y)
+        else:
+            t = min(W / 2 / max(abs(x), 1e-6), (H - cy) / (y - cy))
+            q = (x * t, cy + (y - cy) * t)
+        F = [(x + (q[0] - x) * k / nv, y + (q[1] - y) * k / nv) for k in range(nv + 1)]
+        rings.append([V((u, v, -d / 2)) for u, v in F] + [V((F[-1][0], F[-1][1], d / 2 * (k / 2 - 1))) for k in (1, 2, 3)] + [V((u, v, d / 2)) for u, v in F[::-1]] + [V((x, y, d / 2 * (1 - k / 2))) for k in (1, 2, 3)])
+    return loft(rings)
 
 
 def wall(a):
     a.ao = 6
-    b, g = panel(40, 18, 8, 4)
+    b, g = panel(40, 18, 7.6, 4)
     a.add(b, "Sand", sand(4, g), sharp=48)
     for s in (-1, 1):
-        a.add(tube([(-19.9, 17.1, s * 3.75), (19.9, 17.1, s * 3.75)], .75, 8), "Sand", sand(-99), sharp=80)
         for k in range(-2, 3):
             a.add(merlon(5, 2.5, 1.7), "Sand", sand(-99), T((8 * k, 18, s * 3.1)), sharp=50)
         m = (FRONT if s < 0 else T()) @ T((0, 0, 3.9))
@@ -295,8 +318,7 @@ def fort(a, half, rx, rz, top, w, h, merl, wet=4.0, seg=72, n=12):
         inv = m.inverted()
         a.add(b, "Sand", lambda co, nn, g=g, inv=inv, f=sand(wet, g): f(inv @ co, nn), m, sharp=48)
     d = rz * 1.66
-    body = cut(rbox(0, top / 2, (half - rx) * 2, top, .05), U(arch2(w, h), rbox(0, -5, w, 12, .05)))
-    a.add(decal(body, (half, top + 1), d, .5, h=.4, tol=.05, cuts=3.4), "Sand", sand(wet), T((0, 0, d / 2)) @ FRONT, sharp=40)
+    a.add(archblock(w, h, (half - rx) * 2, top, d), "Sand", sand(wet), sharp=40)
     for s in (-1, 1):
         m = (FRONT if s < 0 else T()) @ T((0, 0, d / 2 - .1))
         P = archpath(w + 2.6, h + 1.3, 1.9)
@@ -313,10 +335,10 @@ def gatehouse(a):
         for x in (-5, 0, 5):
             a.add(merlon(3.4, 2.8, 1.6), "Sand", sand(-99), m @ T((x, 26, d / 2 - .85)), sharp=50)
         for x in (-14, 14):
-            for q in (-38, 0, 38):
-                a.add(merlon(2.6, 3.4, 1.5), "Sand", sand(-99), m @ T((x, 0, 0)) @ T(r=(0, q, 0)) @ T((0, 26, 5.2 * (5.0 / math.hypot(5.0 * sin(rad(q)) * .84, 5.0 * cos(rad(q)))) - 1.15)), sharp=50)
+            for q in (-48, 0, 48):
+                a.add(merlon(3.3, 2.8, 1.7), "Sand", sand(-99), m @ T((x + 4.9 * sin(rad(q)), 26, 4.1 * cos(rad(q))), (0, q * .9, 0)), sharp=50)
             window(a, m @ T((x, 10, 4.6)), 3, 6, AQUA)
-        keyshell(a, m @ T((0, 20.3, d / 2 + .8)), 6.5, CORAL, 9, 4)
+        keyshell(a, m @ T((0, 20.3, d / 2 - .3)), 6.5, CORAL, 9, 4)
 
 
 def minitower(a):
@@ -330,13 +352,10 @@ def minitower(a):
 
 def miniblock(a):
     a.ao = 2
-    b, g = panel(4.4, 3, 3.4, 1.1, .06, .03)
-    b = box((4.4, 3, 3.4), .35, .55)
-    b = warp(b, lambda c: (c.x * (1 - .02 * c.y) + .05 * noise.noise(c), c.y + 1.5, c.z * (1 - .02 * c.y) + .05 * noise.noise(c + V((5, 0, 0)))))
-    a.add(b, "Sand", sand(.6), sharp=48)
+    b, g = panel(4.4, 3, 3.1, .88, .07, .05, .16)
+    a.add(b, "Sand", sand(.6, g), sharp=48)
     for s in (-1, 1):
-        a.add(decal(star2(.95, .54, .14), 1.1, .3, .1, tol=.02), "Sand", lambda co, n: rgb(SANDL), (FRONT if s < 0 else T()) @ T((0, 1.5, 1.55)), sharp=45, grad=.05)
-        a.add(box((4.5, .42, .3), .14), "Sand", sand(-99), T((0, 2.5, s * 1.66)), sharp=48)
+        a.add(decal(star2(1.0, .54, .16), 1.2, .45, .09, tol=.02), "Sand", lambda co, n: rgb(SANDL), (FRONT if s < 0 else T()) @ T((0, 1.5, 1.32)), sharp=45, grad=.05)
 
 
 # ------------------------------------------------------------------ palms, beach things
@@ -485,9 +504,9 @@ def duckring(a):
     air(a, 3.0)
     Y, YEL = .5, "#FFD84D"
     wob = lambda t: 1 + .012 * cos(22 * t)
-    a.add(tube([V((5.4 * cos(t), Y, 5.4 * sin(t))) for t in [2 * pi * k / 48 for k in range(48)]], 2.6, 18, closed=True), "Plain", lambda co, n: mixc("#F2B52C", "#FFE272", .55 + .5 * n.y), sharp=80, grad=0)
+    a.add(tube([V((5.4 * cos(t), Y, 5.4 * sin(t))) for t in [2 * pi * k / 48 for k in range(48)]], 2.6, 16, closed=True), "Plain", lambda co, n: mixc("#F2B52C", "#FFE272", .55 + .5 * n.y), sharp=80, grad=0)
     for r, y in ((5.4, 2.6), (5.4, -2.6), (7.98, 0), (2.82, 0)):                                  # welded seams
-        a.add(tube([V((r * cos(t), Y + y, r * sin(t))) for t in [2 * pi * k / 60 for k in range(60)]], .09, 5, closed=True), "Plain", "#E5A21F", sharp=80, grad=0)
+        a.add(tube([V((r * cos(t), Y + y, r * sin(t))) for t in [2 * pi * k / 48 for k in range(48)]], .09, 4, closed=True), "Plain", "#E5A21F", sharp=80, grad=0)
     a.add(melt([ell((0, 2.6, -6.0), (1.9, 2.4, 1.9)), ell((0, 5.0, -6.3), (2.3, 2.15, 2.3))], .28, 5, 1100), "Plain", lambda co, n: mixc("#F2B52C", "#FFE272", .55 + .5 * n.y), sharp=80, grad=0)
     a.add(melt([ell((0, 4.75, -8.6), (1.35, .42, 1.25)), ell((0, 4.3, -8.3), (1.1, .34, .95))], .14, 2, 500), "Plain", lambda co, n: mixc("#E8692A", "#FF9A4A", .5 + .5 * n.y), sharp=80, grad=0)
     for s in (-1, 1):
@@ -512,7 +531,7 @@ def lounger(a):
     for k in range(5):
         u = .12 + k * .2
         a.add(box((7.9, .34, 1.05), .12), "Wood", grain((WOOD, WOODL)[k % 2], k), T((0, 2.2 + 2.05 * u, 1.9 + 5.9 * u), (-19, 0, 0)))
-    a.add(melt([ell((x, 4.0 - abs(x) * .04, 6.3), (1.1, .42, .85)) for x in (-1.8, -.6, .6, 1.8)], .18, 5, 420), "Weave", CORAL, sharp=80)
+    a.add(box((5.6, .95, 2.1), .42, .9), "Weave", CORAL, T((0, 4.15, 6.5), (-19, 0, 0)), sharp=70)
 
 
 def towel(a):
@@ -548,10 +567,10 @@ def conch(a):
         p, s, t = at_(i / (n - 1))
         d = V((-.45, cos(t), sin(t))).normalized()
         a.add(orb(8, 5), "Plain", SHELLC, T(p + d * (1.72 * s * .92)) @ aim(d) @ scl(.42 * s, .85 * s, .42 * s), sharp=70)
-    lip = [V((2.6 + 2.9 * cos(q), -.1 + 1.6 * sin(q) * (1.15 if sin(q) > 0 else 1), -2.0 - .55 * cos(q))) for q in [2 * pi * k / 30 for k in range(30)]]
+    lip = [V((2.5 + 2.5 * cos(q), -.2 + 1.45 * sin(q) * (1.15 if sin(q) > 0 else 1), -2.05 - .3 * cos(q))) for q in [2 * pi * k / 30 for k in range(30)]]
     a.add(loft([lip, [p * .985 + V((.04, 0, -.35)) for p in lip], [p.lerp(V((2.6, 0, -1.7)), .3) for p in lip], [p.lerp(V((2.6, 0, -.9)), .72) for p in lip]]), "Plain", lambda co, nn: mixc("#E8607A", "#FFC9BC", ((co - V((2.6, 0, -1.2))).length - .6) / 2), sharp=70, grad=0)
     a.add(tube([V((p.x, p.y, p.z - .15)) for p in lip], .3, 8, closed=True), "Plain", SHELLC, sharp=80)
-    a.add(melt([ell((1.2, 0, -.6), (2.6, 2.0, 1.9)), ell((4.0, -.4, -1.0), (1.5, 1.0, 1.0))], .25, 4, 700), "Plain", col, sharp=80)
+    a.add(melt([ell((1.5, .1, -.3), (3.1, 2.3, 2.0)), ell((3.6, -.2, -.9), (1.8, 1.45, 1.25))], .25, 5, 800), "Plain", col, sharp=80)
     lo = min(v.co.y for _, bm, _, _ in a.parts for v in bm.verts)
     xx = [v.co.x for _, bm, _, _ in a.parts for v in bm.verts]
     xform(a, T((0, 0, 0), s=10 / (max(xx) - min(xx))) @ T((-(max(xx) + min(xx)) / 2, -lo, .5)))
@@ -560,9 +579,9 @@ def conch(a):
 def scallopshell(a):
     a.ao = 2
     m = T((0, .32, 4.2), (-76, 0, 0))
-    a.add(scallop(8.6, 11, 9, .24, .05), "Plain", shellcol(CORAL, 8.6, m), m, sharp=60, grad=.05)
+    a.add(scallop(8.6, 11, 9, .24, .08), "Plain", shellcol(CORAL, 8.6, m), m, sharp=60, grad=.05)
     for s in (-1, 1):
-        a.add(decal(poly([(0, 0), (2.0, -.15), (1.7, 1.0), (.3, 1.3)], .15), 2.6, .5, .15, tol=.03), "Plain", "#FFD9C4", m @ T((0, .1, .1)) @ scl(s, 1, 1), sharp=50)
+        a.add(decal(poly([(0, .1), (1.6, 0), (1.5, .9), (.3, 1.3)], .15), 2.6, .34, .12, tol=.03), "Plain", "#FFD9C4", m @ T((0, .1, .1)) @ scl(s, 1, 1), sharp=50)
     fit_floor(a)
 
 
@@ -573,10 +592,10 @@ def fit_floor(a):
 def starfish(a):
     a.ao = 1.5
     N = 80
-    R = lambda t: 2.55 + 1.5 * math.copysign(abs(cos(2.5 * t)) ** 1.0, 1) * 1.0 if False else 1.55 + 2.55 * abs(cos(2.5 * t)) ** 1.7
+    R = lambda t: 2.0 + 2.1 * abs(cos(2.5 * t)) ** 1.5
     rings = []
     for v, y in ((.9, 0), (1.0, .22), (.97, .52), (.86, .88), (.68, 1.16), (.46, 1.38), (.22, 1.54), (.06, 1.6)):
-        rings.append([V((R(t) * v * sin(t), y * (1 - .22 * (R(t) - 1.55) / 2.55 * (y > .3)), -R(t) * v * cos(t))) for t in [2 * pi * k / N for k in range(N)]])
+        rings.append([V((R(t) * v * sin(t), y * (1 - .22 * (R(t) - 2.0) / 2.1 * (y > .3)), -R(t) * v * cos(t))) for t in [2 * pi * k / N for k in range(N)]])
     a.add(loft(rings), "Plain", lambda co, n: mixc("#F2553F", "#FF9A6B", co.y / 1.4), sharp=75, grad=0)
     for k in range(5):
         for j in range(5):
@@ -590,7 +609,10 @@ def starfish(a):
 
 # ------------------------------------------------------------------ the ship in a bottle
 BY, BZ, CUTZ = 28.5, 27.0, -7.0
-BOT = [(51.2, 0), (51.2, .3), (52, .5), (51.9, .72), (50.8, .87), (48.6, .96), (45.5, 1), (30, 1), (15, 1), (0, 1), (-15, 1), (-30, 1), (-45, 1), (-48, .975), (-51, .91), (-54, .79), (-56.5, .65), (-59, .51), (-61.5, .415), (-64, .375), (-68, .36), (-68.6, .42), (-71.4, .42), (-72, .37)]
+BOT = [(51.2, 0), (51.2, .3), (52, .5), (51.9, .72), (50.8, .87), (48.6, .96), (45.5, 1), (24, 1), (0, 1), (-24, 1), (-45, 1), (-48, .975), (-51, .91), (-54, .79), (-56.5, .65), (-59, .51), (-61.5, .415), (-64, .375), (-68, .36), (-68.6, .42), (-71.4, .42), (-72, .37)]
+
+
+BOT = [(51.2, 0)] + [(p.x, min(1.0, p.y)) for p in spline([(x, k, 0) for x, k in BOT[1:]], 43)]
 
 
 def section(q, by, bz):
@@ -609,7 +631,7 @@ def bottle(a):
         for th, end in ((t0, 0), (t1, 1)):
             rows = []
             for i, (x, k) in enumerate(st):
-                xx = x - (th if i < 4 else 0)
+                xx = x - th * clamp((x - 46) / 4)
                 rows.append([bm.verts.new((xx, y, z)) for y, z in [section(pi * j / NQ, max(0, BY * k - th * (k > 0)), max(0, BZ * k - th * (k > 0))) for j in range(NQ + 1)]])
             g.append(rows)
         O, I = g
@@ -631,42 +653,48 @@ def bottle(a):
         h = co.y + 2.5 * noise.noise(V((co.x * .05, co.y * .05, 3)))
         if h > 2:
             return mixc("#5B5FA8", "#232A5C", (h - 2) / 20)
-        return mixc("#F0A99A", "#5B5FA8", (h + 7) / 9) if h > -7 else mixc("#1C4F7C", "#3B8FA8", (h + 25) / 18)
-    a.add(skin([(x - (.2 if i < 4 else 0), k) for i, (x, k) in enumerate(BOT[:18])], 1.5, 1.9), "Plain", sky, sharp=75, glow=True)
-    edge = [V((x, BY * k, CUTZ)) for x, k in BOT[2:]]
+        return mixc("#F0A99A", "#5B5FA8", (h + 7) / 9) if h > -7 else mixc("#2793A6", "#1D568C", (h + 25) / 12)
+    a.add(skin(BOT[:33], 1.5, 1.9), "Plain", sky, sharp=75, glow=True)
+    edge = [V((x, BY * k, CUTZ)) for x, k in BOT[3:]]
     edge = edge + [V((p.x, -p.y, p.z)) for p in edge[::-1]]
-    base = [V((52, BY * .5 * cos(q), CUTZ)) for q in [pi * k / 8 for k in range(1, 8)]]
+    base = [V((52, BY * BOT[3][1] * (1 - k / 4), CUTZ)) for k in range(1, 8)]
     loop = edge + base[::-1]
     for p, r, c, dz in ((loop, 1.15, "#8FE9D2", 0),):
         a.add(tube([q + V((0, 0, dz)) for q in p], r, 10, closed=True), "Plain", c, sharp=80, glow=True)
-    a.add(tube([V((q.x, q.y + .35, CUTZ - .95)) for q in edge[2:15]], [.1, .42, .42, .1], 6), "Plain", WHITE, sharp=80, glow=True)          # the shine on the rim
-    a.add(tube([V((q.x, -q.y + .2, CUTZ - .95)) for q in edge[2:6]], [.08, .34, .08], 6), "Plain", WHITE, sharp=80, glow=True)
-    for x0, x1, q, r in ((36, -8, .62, 1.0), (-14, -26, .62, .8), (30, 8, .86, .5)):                                                           # long reflections on the outside
+    a.add(tube([V((q.x, q.y + .35, CUTZ - .95)) for q in edge[4:26]], [.1, .42, .42, .1], 6), "Plain", WHITE, sharp=80, glow=True)          # the shine on the rim
+    a.add(tube([V((q.x, -q.y + .2, CUTZ - .95)) for q in edge[3:11]], [.08, .34, .08], 6), "Plain", WHITE, sharp=80, glow=True)
+    for x0, x1, q, r in ((36, -8, .62, 1.9), (-15, -27, .62, 1.6), (30, 8, .84, .9)):                                                           # long reflections on the outside
         a.add(tube([V((x0 + (x1 - x0) * k / 10, *section(pi * q * .5, BY - .1, BZ - .1))) for k in range(11)], [.15, r, r, .15], 8, flat=.35), "Plain", "#D6FFF3", sharp=80, glow=True)
     # cut-paper weather, all of it behind z 6.6
-    def paper(f, half, z, col, edgec=SHELLC, lift=.42, d=.7, **kw):
+    def paper(f, half, z, col, edgec=SHELLC, lift=.42, d=.7, clip=None):
         if edgec:
-            a.add(decal(grow(f, lift), half, d, .12, h=.5, tol=.06, round_=1), "Plain", edgec, T((0, 0, z + d + .25)) @ FRONT, glow=True, sharp=40)
+            a.add(decal(both(grow(f, lift), clip) if clip else grow(f, lift), half, d, .12, h=.5, tol=.06, round_=1), "Plain", edgec, T((0, 0, z + d + .25)) @ FRONT, glow=True, sharp=40)
         a.add(decal(f, half, d, .12, h=.5, tol=.06, round_=1), "Plain", col, T((0, 0, z + d)) @ FRONT, glow=True, sharp=40)
-    paper(circ(-20, 11.5, 7.2), (40, 24), 15.2, lambda co, n: rgb("#FFF3C9"), "#8E8BC8", 1.5)
-    for x, y, r in ((-22.4, 13.4, 1.5), (-18, 9.2, 1.1), (-17.4, 14.4, .7)):
-        paper(circ(x, y, r), (40, 24), 15.0, "#F1DDA6", None, d=.5)
+    paper(circ(-19, 10.5, 7.6), (40, 24), 11.9, lambda co, n: rgb("#FFF3C9"), "#8E8BC8", 1.5)
+    for x, y, r in ((-21.6, 12.6, 1.7), (-16.6, 8.0, 1.2), (-16.2, 13.4, .8)):
+        paper(circ(x, y, r), (40, 24), 11.6, "#F1DDA6", None, d=.5)
     puff = lambda x, y, s: at(U(circ(-4.6, -.4, 2.2), circ(-1.8, 1.0, 3.0), circ(2.0, .7, 2.6), circ(4.9, -.5, 1.9), rbox(0, -1.5, 12, 2.2, 1.1)), x, y, s)
-    for x, y, s, z, c in ((28, 13, 1.35, 13.2, "#4A4F92"), (4, 16.5, 1.1, 12.4, "#5F64A8"), (-30, 6.4, .95, 12.6, "#7A7FBE"), (14, 8.6, .9, 11.4, "#7A7FBE"), (-9, 5.6, .7, 14.4, "#4A4F92")):
+    for x, y, s, z, c in ((27, 12.6, 1.5, 11.4, "#4A4F92"), (3, 15.4, 1.15, 11.2, "#5F64A8"), (-31, 5.4, 1.15, 10.4, "#7A7FBE"), (13, 6.4, .95, 10.6, "#7A7FBE"), (-9.5, 5.0, .85, 10.2, "#6C71B4"), (-38, 14.6, .8, 11.2, "#4A4F92")):
         paper(puff(x, y, s), (46, 24), z, lambda co, n, c=c, y=y: mixc(c, "#B9BBE6", (co.y - y) / 9), "#DADCF6", .38)
     bolt = poly([(0, 7.5), (3.0, 7.5), (1.2, 2.6), (3.6, 2.6), (-1.8, -6.5), (-.3, -.4), (-2.3, -.4)], .15)
-    paper(at(bolt, 28.6, 2.2, .95), (46, 24), 14.6, "#FFF3C9", "#A7B4FF", .4)
-    def sea(y0, n, r, off, lo):
+    paper(at(bolt, 28, .8, 1.15), (46, 24), 12.4, "#FFF3C9", "#A7B4FF", .4)
+    kx, kk = [x for x, _ in BOT[3:]][::-1], [k for _, k in BOT[3:]][::-1]
+    def within(z):
+        """The bottle's own inside at depth z, so the paper runs right up to the glass."""
+        def f(u, v):
+            k = np.interp(-u, kx, kk)
+            return np.abs(v) - (BY * k - 1.9) * np.clip(1 - (np.clip(z + .9 - CUTZ, 0, None) / (BZ * k - 1.9)) ** 2.6, 0, 1) ** (1 / 2.6)
+        return both(f, rbox(3, 0, 106, 60, .1))
+    def sea(y0, n, r, off, z):
         """Row of curling crests, all leaning the same way."""
-        w = 100 / n
-        c = [cut(circ(-50 + w * (k + off), y0 - r * .55, r), circ(-50 + w * (k + off) + r * .62, y0 + r * .2, r * .8)) for k in range(n + 1)]
-        body = U(lambda u, v: v - (y0 - r * .85 + .25 * r * np.cos(2 * pi * (u + 50 - w * (off + .1)) / w)), *c)
-        return both(body, rbox(0, (y0 + 6 + lo) / 2, 94, y0 + 6 - lo, 6))
-    for y0, n, r, off, lo, z, c0, c1 in ((-7.5, 8, 5.2, .2, -19.5, 13.0, "#1F5C93", "#3F93B8"), (-12.5, 9, 5.0, .7, -22.2, 10.0, "#22789F", "#4FB9C2"), (-17.2, 11, 4.4, .35, -24.4, 7.2, "#2C9AA8", "#8BE0D2")):
-        paper(sea(y0, n, r, off, lo), (50, 27), z, lambda co, nn, c0=c0, c1=c1, y0=y0: mixc(c0, c1, (co.y - y0 + 9) / 11), SHELLC, .4)
+        w = 112 / n
+        c = [cut(circ(-54 + w * (k + off), y0 - r * .55, r), circ(-54 + w * (k + off) + r * .62, y0 + r * .2, r * .8)) for k in range(-1, n + 1)]
+        return both(U(lambda u, v: v - (y0 - r * .85 + .25 * r * np.cos(2 * pi * (u + 54 - w * (off + .1)) / w)), *c), within(z))
+    for y0, n, r, off, z, c0, c1 in ((-5.0, 7, 7.4, .25, 12.4, "#1B4F86", "#3A86B4"), (-11.0, 8, 6.8, .7, 9.8, "#1F6E9E", "#46AFC0"), (-16.6, 9, 6.0, .35, 7.0, "#2793A6", "#86DDD0")):
+        paper(sea(y0, n, r, off, z), (58, 27), z, lambda co, nn, c0=c0, c1=c1, y0=y0: mixc(c0, c1, (co.y - y0 + 9) / 11), SHELLC, .4, clip=within(z))
     # cork
     ck = [(-60.5, .33), (-64, .345), (-72.4, .35), (-73, .4), (-75.4, .42), (-76, .4)]
-    a.add(loft([[V((x, BY * k * cos(q), CUTZ + .4 + (BY * k * sin(q) if q < pi else 0))) for q in [pi * j / 14 for j in range(15)]] for x, k in ck]), "Wood", lambda co, n: mixc("#B98350", "#E3B67F", .5 + .9 * noise.noise(co * .55)), sharp=45)
+    a.add(loft([[V((x, BY * k * cos(q), CUTZ + .4 + (BY * k * sin(q) if q < pi else 0))) for q in [pi * j / 14 for j in range(15)]] for x, k in ck]), "Wood", lambda co, n: mixc("#B98350", "#E3B67F", .5 + .9 * noise.noise(co * .55)), sharp=45, glow=True)
     # cradles
     hold = lambda u, v: v - (-np.abs(np.clip(1 - (np.abs(u - CUTZ) / BZ) ** 2.6, 0, 1)) ** (1 / 2.6) * BY)        # inside the bottle -> negative above its floor
     for x in (-30, 30):
@@ -681,7 +709,7 @@ def btship(a):
     """Bow at -x, castle over x 5 .. 13. Deck top y 0."""
     a.ao = 2.5
     a.ground = False
-    hull = melt2(.5, poly([(-13.2, -.1), (13.2, -.1), (11.2, -6.6), (-7.6, -6.6), (-11.2, -4.6)], .1), poly([(13, -.2), (16.2, 1.4), (14.6, -2.2), (11, -4.4)], .1)) if False else poly([(-13.1, -.1), (13.1, -.1), (16, 1.2), (14.6, -2.6), (11.2, -5.8), (7.6, -7.4), (-9.6, -7.4), (-12.4, -5.2)], .1)
+    hull = poly([(-13.1, -.1), (13.1, -.1), (16, 1.2), (14.6, -2.6), (11.2, -5.8), (7.6, -7.4), (-9.6, -7.4), (-12.4, -5.2)], .1)
     a.add(decal(hull, (18, 9), 3, .35, tol=.05, cuts=1.8), "Wood", lambda co, n: rgb((WOOD, "#B5743C", WOODL)[int((co.y + 20) / 1.8) % 3]), T((0, 0, 1.5)) @ FRONT, sharp=45)
     for y in (-.45, -3.3):
         a.add(box((26.6 - (y < -1) * 1.0, .62, 3.5), .2), "Wood", WOODD, T((.1, y, 0)), sharp=45)
@@ -852,19 +880,20 @@ def galleon(a):
         c = rgb((OLD, OLDL, "#7A6150")[j % 3]) * (.9 + .16 * noise.noise(V((co.x * .2, co.y * 1.2, co.z * .12))))
         g = clamp((9 - co.y) / 12) * (.6 + .6 * noise.noise(co * .18))
         c = c * (1 - g) + rgb("#5E8A58") * g
-        return rgb(CORAL) * .82 if 21.2 < co.y - .0 < 22.6 and abs(co.x) > hullx(clamp((co.z + 42) / 84), co.y) - .4 and False else c
+        return c
     a.add(carve(skin, hole), "Wood", plank, sharp=38, grad=.05)
-    a.add(loft([[p + V((0, 0, z)) for p in hullring(1, o)] for z, o in ((41.2, -.2), (41.6, .3), (42.6, .3), (43, 0))]), "Wood", plank, sharp=38)      # transom
+    a.add(loft([[p + V((0, 0, z)) for p in hullring(1, o)] for z, o in ((41.2, -.2), (41.6, .3), (42.6, .3), (43, 0))]), "Wood", lambda co, n: rgb(OLD) * (.85 + .02 * (co.y - 10) / 3), sharp=38, grad=0)      # transom
     w24 = lambda z: hullx(clamp((z + 42) / 84), 24) - 1.0
-    for k in range(-6, 7):                                                                       # deck, with a hole where the hatch was
-        x = 2.15 * k
+    for k in range(-5, 6):                                                                       # deck, with a hole where the hatch was
+        x = 2.4 * k
         zz = [z for z in [-38 + .5 * i for i in range(158)] if w24(z) > abs(x) + 1.0]
         z0, z1 = zz[0], min(zz[-1], 41)
         runs = [(z0, z1)] if abs(k) > 1 else [(z0, 3.5 + rng.uniform(-1, 1)), (12.5 + rng.uniform(-1, 1), z1)]
         for p, q in runs:
-            a.add(box((2.05, .8, q - p), .16, 5), "Wood", grain((OLD, OLDL)[k % 2], k * 3), T((x, 23.6 + rng.uniform(-.1, .1), (p + q) / 2), (0, 0, rng.uniform(-1.2, 1.2))))
-    for x in range(-4, 5):                                                                        # floor of the hold
-        a.add(box((2.15, .6, 48), .14, 6), "Wood", grain((OLDD, OLD)[x % 2], x), T((2.2 * x, 1.7, 1)))
+            a.add(box((2.3, .8, q - p), .16, 5), "Wood", grain((OLD, OLDL)[k % 2], k * 3), T((x, 23.6 + rng.uniform(-.1, .1), (p + q) / 2), (0, 0, rng.uniform(-1.2, 1.2))))
+    for k in range(-4, 5):                                                                        # floor of the hold, top y 2.9
+        zz = [z for z in range(-30, 31) if hullx((z + 42) / 84, 2.3) - 1.5 > abs(2.0 * k) + .95]
+        a.add(box((1.92, .6, zz[-1] - zz[0]), .14, 6), "Wood", grain((OLDD, OLD)[k % 2], k), T((2.0 * k, 2.6, (zz[0] + zz[-1]) / 2)))
     for s in (.19, .28, .37, .63, .72, .81):                                                      # ribs
         P = [V(((abs(p.x) - 1.1) * (1 if p.x > 0 else -1), max(p.y, 1.8), Z(s))) for p in hullring(s, -.3, 9, False) if p.y < 23]
         a.add(tube(P, .62, 7), "Wood", OLDD, sharp=70)
@@ -911,10 +940,7 @@ def galleon(a):
     for i, (u, s) in enumerate(((.12, -1), (.3, 1), (.46, -1), (.55, 1), (.7, -1), (.84, 1), (.93, -1))):
         weed(a, V((s * (hullx(u, HT(u)) + .9), HT(u) + .5, Z(u))), 8 + 3 * (i % 3), i)
     xform(a, T(r=(0, 0, 8)))
-    def drift(u, v):                                                                                # sand washed in through the hole
-        x, z = -23 + 21 * u, -12 + 24 * v
-        return (x, max(-.6, 2.5 * sin(pi * clamp(u * .9 + .1)) ** .8 * cos((v - .5) * pi) ** .8 + .2 * noise.noise(V((x * .3, z * .3, 0))) - .3), z)
-    a.add(grid(lambda u, v: drift(1 - u, v), 14, 16, .8), "Sand", sand(-99), sharp=80)
+    a.add(warp(orb(40, 20), lambda c: (-14.5 + 11 * c.x * (1 + .12 * noise.noise(c * 1.7)), -.4 + 2.5 * c.y, 12.5 * c.z * (1 + .12 * noise.noise(c * 1.7)))), "Sand", sand(-99), sharp=80)      # sand washed in through the hole
 
 
 def keypart():
@@ -960,8 +986,8 @@ def cutter(x, y, r):
 
 # ------------------------------------------------------------------ the whale
 WW = curve((0, 0), (.012, 5.6), (.04, 10.2), (.1, 14.0), (.2, 16.4), (.32, 17), (.46, 16.2), (.6, 13.4), (.74, 9.8), (.88, 6.2), (1, 4.2))
-WT = curve((0, 1), (.012, 4.4), (.04, 6.9), (.1, 9.2), (.2, 10.7), (.32, 11), (.48, 10.5), (.64, 9), (.8, 6.9), (.92, 5.4), (1, 4.7))
-WB = curve((0, 1), (.012, -3.2), (.04, -5.6), (.1, -8), (.2, -9.6), (.32, -10), (.48, -9.3), (.64, -6.9), (.8, -3.6), (.92, -1.6), (1, -.9))
+WT = curve((0, 0), (.012, 4.4), (.04, 6.9), (.1, 9.2), (.2, 10.7), (.32, 11), (.48, 10.5), (.64, 9), (.8, 6.9), (.92, 5.4), (1, 4.7))
+WB = curve((0, 0), (.012, -3.2), (.04, -5.6), (.1, -8), (.2, -9.6), (.32, -10), (.48, -9.3), (.64, -6.9), (.8, -3.6), (.92, -1.6), (1, -.9))
 MOUTH = curve((0, -.06), (.06, -.1), (.13, -.04), (.2, .14), (.265, .42), (.3, .34), (.36, -.1), (.46, -.5), (.6, -.85), (.72, -1.2), (.8, -1.45))
 
 
@@ -982,21 +1008,21 @@ def whale(a):
         return mixc(BLUED, BLUEL, k * .9 + .12 * noise.noise(co * .09))
     a.add(loft([[whalept(s, 2 * pi * k / N) for k in range(N)] for s in S] + [[whalept(1, 2 * pi * k / N) * .5 + V((0, .95, 19.6)) for k in range(N)]]), "Plain", skin, sharp=80, grad=0)
     def belly(u, v):                                                                                 # pale chin and belly, pleated lengthwise
-        s = .004 + .78 * v ** 1.25
+        s = .0008 + .78 * v ** 1.25
         m = MOUTH(s)
-        pleat = .5 + .5 * cos(2 * pi * 13 * u)
+        pleat = .5 + .5 * cos(2 * pi * 13 * u) * clamp((s - .012) / .06)
         e = clamp(min(u, 1 - u) * 16) * clamp((1 - v) * 10)
-        return whalept(s, m + u * (-pi - 2 * m), .22 + .62 * e ** .5 * (.45 + .55 * pleat))
-    a.add(grid(lambda u, v: belly(1 - u, v), 78, 26, 1.4), "Plain", lambda co, n: mixc("#E8CDB8", "#FFF8EA", .62 + .5 * noise.noise(co * .1) + .1 * n.y), sharp=75, grad=0)
+        p = whalept(s, m + u * (-pi - 2 * m), (.22 + .62 * e ** .5 * (.45 + .55 * pleat)) * clamp(s / .02))
+        return p - V((0, 0, .75 * (1 - clamp(s / .05))))                                              # closes smoothly over the chin
+    a.add(grid(lambda u, v: belly(1 - u, v), 65, 22, 1.4), "Plain", lambda co, n: mixc("#E8CDB8", "#FFF8EA", .62 + .5 * noise.noise(co * .1) + .1 * n.y), sharp=75, grad=0)
+    a.add(orb(20, 12), "Plain", "#FFF8EA", T((0, -1.2, -37.2)) @ scl(3.2, 1.4, 1.35), sharp=80, grad=0)
     L = [.004 + .265 * k / 20 for k in range(21)]
-    smile = [whalept(s, MOUTH(s) + .015, .55) for s in L[::-1]] + [whalept(s, pi - MOUTH(s) - .015, .55) for s in L]
+    smile = [whalept(s, MOUTH(s) + .015, .55) for s in L[::-1]] + [V((0, -.3, -37.0))] + [whalept(s, pi - MOUTH(s) - .015, .55) for s in L]
     a.add(tube(smile, [.12] + [.46] * 12 + [.12], 8), "Plain", "#17375E", sharp=80, grad=0)
     for s in (-1, 1):
-        q = .62 if s > 0 else pi - .62
-        p = whalept(.295, q)
-        eyeball(a, p + V((-s * .5, 0, 0)), 2.1, (8, s * -66, 0), (s * .12, -.2), 30, ("#E9A13B", 46), BLUE, .02, s * -4, .62)
-        c = whalept(.275, .3 if s > 0 else pi - .3, .25)
-        a.add(orb(16, 5), "Plain", "#F59AA8", Matrix.Translation(whalept(.315, .33 if s > 0 else pi - .33, .12)) @ aim((s, .25, -.15)) @ scl(1.9, .22, 1.3), sharp=80, grad=0)     # blush
+        p = whalept(.225, .78 if s > 0 else pi - .78)
+        eyeball(a, p + V((s * .1, 0, 0)), 2.8, (10, s * -44, 0), (s * .05, -.16), 32, ("#E9A13B", 48), BLUED, .16, s * -13, .8)
+        a.add(orb(16, 5), "Plain", "#F59AA8", Matrix.Translation(whalept(.31, .5 if s > 0 else pi - .5, .12)) @ aim((s, .25, -.15)) @ scl(1.9, .22, 1.3), sharp=80, grad=0)     # blush
         a.add(blade(spline([(s * 14.5, -4.2, -11), (s * 19, -5.4, -7.5), (s * 21.5, -5.6, -1.5), (s * 21, -4.8, 4.5)], 14), [2.4, 3.5, 3.0, .3], [1.1, .85, .6, .15], (-.35 * s, .1, -.95), 0, 0, 14), "Plain", lambda co, n: mixc(BLUED, BLUEL, .3 + .5 * n.y + .02 * abs(co.x)) if n.y > -.2 else rgb("#E8D3C2"), sharp=75, grad=0)
     top = lambda s, q=pi / 2: whalept(s, q)
     m = T(top(.235), (-1.5, 0, 0))                                                                     # blowhole
@@ -1019,11 +1045,11 @@ def whaletail(a):
     air(a, 5, .35)
     BLUEL, BLUED = "#6FC0EC", "#1F5C99"
     col = lambda co, n: mixc(BLUED, BLUEL, .35 + .45 * n.y + .02 * co.y)
-    P = spline([(0, -.2, -2.2), (0, 0, 0), (0, 1.0, 5), (0, 3.2, 9.6), (0, 5.4, 12.6)], 14)
-    a.add(blade(P, [3.6, 4.15, 3.4, 2.6, 2.4], [2.4, 2.8, 2.2, 1.6, 1.0], (-1, 0, 0), 0, 0, 22), "Plain", col, sharp=80, grad=0)
+    P = spline([(0, -.2, -2.2), (0, 0, 0), (0, 1.0, 5), (0, 3.0, 9.6), (0, 4.9, 14.6)], 14)
+    a.add(blade(P, [3.6, 4.15, 3.5, 3.0, 2.6], [2.4, 2.8, 2.2, 1.6, .7], (-1, 0, 0), 0, 0, 22), "Plain", col, sharp=80, grad=0)
     for s in (-1, 1):
-        Q = spline([(s * -.6, 4.6, 11.4), (s * 4.5, 6.4, 13.2), (s * 9.5, 7.6, 15.6), (s * 13.6, 7.2, 19.8)], 15)
-        a.add(blade(Q, [2.6, 4.2, 3.8, .2], [1.2, 1.05, .7, .14], (s * .25, -.35, -.9), 0, 0, 16), "Plain", lambda co, n: col(co, n) if n.y > -.15 else mixc("#E8CDB8", "#FFF8EA", .7), sharp=75, grad=0)
+        Q = spline([(s * -1.6, 4.0, 11.6), (s * 3.6, 5.6, 12.6), (s * 8.8, 7.2, 14.8), (s * 13.6, 7.0, 19.6)], 15)
+        a.add(blade(Q, [3.3, 4.3, 3.9, .2], [1.35, 1.15, .75, .14], (s * .25, -.35, -.9), 0, 0, 16), "Plain", lambda co, n: col(co, n) if n.y > -.15 else mixc("#E8CDB8", "#FFF8EA", .7), sharp=75, grad=0)
 
 
 # ------------------------------------------------------------------ islets and rocks
@@ -1108,7 +1134,7 @@ def coralbits(a, spots, seed=0):
 
 def rockarch(a):
     a.ao = 7
-    n, sides = 46, 26
+    n, sides = 60, 26
     path = spline([(-17.4, -1.5, 0), (-17.2, 8, .3), (-15.2, 18.5, .2), (-9, 25.4, 0), (.5, 27.2, 0), (9.5, 25.2, 0), (15.4, 18, -.2), (17.2, 8, -.3), (17.2, -1.5, 0)], n)
     rings = []
     for i, p in enumerate(path):
@@ -1119,18 +1145,18 @@ def rockarch(a):
         for k in range(sides):
             q = 2 * pi * k / sides
             c, s = math.copysign(abs(cos(q)) ** .8, cos(q)), math.copysign(abs(sin(q)) ** .8, sin(q))
-            b = p + N * (c * 4.5) + V((0, 0, s * (5.6 + .9 * u)))
-            lay = .5 * math.tanh(3 * sin(b.y * 1.35)) + 1.7 * noise.noise(b * .16 + V((7, 0, 0))) + .6 * noise.noise(b * .5)
+            foot = 1 + .28 * clamp((7 - p.y) / 8)
+            b = p + N * (c * 4.5 * foot) + V((0, 0, s * (5.4 + .9 * u) * foot))
+            lay = .42 * math.tanh(2 * sin(b.y * .95 + .05 * b.x)) + 1.9 * noise.noise(b * .13 + V((7, 0, 0))) + .35 * noise.noise(b * .4)
             o = (N * c / 4.5 + V((0, 0, s / 6))).normalized()
             q2 = b + o * lay
             rings_flat = min(q2.y, 32 - .08 * abs(q2.x)) if c > 0 else q2.y
             ring.append(V((q2.x, rings_flat, q2.z)))
         rings.append(ring)
-    a.add(loft(rings), "Rock", limestone(3.2), sharp=45)
+    a.add(loft(rings), "Rock", limestone(3.2), sharp=62)
     for x, z, w, h in ((-19, -3.5, 7, 6), (19.4, 3.8, 6.5, 5), (-15, 5, 5, 3.6), (16.8, -5, 5, 4.4)):
         a.add(rock((w, h, w * .9), int(w * h), 3, .2, .5), "Rock", limestone(3.2), T((x, h * .22, z)), sharp=35)
-    for x, z, w in ((-4, 1.6, 4.6), (4.5, -1.4, 3.8), (0, 0, 5.2)):                                        # turf on the crown
-        skirt(a, lambda t, w=w: w * (.85 + .1 * sin(2 * t)), 31.6 - .08 * abs(x), 44, 9, 1.8, w, T((x, 0, z)) @ scl(1, 1, .75)) if w > 5 else None
+    skirt(a, lambda t: 7.2 * (.88 + .12 * sin(2 * t + 1)), 31.6, 60, 13, 2.2, 5, scl(1, 1, .62))             # turf on the crown
     coralbits(a, ((-12.2, -4, 1.1), (12.4, 4.4, 1.0), (21, -1.5, .9), (-21, 2.5, 1.0)), 4)
     for p, d in (((-12.4, 6, -3.4), (.6, 0, -.8)), ((13.0, 9, 3.8), (-.5, 0, .85)), ((-20.8, 10, -2), (-.9, 0, -.4))):
         barnacles(a, V(p), V(d).normalized(), 6, .6, int(p[1]))
@@ -1143,7 +1169,7 @@ def seastack(a):
     prof = [(0, -.5), (7.6, -.5), (7.4, 1.5), (6.2, 3), (6.6, 4.6), (5.6, 6), (6.0, 8), (5.2, 9.6), (5.6, 11.4), (5.0, 13), (5.4, 15), (4.6, 16.8), (5.0, 18.6), (4.4, 20.4), (4.9, 22.6), (4.5, 24.6), (4.9, 26.4), (4.3, 28), (4.6, 30), (4.1, 32), (4.7, 34), (4.4, 36), (5.2, 38), (5.4, 40), (5.0, 41.5), (4, 42), (0, 42)]
     a.add(strata(prof, 40, 5.5, .9, .22), "Rock", limestone(3.4), sharp=42)
     for y, az, r in ((14, 40, 5.0), (27, 218, 4.6)):
-        led = strata([(0, y - 3.6), (r * .35, y - 3.4), (r * .62, y - 2.2), (r * .9, y - 1.4), (r, y - .6), (r * .93, y), (0, y)], 30, y, .5, .3)
+        led = strata([(0, y - 6.5), (r * .3, y - 6.2), (r * .55, y - 4.4), (r * .66, y - 3.6), (r * .92, y - 2.4), (r * 1.04, y - 1.2), (r * .96, y), (0, y)], 30, y, .5, .3)
         a.add(led, "Rock", limestone(), T(pol(az, 4.4)), sharp=42)
         skirt(a, lambda t, r=r: r * .98, y - .1, 44, 9, 1.0, y, T(pol(az, 4.4)))
     skirt(a, lambda t: 5.0 + .25 * sin(3 * t), 41.9, 60, 11, 1.9, 2)
@@ -1154,10 +1180,12 @@ def seastack(a):
 def finbush(a):
     a.ao = 2.5
     green = lambda co, n: mixc("#227A50", "#8EDB63", .2 + .16 * co.y + .35 * n.y)
-    for ring_, (n, r, h, W, y0) in enumerate(((9, 4.0, 1.5, 1.15, .3), (8, 3.2, 2.9, 1.1, .6), (6, 2.3, 3.9, .95, .9))):
+    rng = random.Random(7)
+    for ring_, (n, r0, h0, W0, y0) in enumerate(((9, 4.0, 1.5, .95, .3), (8, 3.3, 2.8, .9, .6), (6, 2.5, 3.7, .85, .9))):
         for k in range(n):
-            o = pol(360 * (k + .5 * (ring_ % 2)) / n, 1)
+            o = pol(360 * (k + .5 * (ring_ % 2)) / n + rng.uniform(-11, 11), 1)
             s = V((-o.z, 0, o.x))
+            r, h, W = r0 * rng.uniform(.86, 1.0), h0 * rng.uniform(.85, 1.12), W0 * rng.uniform(.85, 1.1)
             P = spline([o * .3 + V((0, y0, 0)), o * r * .45 + V((0, h * .85, 0)), o * r * .78 + V((0, h, 0)), o * r + V((0, h - .9, 0))], 10)
             a.add(blade(P, [.35, W * .95, W, .06], [.2, .17, .12, .06], s, .06, .07, 12), "Leaf", green, sharp=70, grad=0)
     for k in range(7):                                                                                     # the empty nest
@@ -1169,24 +1197,23 @@ def finbush(a):
 def finfruit(a):
     """Half banana, half tropical fish. Nose at -z."""
     air(a, 1, .3)
-    P = [V((0, .62 - 1.15 * sin(pi * (.12 + .8 * s)), -1.55 + 2.55 * s)) for s in [k / 24 for k in range(25)]]
+    P = [V((0, .8 - 1.55 * sin(pi * (.1 + .84 * s)), -1.55 + 2.55 * s)) for s in [k / 24 for k in range(25)]]
     def col(co, n):
         u = (co.z + 1.55) / 2.55
         c = mixc("#2FC6C8", "#8AF0DC", .5 + .5 * n.y) if u < .55 else mixc("#FF6FA0", "#FFB0C4", .5 + .5 * n.y)
         return c
-    a.add(tube(P, [.16, .46, .62, .68, .68, .62, .5, .32, .2], 20, wob=PENT), "Plain", col, sharp=75, grad=0)
-    R = lerpr([.16, .46, .62, .68, .68, .62, .5, .32, .2], 25)
+    a.add(tube(P, [.16, .44, .57, .61, .6, .54, .43, .28, .18], 20, wob=PENT), "Plain", col, sharp=75, grad=0)
+    R = lerpr([.16, .44, .57, .61, .6, .54, .43, .28, .18], 25)
     for i, w in ((8, 1), (13, 2), (17, 1)):                                                               # stripes
         a.add(tube(P[i:i + w + 1], [R[i] * 1.035, R[i + w] * 1.035], 20, wob=PENT), "Plain", SHELLC, sharp=60, grad=0)
     for s in (-1, 1):
-        eyeball(a, (s * .36, .24, -1.16), .27, (0, s * -52, 0), (s * -.1, 0), 36, None, None, flat=.65)
+        eyeball(a, (s * .34, .2, -1.14), .26, (0, s * -52, 0), (s * -.1, 0), 36, None, None, flat=.65)
         a.add(blade(spline([(s * .5, -.3, -.5), (s * .95, -.38, -.1), (s * 1.15, -.5, .35)], 8), [.16, .34, .05], [.1, .07, .03], (0, 1, .1), 0, 0, 10), "Plain", "#FF86AE", sharp=70)
     a.add(tube([(-.16, -.04, -1.62), (0, -.09, -1.69), (.16, -.04, -1.62)], [.02, .045, .02], 6), "Plain", "#B8325E", sharp=80, grad=0)
     a.add(fin([(-.75, .18), (-.35, .85), (.2, .8), (.55, .1), (0, .1)], .09, n=5), "Plain", lambda co, n: mixc("#FF6FA0", "#FFD0DA", co.y), sharp=60, grad=0)
     e = P[-1]
     for k, (y, x) in enumerate(((1.05, 0), (.45, .5), (.45, -.5), (-.35, 0))):                                  # leafy tail
         a.add(blade(spline([e + V((0, 0, -.1)), e + V((x * .6, y * .45, .45)), e + V((x, y, 1.05))], 9), [.1, .3, .03], [.07, .07, .03], (1, 0, 0) if x == 0 else (0, 1, 0), 0, .03, 10), "Leaf", lambda co, n: mixc("#3FA84E", "#B5E86A", (co.z - 1) / 1.0), sharp=70, grad=0)
-    xform(a, T((0, 0, 0)))
     z = [v.co.z for _, bm, _, _ in a.parts for v in bm.verts]
     y = [v.co.y for _, bm, _, _ in a.parts for v in bm.verts]
     xform(a, T(s=3.6 / (max(z) - min(z))) @ T((0, -(max(y) + min(y)) / 2, -(max(z) + min(z)) / 2)))
@@ -1243,7 +1270,7 @@ def shack(a):
     a.ao = 5
     for s in (-1, 1):
         for z in (-4.6, 4.6):
-            a.add(tube([(s * 7.6, -.4, z), (s * 7.6, 9.6, z)], .5, 10), "Wood", lambda co, n: rgb("#E2BC78") * (.8 if int(co.y / 2.4) != int((co.y + .3) / 2.4) else 1), sharp=70)
+            a.add(tube([(s * 7.6, -.4, z), (s * 7.6, 8.8, z)], .5, 10), "Wood", lambda co, n: rgb("#E2BC78") * (.8 if int(co.y / 2.4) != int((co.y + .3) / 2.4) else 1), sharp=70)
             for y in (2.4, 4.8, 7.2):
                 a.lathe([(.48, -.16), (.6, 0), (.48, .16), (.3, 0), (.48, -.16)], "Wood", "#B98A4C", p=(s * 7.6, y, z), seg=10)
         for k in range(4):
@@ -1270,21 +1297,22 @@ def shack(a):
     for x in (-5, 0, 5):
         a.lathe([(.74, -.35), (.9, -.2), (.9, .2), (.74, .35), (.74, -.35)], "Weave", CREAM, p=(x, 14.3, 0), r=(0, 0, 90), seg=12)
     for s in (-1, 1):                                                                                       # gable boards
-        a.add(decal(poly([(-5.0, 0), (5.0, 0), (0, 4.0)], .1), 5.4, .4, .1, tol=.03), "Wood", WOOD, T((s * 7.5, 9.3, 0), (0, 90 * s, 0)), sharp=45)
+        a.add(decal(poly([(-4.3, 0), (4.3, 0), (0, 3.5)], .1), 5.4, .4, .1, tol=.03), "Wood", WOOD, T((s * 7.5, 9.3, 0), (0, 90 * s, 0)), sharp=45)
     m = T((0, 8.9, -5.9), (-6, 0, 0)) @ FRONT                                                                 # sign: a banana on a wave, no words
     a.add(decal(rbox(0, 0, 8, 2.9, .9), 4.6, .5, .18, tol=.03), "Wood", "#1C9C9C", m, sharp=45)
     a.add(decal(cut(rbox(0, 0, 8.4, 3.3, 1.05), rbox(0, 0, 7.6, 2.5, .75)), 4.8, .75, .2, tol=.03), "Wood", WOODL, m, sharp=45)
     a.add(decal(at(banana2(), -.1, .15, .8), 4, .85, .12, h=.05, tol=.015), "Plain", BAN, m, sharp=45)
     for s in (-1, 1):
         a.add(decal(line([(s * 1.9 + .5 * k * s, -.3 + .28 * sin(k * 1.5)) for k in range(4)], .16, 14), 4.4, .75, .1, h=.06, tol=.015), "Plain", SHELLC, m, sharp=45)
-    for k, (x, c, c2, L) in enumerate(((5.2, CORAL, SHELLC, 9.6), (7.3, AQUA, "#FFD65E", 10.4), (9.2, SHELLC, "#4C8DE8", 8.8))):       # the boards
-        M = T((x, 0, -7.0), (17, 0, (-4, 1, 5)[k])) @ T((0, L / 2, 0))
+    for k, (x, c, c2, L) in enumerate(((4.9, CORAL, SHELLC, 8.0), (7.1, AQUA, "#FFD65E", 8.1), (9.2, SHELLC, "#4C8DE8", 7.5))):       # the boards
+        M = T((x, 0, -7.5), (15, 0, (-4, 1, 5)[k])) @ T((0, L / 2, 0))
         P = [(0, L * (u - .5), -.35 * (2 * u - 1) ** 2) for u in [i / 16 for i in range(17)]]
         W = [.12 if i in (0, 16) else 1.12 * sin(pi * (.06 + .86 * i / 16)) ** .55 for i in range(17)]
         a.add(loft([[V((w * cos(q), p[1], p[2] + .2 * sin(q))) for q in [2 * pi * j / 14 for j in range(14)]] for w, p in zip(W, P)]), "Plain", c, M, sharp=80)
         for y in ((0,), (-1.2, 1.2), (0,))[k]:
             f = both(line([(-3, y + 1.2), (3, y - .4)], .42), lambda u, v, L=L: np.abs(u) - 1.12 * np.sin(np.clip(pi * (.06 + .86 * (v / L + .5)), .05, 3.1)) ** .55 + .06)
-            a.add(decal(f, 3, .1, .03, h=.06, tol=.012), "Plain", c2, M @ T((0, 0, -.12)) @ FRONT, grad=0)
+            on = lambda q, L=L: (-q.x, q.y, -.35 * (2 * q.y / L) ** 2 - .2 * math.sqrt(max(0, 1 - (q.x / 1.13) ** 2)) + .05 - q.z)      # wrapped onto the deck
+            a.add(warp(decal(f, 3, .09, .03, h=.06, tol=.012, cuts=.3), on), "Plain", c2, M, grad=0)
         a.add(tube([M @ V((0, -L * .46, -.48)), M @ V((0, 0, -.22)), M @ V((0, L * .44, -.42))], .06, 5), "Plain", c2, sharp=80)
 
 
@@ -1295,18 +1323,17 @@ def gateisles(a):
     d = fort(a, 27, 8, 6, top, 22, 30, None, 3.0, 84, 14)
     for s in (-1, 1):
         x = 19 * s
-        waffle(a, (x, top + 1.2, 0), 1, 1, 12, None) if False else None
         n0 = len(a.parts)
         waffle(a, (0, 0, 0), 7.4, 14.2, 12)
         xform(a, T((x, top + .5, 0)) @ scl(1, 1, .78), n0)
         pennant(a, (x, top + 14.2, 0), 5.2, 4.6, 2.8, CORAL, SHELLC, 180 if s < 0 else 0)
         m = FRONT if s < 0 else T()
         for xx in (-19, 19):
-            window(a, m @ T((xx, 13, 5.5)), 4.2, 8.4, AQUA)
-            keyshell(a, m @ T((xx, 27.2, 5.6)), 4.6, "#F6A6B4", 7, 4)
+            window(a, m @ T((xx, 13, 5.0)), 4.2, 8.4, AQUA)
+            keyshell(a, m @ T((xx, 27.2, 5.0)), 4.6, "#F6A6B4", 7, 4)
         for xx in (-9.2, -3.1, 3.1, 9.2):
             a.add(merlon(4, 3.6, 2.0), "Sand", sand(-99), m @ T((xx, top, d / 2 - 1.1)), sharp=50)
-        keyshell(a, m @ T((0, 30.6, d / 2 + .9)), 10.5, CORAL, 11, 6)
+        keyshell(a, m @ T((0, 30.6, d / 2 - 1.0)), 10.5, CORAL, 11, 6)
         for k in (-2, -1, 1, 2):
             a.add(orb(12, 6), "Plain", (SHELLC, AQUA)[abs(k) % 2], m @ T((k * 3.6 + math.copysign(2.6, k), 34.6, d / 2 - .1)) @ scl(1.0, 1.0, .5), sharp=80)
 

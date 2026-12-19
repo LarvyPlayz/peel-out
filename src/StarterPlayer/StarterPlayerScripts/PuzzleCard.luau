@@ -9,11 +9,11 @@ export type Slot = { text: string, color: Color3?, on: boolean }
 
 local gui = Pop.screen("PuzzleCard", 8)
 gui.Enabled = false
-local card = Pop.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -150), Size = UDim2.fromOffset(120, 108), AutomaticSize = Enum.AutomaticSize.X }, gui)
+local card = Pop.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -150), Size = UDim2.fromOffset(120, 108) }, gui)
 Pop.glass(card, 20, 0.12)
 Pop.new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, card)
 local title = Pop.text(card, "", 20, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Pop.GOLD })
-local row = Pop.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 38), Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X }, card)
+local row = Pop.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X }, card)
 Pop.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 local track = Pop.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -7), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Pop.EDGE, Visible = false }, card)
 Pop.round(track, 3)
@@ -38,6 +38,7 @@ function Card.show(who: any, name: string, slots: { Slot }, time: number?)
 	end
 	owner = who
 	title.Text = name
+	card.Size = UDim2.fromOffset(math.max(#slots * 62 - 8, #name * 13) + 36, 108)
 	for i, s in slots do
 		local c = cells[i]
 		c.l.Text = s.text

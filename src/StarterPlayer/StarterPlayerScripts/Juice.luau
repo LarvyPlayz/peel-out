@@ -362,11 +362,12 @@ end
 -- rope: the physics RopeConstraint is invisible; this beam draws it from the right hand (1P) or the root (3P)
 local ropeBeam = Instance.new("Beam")
 ropeBeam.Name = "PeelRope"
-ropeBeam.Color = ColorSequence.new(Config.Grapple.RopeColor.Color)
+ropeBeam.Color = ColorSequence.new(Color3.fromHex("7F9A3F"), Color3.fromHex("8A6A3C")) -- a vine, not a laser
+ropeBeam.Transparency, ropeBeam.LightInfluence = NumberSequence.new(0), 1
 ropeBeam.Width0, ropeBeam.Width1 = Config.Grapple.RopeThickness, Config.Grapple.RopeThickness
 ropeBeam.FaceCamera = true
 ropeBeam.Segments = 1
-ropeBeam.LightEmission = 0.3
+ropeBeam.LightEmission = 0
 ropeBeam.Enabled = false
 local ropeTarget: Attachment? = nil
 local ropeRoot: Attachment? = nil
@@ -671,13 +672,15 @@ end)
 
 ---------------------------------------------------------------- first-person arms + rope beam + camera roll
 
--- The arms you see are the character's own forearm and hand meshes (ReplicatedStorage.Assets.PeelRig), open or gripping.
+-- The arms you see: a forearm and one of three hands (ReplicatedStorage.Assets.Hands, art/blender/w3/hands6.py), in the colours of the skin
+-- you wear. A hand's origin is the wrist, fingers along -Z, back up, thumb to the middle.
+local HAND_SIZE = 0.62 -- those models against the life-size body
 local ARM_SIZE = 0.84 -- of life size, at full distance
 local vmScale = Cam.ViewmodelScale -- arms are drawn this fraction of size AND distance: same pixels, cannot reach walls
 
 local hands = Instance.new("Model")
 hands.Name = "PeelHands"
-type Arm = { name: string, parts: { { p: BasePart, size: Vector3, rel: CFrame, grip: boolean? } } }
+type Arm = { name: string, parts: { { p: BasePart, size: Vector3, rel: CFrame, kind: string? } } }
 local function makeArm(side: string): Arm
 	local anchor = Instance.new("Part") -- carries the heat trail and the rope's end; also the arm's pose
 	anchor.Name = side
@@ -701,21 +704,36 @@ end
 local function fillArm(arm: Arm, char: Model)
 	for _, a in arm.parts do a.p:Destroy() end
 	arm.parts = {}
-	local s = if arm.name == "Left" then -1 else 1
-	local pivot = CFrame.new(0.78 * s, 1.72, 0) -- the wrist, feet at the origin (tools/w3/Peel.luau)
-	local turn = CFrame.Angles(0, 0, s * math.rad(82)) * CFrame.Angles(math.rad(90), 0, 0) -- fingers forward, back of the hand up
-	for _, n in { "LowerArm", "Hand" } do
-		local part = char:FindFirstChild(arm.name .. n)
-		for _, src in (if part then part:GetChildren() else {}) do
-			local w = src:FindFirstChildOfClass("Weld")
-			if not (src:IsA("BasePart") and w) then continue end
-			local c = src:Clone()
-			for _, d in c:GetChildren() do d:Destroy() end
-			c.Anchored, c.CastShadow, c.LocalTransparencyModifier, c.Transparency = true, false, 0, 0
-			c.Parent = hands
-			table.insert(arm.parts, { p = c, size = src.Size, rel = turn * pivot:ToObjectSpace(CFrame.new((Skins.REST :: any)[arm.name .. n]) * w.C0), grip = if n == "Hand" then src.Name == "Fist" else nil })
+	local lib = game:GetService("ReplicatedStorage"):WaitForChild("Assets"):WaitForChild("Hands")
+	local side = string.sub(arm.name, 1, 1)
+	local function art(n: string): { BasePart } -- what the skin hangs on that part of the body, biggest first
+		local part, list = char:FindFirstChild(arm.name .. n), {}
+		for _, p in (if part then part:GetChildren() else {}) do if p:IsA("BasePart") and p.Name == "Art" then table.insert(list, p) end end
+		table.sort(list, function(x, y) return x.Size.Magnitude > y.Size.Magnitude end)
+		return list
+	end
+	local function add(src: BasePart, like: BasePart, size: Vector3, rel: CFrame, kind: string?, light: number?)
+		local c = src:Clone()
+		for _, d in c:GetChildren() do d:Destroy() end
+		c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow, c.LocalTransparencyModifier, c.Transparency = true, false, false, false, false, 0, 0
+		c.Color, c.Material, c.Reflectance = like.Color:Lerp(Color3.new(), 0.1):Lerp(Color3.new(1, 1, 1), light or 0), like.Material, like.Reflectance
+		c.Parent = hands
+		table.insert(arm.parts, { p = c, size = size, rel = rel, kind = kind })
+	end
+	local lower, palm = art("LowerArm"), art("Hand")
+	if #lower == 0 or #palm == 0 then return end
+	local function model(name: string, like: BasePart, at: CFrame, kind: string?)
+		for _, p in (lib:WaitForChild(name) :: Model):GetChildren() do
+			if p:IsA("BasePart") then
+				local rel = at * p.CFrame
+				add(p, like, p.Size * HAND_SIZE, CFrame.new(rel.Position * HAND_SIZE) * rel.Rotation, kind, if p.Name == "Pad" then 0.4 else 0)
+			end
 		end
 	end
+	if char:GetAttribute("Slouch") then model("H_Arm" .. side, lower[1], CFrame.new(0, 0, 2.5)) -- a monkey: the furry one
+	else add(lower[1], lower[1], lower[1].Size * 1.55, CFrame.new(0, 0, 0.72) * CFrame.Angles(math.rad(90), 0, 0)) end
+	for i = 2, #lower do add(lower[i], lower[i], lower[i].Size * Vector3.new(1.5, 1.3, 1.5), CFrame.new(0, 0, 0.16) * CFrame.Angles(math.rad(90), 0, 0)) end -- wristbands
+	for _, k in { "Open", "Fist", "Flat" } do model("H_" .. k .. side, palm[1], CFrame.identity, k) end
 end
 local leftArm, rightArm = makeArm("Left"), makeArm("Right")
 local function cutArms()
@@ -751,29 +769,29 @@ local eased: { [number]: Hand } = { [-1] = { pos = Vector3.new(-0.6, -1.6, -1), 
 
 -- Where a hand wants to be, in camera space at full size (x right, y up, -z ahead), and its pitch / yaw / roll in degrees. One body, one
 -- set of ideas: pump when you run, fly up when you jump, flail when you fall, trail when you slide, sweep when you swim, reach for a wall.
-local function wantHand(side: number, v: Vector3, up: number, speed: number, grounded: boolean): (Vector3, Vector3, boolean)
+local function wantHand(side: number, v: Vector3, up: number, speed: number, grounded: boolean): (Vector3, Vector3, string)
 	local ride = player:GetAttribute("Ride")
 	local t = os.clock()
 	if ride == "Dive" then
 		local w = math.clamp(v.Magnitude / 20, 0.25, 1)
 		local k = 0.5 + 0.5 * math.sin(t * (2.6 + 3.4 * w)) -- 0 = stretched out ahead, 1 = swept back
-		return Vector3.new(side * (0.22 + 0.72 * k), -0.5 - 0.22 * k, -1.62 + 0.62 * k), Vector3.new(6, side * (4 - 44 * k), side * -20 * k), false
+		return Vector3.new(side * (0.22 + 0.72 * k), -0.5 - 0.22 * k, -1.62 + 0.62 * k), Vector3.new(6, side * (4 - 44 * k), side * -20 * k), "Flat"
 	elseif ride == "wallrun" and side == Juice.wallSide then
-		return Vector3.new(side * 0.95, -0.28 + 0.05 * math.sin(bobPhase * 2), -1.2), Vector3.new(42, side * -20, side * -70), false
+		return Vector3.new(side * 0.95, -0.28 + 0.05 * math.sin(bobPhase * 2), -1.2), Vector3.new(58, side * -8, side * 78), "Flat"
 	elseif crouching then
-		return if side > 0 then Vector3.new(0.5, -0.66, -1.5) else Vector3.new(-0.86, -0.82, -1.02), if side > 0 then Vector3.new(24, 14, -12) else Vector3.new(-12, 24, 34), false
+		return if side > 0 then Vector3.new(0.5, -0.66, -1.5) else Vector3.new(-0.86, -0.82, -1.02), if side > 0 then Vector3.new(24, 14, -12) else Vector3.new(-12, 24, 34), if side > 0 then "Open" else "Flat"
 	elseif not grounded then
-		if up > 2 then return Vector3.new(side * 0.74, -0.62 + math.min(up, 60) * 0.004, -1.28), Vector3.new(38, side * -8, side * -24), false end
+		if up > 2 then return Vector3.new(side * 0.74, -0.62 + math.min(up, 60) * 0.004, -1.28), Vector3.new(38, side * -8, side * -24), "Open" end
 		local f = math.clamp(-up / 60, 0, 1)
-		return Vector3.new(side * (0.72 + 0.3 * f), -0.8 + 0.42 * f + 0.05 * f * math.sin(t * 17 + side), -1.22), Vector3.new(26 + 34 * f + 8 * f * math.sin(t * 15 + side * 2), side * -14 * f, side * (-20 - 44 * f)), false
+		return Vector3.new(side * (0.72 + 0.3 * f), -0.8 + 0.42 * f + 0.05 * f * math.sin(t * 17 + side), -1.22), Vector3.new(26 + 34 * f + 8 * f * math.sin(t * 15 + side * 2), side * -14 * f, side * (-20 - 44 * f)), if f > 0.2 then "Flat" else "Open"
 	end
 	local breath = 0.015 * math.sin(t * 2.1 + side)
 	local idle, idleRot = Vector3.new(side * 0.66, -1.06 + breath, -1.14), Vector3.new(14, side * 14, side * -8)
 	local q = math.sin(bobPhase + (if side > 0 then 0 else math.pi))
 	local fwd = math.max(q, 0)
 	local run = Vector3.new(side * (0.6 - 0.2 * fwd), -0.98 + 0.36 * fwd - 0.12 * math.max(-q, 0), -1.06 - 0.4 * q)
-	local runRot = Vector3.new(30 + 34 * q, side * (10 + 22 * fwd), side * 62)
-	return idle:Lerp(run, runAmt), idleRot:Lerp(runRot, runAmt), runAmt > 0.5
+	local runRot = Vector3.new(30 + 34 * q, side * (10 + 22 * fwd), side * -58)
+	return idle:Lerp(run, runAmt), idleRot:Lerp(runRot, runAmt), "Open"
 end
 
 -- after the gravity camera (Camera + 2), so the hands sit in the view you really get
@@ -858,7 +876,7 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		local hand = if side < 0 then leftHand else rightHand
 		local kick = if side == kickSide then kickPulse else 0
 		local right = if side > 0 then 1 else 0
-		local pos, rot, fist = wantHand(side, v, rise, speed, grounded)
+		local pos, rot, kind = wantHand(side, v, rise, speed, grounded)
 		-- lift: both hands overhead on a monkey bar; bp: hands fling out on a bounce; gp: right hand swipes in (pickup);
 		-- sp: right hand slaps forward (tag); lp: both hands brace down on a hard landing
 		pos += Vector3.new(side * (0.12 * kick + 0.2 * bp - 0.3 * lift + 0.1 * lp) - right * (0.4 * gp + 0.3 * sp), 0.3 * kick + 0.2 * bp + 1.7 * lift - 0.28 * lp + right * (0.35 * gp + 0.26 * sp), -0.3 * kick + 0.3 * lift - right * (0.3 * gp + 0.7 * sp))
@@ -868,17 +886,17 @@ RunService:BindToRenderStep("PeelCameraRoll", Enum.RenderPriority.Camera.Value +
 		e.pos, e.rot = e.pos:Lerp(pos, k), e.rot:Lerp(rot, k)
 		local handCF = cf * CFrame.new(e.pos * vmScale) * CFrame.Angles(math.rad(e.rot.X), math.rad(e.rot.Y), math.rad(e.rot.Z))
 		if grip > 0.01 then -- both hands reach up the rope, right hand leading, pointing along it
-			local reach = (ropeDir * (if side > 0 then 1.55 else 1.15) + Vector3.new(if side > 0 then 0.1 else -0.15, -0.35, 0)) * vmScale
-			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir)
+			local reach = (ropeDir * (if side > 0 then 1.6 else 1.25) + Vector3.new(if side > 0 then 0.12 else -0.14, -0.5, 0)) * vmScale
+			local gripCF = cf * CFrame.lookAt(reach, reach + ropeDir + Vector3.new(0, 1.15, 0)) * CFrame.Angles(0, 0, side * math.rad(-76)) -- the elbow stays under the view
 			handCF = handCF:Lerp(gripCF, grip)
 		end
 		hand.CFrame = handCF
 		local k2 = vmScale * ARM_SIZE
-		local gripping = grip > 0.5 or lift > 0.5 or fist
+		if grip > 0.5 or lift > 0.5 then kind = "Fist" elseif lp > 0.3 then kind = "Flat" end
 		for _, a in (if side < 0 then leftArm else rightArm).parts do
 			a.p.Size = a.size * k2
 			a.p.CFrame = handCF * CFrame.new(0, 0, 0.16 * vmScale) * CFrame.new(a.rel.Position * k2) * a.rel.Rotation
-			if a.grip ~= nil then a.p.Transparency = if a.grip == gripping then 0 else 1 end
+			if a.kind then a.p.Transparency = if a.kind == kind then 0 else 1 end
 		end
 	end
 end)

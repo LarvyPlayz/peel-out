@@ -241,6 +241,11 @@ local function get(b: BasePart)
 	end)
 	local opened: any = nil
 	for _, w in Config.Worlds do if w.need > 0 and w.need == count then opened = w end end
+	if opened then
+		for _, f in Config.WorldMap.Flagships do
+			if f.id == opened.id then task.spawn(function() pcall(function() player:RequestStreamAroundAsync(f.camLook, 8) end) end) end
+		end
+	end
 	task.spawn(function()
 		local ok, err = pcall(moment, b, count, opened)
 		if not ok then warn("[Bunches]", err) player:SetAttribute("Pose", nil) end

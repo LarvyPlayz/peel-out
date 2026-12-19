@@ -86,7 +86,7 @@ return function(W, _fetch)
 		p.Parent = sea
 	end
 	for _, w in { { HALF + 600, 0, 1200, HALF * 2 }, { -HALF - 600, 0, 1200, HALF * 2 }, { 0, HALF + 600, HALF * 2 + 2400, 1200 }, { 0, -HALF - 600, HALF * 2 + 2400, 1200 } } do -- and on to the horizon
-		skin(part("Horizon", cf(w[1], -0.5, w[2]), V(w[3], 0.6, w[4]), "2AA9C4", Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CastShadow = false }), 110, 140, 2, 0.85)
+		skin(part("Horizon", cf(w[1], -0.5, w[2]), V(w[3], 0.6, w[4]), "1C7F9C", Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CastShadow = false }), 110, 140, 2, 0.85)
 	end
 	for _, w in { { HALF + 2, 0, 4, HALF * 2 }, { -HALF - 2, 0, 4, HALF * 2 }, { 0, HALF + 2, HALF * 2, 4 }, { 0, -HALF - 2, HALF * 2, 4 } } do
 		part("Edge", cf(w[1], 20, w[2]), V(w[3], 190, w[4]), "FFFFFF", nil, { Transparency = 1, CanQuery = false, CastShadow = false })
@@ -176,10 +176,10 @@ return function(W, _fetch)
 	put("I6_Spade", cf(-40, K.Y + 0.6, 101, 0, 16.4), solo) -- somebody's spade, left leaning on the wall: the road in
 	on("I6_Bucket", -64, 78, 20)
 	-- east tower to the keep: the flag line
-	W.ride("ZipLine", { L(64, K.Y + 48, 26), L(34, D1 + 8, 0) }, "FF6F61", 0.45)
-	for _, p in { { 64, 26, K.Y + 34, 14 }, { 34, 0, D1, 8 } } do part("FlagPole", cf(p[1], p[3] + p[4] / 2, p[2]), V(0.9, p[4] + 1, 0.9), "A9713F", Enum.Material.Wood) end
+	W.ride("ZipLine", { L(64, K.Y + 48, 26), L(39, D1 + 8, -26) }, "FF6F61", 0.45)
+	for _, p in { { 64, 26, K.Y + 34, 14 }, { 39, -26, D1, 8 } } do part("FlagPole", cf(p[1], p[3] + p[4] / 2, p[2]), V(0.9, p[4] + 1, 0.9), "A9713F", Enum.Material.Wood) end
 	-- first deck to second: parasols stuck in the wall
-	for i, a in { { 200, D1 + 9, 15 }, { 226, D1 + 18, 16 } } do
+	for i, a in { { 162, D1 + 9, 15 }, { 190, D1 + 18, 16 } } do
 		local t = math.rad(a[1])
 		parasol(K.X + 41 * math.cos(t), K.Z + 41 * math.sin(t), a[2], a[3], D1 - 1, i * 40)
 	end
@@ -220,8 +220,8 @@ return function(W, _fetch)
 				{ x = 34.5, y = -18.5, w = 15, h = 6, kind = "solid" }, -- barrel pier
 				{ x = 20, y = -16, w = 6.5, h = 2, kind = "oneway", move = { dx = 0, dy = 5, period = 3.2, phase = 0 } }, -- barrel
 				{ x = 0, y = -13, w = 26, h = 3, kind = "solid", move = move() }, -- the ship
-				{ x = -8.5, y = -7.5, w = 8, h = 8, kind = "solid", move = move() }, -- its stern castle
-				{ x = 8, y = -10, w = 6, h = 3, kind = "bounce", move = move() }, -- its cannon
+				{ x = 9, y = -7.5, w = 8, h = 8, kind = "solid", move = move() }, -- its stern castle
+				{ x = -8, y = -10, w = 6, h = 3, kind = "bounce", move = move() }, -- its cannon
 				{ x = 2, y = 5, w = 9, h = 1.4, kind = "oneway", move = move() }, -- its crow's nest
 				{ x = 17, y = 12, w = 11, h = 1.4, kind = "oneway" }, { x = -13, y = 13, w = 11, h = 1.4, kind = "oneway" }, -- clouds
 				{ x = -19.5, y = -17, w = 4, h = 14, kind = "hazard", move = { dx = 0, dy = 11, period = 4.2, phase = 0 } }, -- something with suckers
@@ -241,7 +241,7 @@ return function(W, _fetch)
 		on2("A_Elbow", 37, -11.8)
 		on2("I6_BtBarrel", 20, -15, nil, 2)
 		on2("I6_BtShip", 0, -11.5, -2.4, 3)
-		on2("I6_BtDrum", 8, -8.5, nil, 5)
+		on2("I6_BtDrum", -8, -8.5, nil, 5)
 		on2("I6_BtCrow", 2, 5.7, nil, 6)
 		on2("I6_BtCloud", 17, 12.7)
 		on2("I6_BtCloud", -13, 13.7)
@@ -259,7 +259,7 @@ return function(W, _fetch)
 			l.Color, l.Range, l.Angle, l.Brightness, l.Face, l.Parent = hex("E8F4FF"), 48, 110, 1.4, Enum.NormalId.Front, part("StageLight", face * CFrame.new(x, 20, -14) * CFrame.Angles(math.rad(-30), PI, 0), V(1, 1, 1), "FFFFFF", nil, { Transparency = 1, CanCollide = false, CanQuery = false })
 		end
 	end
-	on("I6_Palm_A", -206, 100, 60, nil, -1)
+	on("I6_Palm_A", -222, 46, 60, nil, -1) -- behind the bottle: nothing stands between the stage and its camera
 	on("I6_Conch", -150, 96, 200, { scale = 1.4 })
 
 	---------------------------------------------------------------- east: crab flats
@@ -303,7 +303,7 @@ return function(W, _fetch)
 	---------------------------------------------------------------- east: the whale. It has a cold
 	local WX, WZ = 226, -64
 	put("I6_Whale", cf(WX, 0, WZ, 24), { solo = true })
-	W.whaleTail = cf(WX, 0, WZ, 24)
+	put("I6_WhaleTail", cf(WX, 0, WZ, 24) * CFrame.new(0, 1.9, 37), { solo = true, tag = "Sway", attrs = { AngleDeg = 9, Period = 5.2, Rooted = true } })
 	W.FK.geyser(L(WX, 11, WZ) + cf(0, 0, 0, 24):VectorToWorldSpace(V(0, 0, -12)), 40, W.geo, 0)
 
 	---------------------------------------------------------------- north-west: a wall of water standing up by itself, and what it feeds
@@ -348,7 +348,11 @@ return function(W, _fetch)
 			local a, d = rng:NextNumber(0, 2 * PI), r * math.sqrt(rng:NextNumber())
 			local px, pz = x + d * math.cos(a), z + d * math.sin(a)
 			local g = ground(px, pz)
-			if g < -9 then
+			local open = true -- the stopwatch, its rings and the bunch stay clear
+			for _, c in { { 52, 184 }, { 84, 184 }, { 64, 172 }, { 92, 160 }, { 118, 146 }, { 140, 168 }, { 134, 198 }, { 106, 214 }, { 78, 206 }, { 62, 190 } } do
+				if (px - c[1]) ^ 2 + (pz - c[2]) ^ 2 < 100 then open = false end
+			end
+			if g < -9 and open then
 				local k = ({ "C5_Branch", "C5_Fan", "C5_Tube", "C5_Anemone", "C5_Brain", "C5_Branch", "S5_RockA", "S5_RockB" })[i % 8 + 1]
 				put(k, cf(px, g - 0.5, pz, i * 67), { solo = true, ghost = k ~= "C5_Brain" and string.sub(k, 1, 2) == "C5", scale = rng:NextNumber(1.2, 2.2) })
 			end

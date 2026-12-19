@@ -36,7 +36,7 @@ local PATH_Y = 0.75
 -- where the bunches land: camera, what it looks at, where they fall (world studs), the light, the name
 local WORLDS = {
 	{ at = Vector3.new(2400, 220, 6000), cam = Vector3.new(-92, 13, 34), look = Vector3.new(-50, 7, -8), drop = Vector3.new(-52, 3, -2), light = "GIANTROOM", name = "THE GIANT ROOM" },
-	{ at = Vector3.new(9000, 200, 6000), cam = Vector3.new(20, 14, 150), look = Vector3.new(-6, 6, 104), drop = Vector3.new(-5, 4, 112), light = "JUNGLE", name = "EMERALD CANOPY" },
+	{ at = Vector3.new(9000, 200, 6000), cam = Vector3.new(-24, 14, 152), look = Vector3.new(2, 7, 104), drop = Vector3.new(-5, 4, 112), light = "JUNGLE", name = "EMERALD CANOPY" },
 	{ at = Vector3.new(12000, 200, 6000), cam = Vector3.new(-34, 13, 288), look = Vector3.new(4, 9, 226), drop = Vector3.new(0, 6, 238), light = "ISLES", name = "TIDEPEEL ISLES" },
 	{ at = Vector3.new(2400, 260, 11000), cam = Vector3.new(-20, 11, 27), look = Vector3.new(2, 6, -10), drop = Vector3.new(0, 3, -4), light = "STARLIGHT", name = "STARLIGHT PIPEWAY" },
 }
@@ -170,10 +170,10 @@ local ok, why = pcall(function()
 	speed, haulV = 8.5, 8.5
 	-- 1: the haul
 	beat(0.5)
-	big("KEVIN", 0.24, 0.4, 96, Pop.GOLD, -3)
+	big("KEVIN", 0.2, 0.36, 96, Pop.GOLD, -3)
 	Sfx.cue("click")
 	beat(0.55)
-	big("has every banana in the world", 0.24, 0.54, 30, Pop.CREAM)
+	big("has every banana in the world", 0.5, 0.84, 44, Pop.CREAM)
 	Sfx.cue("click", 1.2)
 	beat(1.5)
 	-- 2: the peel
@@ -204,7 +204,7 @@ local ok, why = pcall(function()
 	-- 4: the cart does not stop for him. Up they go
 	clear()
 	grey.Enabled, pace = false, 1
-	shot(function(t) return Vector3.new(26, 9 + t * 10, SLIP_Z - 24 - t * 16), Vector3.new(0, 8 + t * 34, SLIP_Z), 64 end)
+	shot(function(t) return Vector3.new(-26, 9 + t * 10, SLIP_Z - 24 - t * 16), Vector3.new(0, 8 + t * 34, SLIP_Z), 64 end)
 	haulV = 26
 	local d0 = os.clock()
 	while os.clock() - d0 < 0.22 do

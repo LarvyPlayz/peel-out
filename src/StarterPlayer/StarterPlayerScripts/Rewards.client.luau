@@ -238,9 +238,18 @@ do
 	for i, p in Poses.List do
 		local f = new("Frame", { LayoutOrder = i }, g)
 		local edge = glassCard(f, 16)
-		Pop.text(f, string.upper(p.rarity), 13, { Position = UDim2.fromOffset(0, 10), TextColor3 = Pop.RARITY[p.rarity] })
-		Pop.text(f, p.name, 25, { Position = UDim2.fromOffset(0, 30) })
-		local sub = Pop.text(f, p.line, 16, { Position = UDim2.fromOffset(12, 64), Size = UDim2.new(1, -24, 0, 42), TextWrapped = true, TextColor3 = Pop.SUB })
+		local pic = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 6), Size = UDim2.fromOffset(116, 136) }, f)
+		Pop.figure(pic, Skins.DEFAULT, nil, p.id)
+		local words = { TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }
+		local function say(text: string, size: number, y: number, h: number, color: Color3?): TextLabel
+			local l = Pop.text(f, text, size, { Position = UDim2.fromOffset(122, y), Size = UDim2.new(1, -130, 0, h) })
+			for k, v in words do (l :: any)[k] = v end
+			if color then l.TextColor3 = color end
+			return l
+		end
+		say(string.upper(p.rarity), 13, 14, 16, Pop.RARITY[p.rarity])
+		say(p.name, 22, 32, 48)
+		local sub = say(p.line, 15, 82, 56, Pop.SUB)
 		Pop.button(f, { name = "Try", text = "TRY", style = "secondary", size = UDim2.fromOffset(84, 46), props = { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12) }, onClick = function() task.spawn(try, p.id) end })
 		local b = Pop.button(f, { name = "Get", text = " ", size = UDim2.new(1, -116, 0, 46), props = { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12) }, onClick = function() send:FireServer("pose", p.id) end })
 		poseCards[p.id] = { edge = edge, b = b, sub = sub, p = p }

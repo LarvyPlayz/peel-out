@@ -585,7 +585,7 @@ Config.Worlds = {
 } :: { { id: string, name: string, prefix: string, need: number, total: number } }
 Config.Duel = { Target = 5, Countdown = 5, TimeLimit = 300, InviteTime = 25, Win = 120, Lose = 30 } -- first to Target bunches
 Config.WorldMap = {
-	Images = {},
+	Images = { GiantRoom = "rbxassetid://82474611449455", VinewildCanopy = "rbxassetid://83971869242017", TidepeelIsles = "rbxassetid://105905772548000", StarlightPipeway = "rbxassetid://133601059575773" },
 	Flagships = {
 		{ id = "GiantRoom", title = "THE GIANT ROOM", subtitle = "A bedroom, and you are 5 cm tall", difficulty = "EASY", camPos = Vector3.new(2250, 372, 6140), camLook = Vector3.new(2430, 262, 5950), lighting = "GIANTROOM", goldPrefix = "GR_", goldTotal = 16 },
 		{ id = "VinewildCanopy", title = "EMERALD CANOPY", subtitle = "One very big tree. Climb it", difficulty = "EASY", camPos = Vector3.new(9010, 222, 6166), camLook = Vector3.new(9000, 268, 6000), lighting = "JUNGLE", goldPrefix = "VW_", goldTotal = 15 },

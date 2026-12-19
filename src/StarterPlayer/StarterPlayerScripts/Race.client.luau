@@ -48,6 +48,9 @@ for i, w in Config.Worlds do
 	local b = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12, 44 + (i - 1) * 66), Size = UDim2.new(1, -24, 0, 58), BackgroundColor3 = Pop.GLASS }, left)
 	Pop.round(b, 14)
 	local e = Pop.edge(b, Pop.EDGE, 2)
+	local art = new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Config.WorldMap.Images[w.id] or "", ScaleType = Enum.ScaleType.Crop }, b)
+	Pop.round(art, 14)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.95), NumberSequenceKeypoint.new(0.45, 0.75), NumberSequenceKeypoint.new(1, 0.1) }) }, art)
 	Pop.text(b, w.name, 21, { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 26), TextXAlignment = LEFT })
 	local sub = Pop.text(b, "", 16, { Position = UDim2.fromOffset(14, 31), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = LEFT, TextColor3 = Pop.SUB })
 	rows[i] = { w = w, e = e, sub = sub, b = b }

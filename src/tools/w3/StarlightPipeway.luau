@@ -334,6 +334,14 @@ return function(W, _fetch)
 		put("H_Cloud_" .. ({ "A", "B", "C", "D" })[i % 4 + 1], cf(20 + r * math.cos(a), -190 - (i * 37) % 70, -120 + r * math.sin(a), i * 50), { ghost = true, solo = true, scale = 1.1 + (i % 5) * 0.22, noShadow = true })
 	end
 
+	for k, d in { V(0, 0, -5000), V(3600, 0, -8400), V(6600, 0, -5000), V(9600, 0, -5000) } do -- cloud banks where the other worlds would show on the horizon
+		local u = d.Unit
+		for i = -1, 1 do
+			local p = u * 900 + V(-u.Z, 0, u.X) * i * 190
+			put("H_Cloud_" .. ({ "A", "C" })[(k + i) % 2 + 1], cf(p.X, -50 - 14 * math.abs(i), p.Z, math.deg(math.atan2(-u.X, -u.Z)) + i * 9), { ghost = true, solo = true, scale = 1.6, noShadow = true })
+		end
+	end
+
 	---------------------------------------------------------------- start, checkpoints, bananas
 	W.start(0, 0.7, 18, V(0, 0, -1))
 	W.Kit.checkpoint(1, L(-105, 4, -222), W.M.Checkpoints)

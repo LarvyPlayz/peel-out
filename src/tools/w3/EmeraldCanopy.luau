@@ -77,6 +77,7 @@ return function(W, _fetch)
 		end
 		terrain:SetMaterialColor(MAT.Ground, hex("A67C52"))
 		terrain:SetMaterialColor(MAT.LeafyGrass, hex("7FB24F"))
+		terrain.GrassLength = 0.28 -- ankle high: the camera sits low and must see over it
 		pcall(function() (terrain :: any).Decoration = true end)
 		local n, ny = SX / RES, SY / RES
 		for x0 = 0, n - 1, 29 do -- strips, one yield each
@@ -456,7 +457,7 @@ return function(W, _fetch)
 		local x, z = r * math.cos(t), r * math.sin(t)
 		if clear(x, z, 17) and (r > 46) then
 			local kind = if i % 7 == 0 then "T_Flowers" elseif i % 3 == 0 then "T_Fern" elseif i % 11 == 0 then "T_Shrooms" else "T_Grass"
-			put(kind, cf(x, ground(x, z) - 0.2, z, i * 51), { ghost = true, solo = true, scale = rng:NextNumber(0.75, 1.25), noShadow = kind == "T_Grass" })
+			put(kind, cf(x, ground(x, z) - 0.2, z, i * 51), { ghost = true, solo = true, scale = rng:NextNumber(0.75, 1.25) * (if kind == "T_Grass" then 0.6 else 1), noShadow = kind == "T_Grass" })
 		end
 	end
 	for _, p in { { -46, 112 }, { -50, 92 }, { 28, 124 }, { 34, 92 }, { -30, 126 }, { 84, 112 }, { 134, 82 }, { -104, 44 }, { -118, -18 }, { -78, 70 } } do
@@ -480,7 +481,7 @@ return function(W, _fetch)
 		return p.X, G + p.Y, p.Z
 	end
 	---------------------------------------------------------------- a trial over the pond, acorns with a grudge, and a tomb that wants its faces straight
-	W.trial("pond", cf(-4, ground(-4, 133) + 0.1, 133), { V(-2, 5, 120), V(-16, 5, 108), V(5, 5, 101), V(-10, 5, 89), V(11, 5, 83) }, 14)
+	W.snap(W.trial("pond", cf(-7, 8, 146), { V(-2, 5, 120), V(-16, 5, 108), V(5, 5, 101), V(-10, 5, 89), V(11, 5, 83) }, 15))
 	for _, n in { { 16, -72 }, { 40, -70 }, { 24, -96 } } do W.baddie("Acorn", n[1], ground(n[1], n[2]), n[2], 24, "nuts") end
 	local tombBunch: () -> ()
 	do
@@ -501,7 +502,7 @@ return function(W, _fetch)
 	W.bunch("log", "Log Off", "Something is boarded up inside the fallen log", 62, 9.8, 100)
 	W.bunch("pond", "Lily Hopper", "Stomp the stopwatch by the pond", 26, ground(26, 72) + 6, 72)
 	W.bunch("ring", "Circle of Fungi", "Round the fairy ring on the caps, never touching the grass", ring.X, ground(ring.X, ring.Z) + 20, ring.Z)
-	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 27, ground(27, -80) + 6, -80)
+	W.bunch("nuts", "Nut Job", "Three acorns behind the tree are asking for it", 27, ground(27, -80) + 8.5, -80)
 	W.bunch("hollow", "Heartwood", "The great tree is hollow. Climb inside", 0, G + 34, 0)
 	do
 		local x, y, z = limb("W", 5, 0).X, G + limb("W", 5, 9).Y, limb("W", 5, 0).Z

@@ -117,6 +117,8 @@ function Pop.panel(name: string, title: string, size: Vector2): any
 	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, chip)
 	local wallet = Pop.text(chip, "🍌 0", 18, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = Pop.GOLD })
 	local body = new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 70), Size = UDim2.new(1, -36, 1, -88) }, card)
+	chip.Visible = false -- until somebody fills it
+	wallet:GetPropertyChangedSignal("Text"):Once(function() chip.Visible = true end)
 	local scale = new("UIScale", {}, card)
 	local p = { gui = gui, body = body, wallet = wallet, isOpen = false, onOpen = nil :: (() -> ())? }
 	local function fit(): number
@@ -187,21 +189,45 @@ function Pop.wipe(mid: () -> ())
 end
 
 -- a character in a frame (shop, unlocks). spin = degrees a second.
-function Pop.figure(parent: GuiObject, skinId: string, spin: number?): ViewportFrame
+-- mode = a BodyPose mode: he does it, live, with a bunch over his head
+function Pop.figure(parent: GuiObject, skinId: string, spin: number?, mode: string?): ViewportFrame
 	local Skins = require(game:GetService("ReplicatedStorage").Shared.Skins)
 	local v = new("ViewportFrame", { Name = "Figure", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(190, 185, 215), LightColor = Color3.fromRGB(255, 246, 228), LightDirection = Vector3.new(-0.5, -0.8, 0.7) }, parent)
 	local rig = game:GetService("ReplicatedStorage"):WaitForChild("Assets"):WaitForChild("PeelRig"):Clone() :: Model
 	rig:PivotTo(CFrame.new(0, 3, 0))
 	Skins.dress(rig, skinId)
-	for _, d in rig:GetDescendants() do if d:IsA("ParticleEmitter") or d:IsA("Motor6D") or d:IsA("Weld") then d:Destroy() elseif d:IsA("BasePart") then d.Anchored = true if d.Name == "Lids" then d.Transparency = 1 end end end
-	rig.Parent = v
+	for _, d in rig:GetDescendants() do
+		if d:IsA("ParticleEmitter") or not mode and (d:IsA("Motor6D") or d:IsA("Weld")) then d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = not mode or d.Name == "HumanoidRootPart"
+			if d.Name == "Lids" then d.Transparency = 1 end
+		end
+	end
+	rig.Parent = if mode then new("WorldModel", {}, v) else v
+	local body, prize: Model? = nil :: any, nil
+	if mode then
+		body = require(script.Parent:WaitForChild("BodyPose") :: ModuleScript) :: any
+		body = { f = body, rig = body.rig(rig) }
+		local p = game:GetService("ReplicatedStorage").Assets:WaitForChild("Bunch"):Clone() :: Model
+		p:ScaleTo(p:GetScale() * 0.5)
+		for _, d in p:GetDescendants() do if d:IsA("BasePart") then d.Anchored = true end end
+		p.Parent, prize = v, p
+	end
 	local cam = new("Camera", { FieldOfView = 26 }, v)
 	v.CurrentCamera = cam
 	local t0 = math.random() * 6
 	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function()
-		if not v.Parent then
+	conn = RunService.RenderStepped:Connect(function(dt: number)
+		if not v:IsDescendantOf(game) then
 			conn:Disconnect()
+			return
+		end
+		if body and body.rig then
+			local host = v:FindFirstAncestorOfClass("ScreenGui")
+			if host and not host.Enabled then return end
+			body.f.apply(body.rig, mode, { t = os.clock() + t0, still = 1 }, math.min(dt, 0.05));
+			(prize :: Model):PivotTo(CFrame.new(0, 6.9, 0) * CFrame.Angles(0, os.clock() * 2 + t0, 0))
+			cam.CFrame = CFrame.lookAt(Vector3.new(3.4, 4.4, -18.5), Vector3.new(0, 3.9, 0))
 			return
 		end
 		local a = if spin then math.rad((os.clock() + t0) * spin) else 0.42 * math.sin(os.clock() * 0.8 + t0)

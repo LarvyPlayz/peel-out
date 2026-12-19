@@ -94,6 +94,7 @@ local function actor(act: Act, map: Instance, origin: Vector3): ((number, number
 end
 
 ---------------------------------------------------------------- the show
+local active = false
 local function play(id: string)
 	local data = Data[id]
 	local maps = workspace:FindFirstChild("Maps")
@@ -102,6 +103,9 @@ local function play(id: string)
 	if not (data and map and start) then return end
 	token += 1
 	local my = token
+	while active do task.wait() end -- you went on to another world during the last one: it clears up first
+	if token ~= my then return end
+	active = true
 	local full = not seen[id]
 	seen[id] = true
 	skipped = false
@@ -157,6 +161,7 @@ local function play(id: string)
 		cam.Focus = CFrame.new(r.Position)
 	end)
 	local function finish()
+		active = false
 		RunService:UnbindFromRenderStep("PeelStageIntro")
 		if strike then strike() end
 		focus:Destroy()
@@ -228,6 +233,9 @@ local function arrive()
 		local ok, why = pcall(play, id)
 		if not ok then
 			warn("[StageIntro]", why)
+			active = false
+			local blur = Lighting:FindFirstChild("PeelStageFocus")
+			if blur then blur:Destroy() end
 			RunService:UnbindFromRenderStep("PeelStageIntro")
 			uncover()
 			local r = root()
